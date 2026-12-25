@@ -34,3 +34,11 @@ export const day = (iso: string) => moment(iso, "Asia/Kolkata", false);
 
 export const deadline = (l: Pick<Listing, "deadline" | "timezone">) =>
   l.deadline ? `${moment(l.deadline, l.timezone)} (${l.timezone.split("/").at(-1)!.replaceAll("_", " ")} time)` : "No deadline stated";
+export const CONCERN: Record<string, string> = {
+  harassment: "Harassment", threat: "A threat", sexual: "Sexual content", minor_at_risk: "A child may be at risk", self_harm: "Someone may hurt themselves",
+  personal_information: "Someone's private details", impersonation: "Pretending to be someone", scam: "A scam", other: "Something else", contact_details: "Held because it seems to have contact details" };
+export const OUTCOME: Record<string, string> = {
+  no_action: "Leave the post up", remove_post: "Take the post down", remove_from_circle: "Take the post down and remove the person from this circle",
+  suspend: "Take the post down and suspend the person from every circle" };
+export const CIRCLE: Record<string, string> = { draft: "Not open yet", open: "Open", paused: "Paused: people can read, not write", closed: "Closed" };
+export const MENTOR_CHECK: Record<string, string> = { identity: "Identity", references: "References", training: "Training", interview: "Interview" };

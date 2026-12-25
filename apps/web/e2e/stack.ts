@@ -4,7 +4,7 @@
  * `pnpm --filter @herpages/web build`, then `pnpm --filter @herpages/web demo`.
  */
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "@herpages/api/app";
 import { supabaseVerifier } from "@herpages/api/auth";
@@ -69,8 +69,43 @@ for (const sample of samples) {
   await db.api.asUser(second, (q) => q.rows("select hp.decide_opportunity($1, 1, 'published', 'Invented for the demo')", [id]));
 }
 
+// Two moderators on duty, which writing in circles needs, and one circle with a report in it.
+const [moderator] = [await person("moderator@example.com", ["moderator"]), await person("second-moderator@example.com", ["moderator"])];
+await db.privileged.asOperator((q) => q.rows("select hp.set_moderation_cover(now() - interval '1 minute', now() + interval '30 days')"));
+const circle = await db.api.asUser(moderator.id, async (q) => {
+  const { id } = await q.one<{ id: string }>("select hp.save_circle(null, $1) as id", [{
+    name: "Made-up evening circle", about: "An invented circle for the demo.", rules: "Be kind.\nKeep other people's stories here." }]);
+  await q.rows("select hp.set_circle_state($1, 'open')", [id]);
+  return id;
+});
+
+async function member(alias: string) {
+  const p = await person(`member-${Math.random().toString(36).slice(2)}@example.com`);
+  await db.api.asUser(p.id, (q) => q.rows("select hp.record_consent($1, 'adult_community', $2, $3)", [p.subject, NOTICE, p.assurance]));
+  await db.api.asUser(p.id, (q) => q.rows("select hp.join_circle($1, $2)", [circle, alias]));
+  return p.id;
+}
+/** Two people in the circle: one writes, the other reports it. */
+async function report(alias: string, words: string, category: string) {
+  const [writer, reader] = [await member(alias), await member(`Reader of ${alias}`)];
+  const { id } = await db.api.asUser(writer, (q) => q.one<{ id: string }>("select id from hp.write_post($1, $2)", [circle, words]));
+  await db.api.asUser(reader, (q) => q.rows("select hp.report_post($1, $2)", [id, category]));
+  return writer;
+}
+await report("Made-up Asha", "You are being silly. (An invented unkind message.)", "harassment");
+
+async function offerToMentor(org: string, alias: string) {
+  const p = await member(alias);
+  await db.api.asUser(p, (q) => q.rows(
+    "select hp.offer_mentoring(m.id, $2, 'Ten years in a made-up office', 2) from hp.mentor_programs m where m.org_id = $1 and m.state = 'open'", [org, alias]));
+}
+
 // What a test cannot do through the website: read the email, pass an age check, apply from a phone.
-const helper = createServer(async (request, response) => {
+const helper = createServer((request, response) => {
+  // One test asking for something impossible must not stop the others.
+  help(request, response).catch((error: Error) => response.writeHead(500).end(error.message));
+});
+async function help(request: IncomingMessage, response: ServerResponse) {
   const url = new URL(request.url ?? "/", "http://x");
   const email = url.searchParams.get("email") ?? "";
   if (url.pathname === "/code") return void response.end(codes.get(email) ?? "");
@@ -78,8 +113,15 @@ const helper = createServer(async (request, response) => {
   if (url.pathname === "/apply") {
     return void response.end((await apply(url.searchParams.get("program")!, { display_name: "Example Person", statement: "I built a made-up weather station." })).id);
   }
+  const asked = (name: string) => url.searchParams.get(name) ?? "";
+  if (url.pathname === "/report") return void response.end(await report(asked("alias"), asked("words"), asked("category")));
+  if (url.pathname === "/offer") return void response.end(String(await offerToMentor(asked("org"), asked("alias"))));
+  if (url.pathname === "/appeal") {
+    await db.api.asUser(asked("writer"), (q) => q.rows("select hp.appeal_case(d.id, $1) from hp.decisions_about_me() d", [asked("words")]));
+    return void response.end();
+  }
   response.writeHead(404).end();
-});
+}
 await new Promise<void>((ready) => helper.listen(TESTS, "127.0.0.1", ready));
 
 const web = spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", String(WEB), "-H", "127.0.0.1"], {

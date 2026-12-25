@@ -133,3 +133,97 @@ export async function decideApplication(id: string, _: FormState, form: FormData
   revalidatePath(`/work/applications/${id}`);
   return { done: "Saved." };
 }
+
+// -------------------------------------------------------------- moderation
+const casePath = (id: string) => `/v1/moderation/cases/${at(id)}`;
+
+export async function takeCase(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`${casePath(id)}/take`, form);
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/moderation/${id}`);
+  return {};
+}
+
+export async function releaseCase(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`${casePath(id)}/release`, form);
+  if ("refused" in result) return result.refused;
+  redirect("/work/moderation");
+}
+
+export async function escalateCase(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`${casePath(id)}/escalate`, form);
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/moderation/${id}`);
+  return {};
+}
+
+export async function decideCase(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const action = text(form, "action");
+  const days = number(form, "days");
+  if (action === "suspend" && days === null) return { problem: "Say for how many days.", fields: ["days"] };
+  const result = await send(`${casePath(id)}/decide`, form, { action, reason: text(form, "reason"), ...(action === "suspend" ? { days } : {}) });
+  if ("refused" in result) return result.refused;
+  redirect("/work/moderation");
+}
+
+export async function decideAppeal(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`${casePath(id)}/decide-appeal`, form, { overturn: form.get("overturn") === "yes", reason: text(form, "reason") });
+  if ("refused" in result) return result.refused;
+  redirect("/work/moderation");
+}
+
+const circleOf = (form: FormData) => ({ name: text(form, "name"), about: text(form, "about"), rules: text(form, "rules") });
+
+export async function createCircle(_: FormState, form: FormData): Promise<FormState> {
+  const result = await send<{ id: string }>("/v1/circles", form, circleOf(form));
+  if ("refused" in result) return result.refused;
+  redirect(`/work/moderation/circles/${result.answer.id}`);
+}
+
+export async function changeCircle(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`/v1/circles/${at(id)}`, form, circleOf(form), "PUT");
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/moderation/circles/${id}`);
+  return { done: "Saved." };
+}
+
+export async function setCircleState(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`/v1/circles/${at(id)}/state`, form, { state: text(form, "state") });
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/moderation/circles/${id}`);
+  return { done: "Saved." };
+}
+
+// --------------------------------------------------------------- mentoring
+export async function createMentorProgram(org: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`/v1/organizations/${at(org)}/mentor-programs`, form, {
+    title: text(form, "title"), scope: text(form, "scope"), boundaries: text(form, "boundaries"), weeks: Number(text(form, "weeks")),
+  });
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/organizations/${org}/mentoring`);
+  return { done: "Saved. Open it when you are ready for mentors." };
+}
+
+export async function setMentorProgramState(org: string, id: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`/v1/mentor-programs/${at(id)}/state`, form, { state: text(form, "state") });
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/organizations/${org}/mentoring`);
+  return { done: "Saved." };
+}
+
+export async function acceptMentor(org: string, id: string, _: FormState, form: FormData): Promise<FormState> {
+  const on = text(form, "on");
+  const checks = form.getAll("what").map((what) => ({ what: String(what), on }));
+  if (checks.length === 0) return { problem: "Tick the checks you have finished." };
+  const result = await send(`/v1/mentors/${at(id)}/accept`, form, { checks });
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/organizations/${org}/mentoring`);
+  return { done: "Accepted." };
+}
+
+export async function endMentor(org: string, id: string, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`/v1/mentors/${at(id)}/end`, form);
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/organizations/${org}/mentoring`);
+  return { done: "Ended. Their conversations are closed." };
+}

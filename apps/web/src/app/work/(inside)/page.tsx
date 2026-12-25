@@ -20,6 +20,13 @@ export default async function Workspace() {
           <p><Link className="button" href="/work/editorial">Open the editors&apos; desk</Link></p>
         </section>
       ) : null}
+      {roles.has("moderator") ? (
+        <section>
+          <h2>Moderating</h2>
+          <p>Look at reports from circles and mentoring.</p>
+          <p><Link className="button" href="/work/moderation">Open the moderators&apos; desk</Link></p>
+        </section>
+      ) : null}
       <section>
         <h2>Your organizations</h2>
         {mine.length === 0 ? <p>You are not part of an organization here yet.</p> : (

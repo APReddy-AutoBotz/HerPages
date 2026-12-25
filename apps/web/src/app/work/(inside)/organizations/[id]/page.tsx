@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { load, loadIfAllowed } from "@/server/api";
-import type { Me, Organization, Program, WorkListing } from "@/server/types";
+import type { Me, MentorProgram, Organization, Program, WorkListing } from "@/server/types";
 import { ActionForm } from "@/ui/form";
 import { Back, CommandKey, Field, Select, Status, toneOf } from "@/ui/kit";
 import { day, deadline, STATUS } from "@/ui/words";
@@ -16,11 +16,12 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
   const org = items.find((o) => o.id === id && o.your_role);
   if (!org) notFound();
   const owner = org.your_role === "owner";
-  const [me, listings, programs, members] = await Promise.all([
+  const [me, listings, programs, members, mentoring] = await Promise.all([
     load<Me>("/v1/me"),
     load<{ items: WorkListing[] }>(`/v1/organizations/${id}/opportunities`),
     loadIfAllowed<{ items: Program[] }>("/v1/programs"),
     owner ? load<{ items: Member[] }>(`/v1/organizations/${id}/members`) : null,
+    owner ? loadIfAllowed<{ items: MentorProgram[] }>("/v1/mentor-programs") : null,
   ]);
   const writes = org.your_role !== "reviewer";
   return (
@@ -61,6 +62,14 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
           </>
         )}
       </section>
+
+      {mentoring ? (
+        <section>
+          <h2>Mentoring</h2>
+          <p>Set up a program and check the people who offer to mentor.</p>
+          <p><Link className="button second" href={`/work/organizations/${id}/mentoring`}>Open mentoring</Link></p>
+        </section>
+      ) : null}
 
       {members ? (
         <section>
