@@ -136,6 +136,10 @@ try {
     await tap("You");
     await tap("Routines");
     await tap("Add a routine");
+    // The phone's own Back closes the form and stays on Routines.
+    await see("What is it?");
+    shell("input keyevent 4");
+    await tap("Add a routine");
     await type("What is it?", `Clinic ${CANARY}`);
     const { day, time } = soon();
     await tap(day);
