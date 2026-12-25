@@ -1,43 +1,40 @@
 import { useRouter } from "expo-router";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { brand } from "@herpages/design-tokens";
 import { serviceSettings } from "@/account/settings";
 import { copy } from "@/copy";
-import { Button, CoverLink, RowLink, Screen, Txt } from "@/ui/kit";
-import { LifeEdges } from "@/ui/book";
-import { Glass } from "@/ui/marble";
+import { Button, Card, Group, PillLink, RowLink, Screen, Txt } from "@/ui/kit";
+import { FirstPlant } from "@/ui/plant";
 
 export default function Welcome() {
   const router = useRouter();
   const t = copy.welcome;
+  const { width, height } = useWindowDimensions();
   return (
     <Screen
-      marble={{
-        space: 230,
-        play: true,
-        top: (
-          <>
-            <Glass radius={24} style={{ minHeight: 50, justifyContent: "center", paddingHorizontal: 18 }}><Txt variant="heading" plain tone="onCover">{brand.name}</Txt></Glass>
-            <CoverLink icon="phone" label={t.help} onPress={() => router.push("/help-now")} />
-          </>
-        ),
-      }}
-      cover={
-        <View style={{ gap: 12, paddingVertical: 4 }}>
-          <Txt variant="hersGreeting" tone="onCover" style={{ maxWidth: 300 }}>{t.title}</Txt>
-          <Txt tone="onCover">{t.intro}</Txt>
-          <Button onCover label={t.start} onPress={() => router.push("/setup")} style={{ marginTop: 6 }} />
-          <Txt variant="small" tone="onCover">{t.startHint}</Txt>
-        </View>
+      rooted
+      head={
+        <>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <Txt variant="heading" plain>{brand.name}</Txt>
+            <PillLink icon="phone" label={t.help} onPress={() => router.push("/help-now")} />
+          </View>
+          <View style={{ alignItems: "center" }}><FirstPlant width={Math.min(320, width - 40)} height={Math.max(190, Math.min(340, height * 0.36))} /></View>
+        </>
       }
-      underCover={<LifeEdges />}
     >
-      <View>
-        <RowLink label={t.guardian} detail={t.guardianHint} onPress={() => router.push("/guardian")} />
-        <RowLink label={copy.openCopy.link} detail={copy.openCopy.linkHint} onPress={() => router.push("/open-copy")} />
-        {serviceSettings ? <RowLink label={copy.openBackup.link} detail={copy.openBackup.linkHint} onPress={() => router.push("/open-backup")} /> : null}
-        <RowLink label={t.sample} detail={t.sampleHint} onPress={() => router.push("/sample")} />
-      </View>
+      <Card>
+        <Txt variant="hersTitle">{t.title}</Txt>
+        <Txt>{t.intro}</Txt>
+        <Button label={t.start} onPress={() => router.push("/setup")} style={{ marginTop: 4 }} />
+        <Txt variant="small" tone="mutedText" style={{ textAlign: "center" }}>{t.startHint}</Txt>
+      </Card>
+      <Group>
+        <RowLink icon="eye" label={t.sample} detail={t.sampleHint} onPress={() => router.push("/sample")} />
+        <RowLink icon="people" label={t.guardian} detail={t.guardianHint} onPress={() => router.push("/guardian")} />
+        <RowLink icon="key" label={copy.openCopy.link} detail={copy.openCopy.linkHint} onPress={() => router.push("/open-copy")} />
+        {serviceSettings ? <RowLink icon="cloud" label={copy.openBackup.link} detail={copy.openBackup.linkHint} onPress={() => router.push("/open-backup")} /> : null}
+      </Group>
     </Screen>
   );
 }

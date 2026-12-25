@@ -3,7 +3,8 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { useTheme } from "@/theme/theme";
-import { seeThrough } from "./marble";
+
+export const seeThrough = (hex: string, part: number) => `${hex}${Math.round(part * 255).toString(16).padStart(2, "0")}`;
 
 /** Android has to be told which view to blur: the page of whichever tab is open. */
 let source: RefObject<View | null> | null = null;
@@ -31,7 +32,7 @@ export function Frost() {
   return (
     <>
       {CAN_BLUR && target ? <BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={60} tint={dark ? "dark" : "light"} style={StyleSheet.absoluteFill} /> : null}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: seeThrough(colors.surface, CAN_BLUR ? 0.78 : 0.97) }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: seeThrough(colors.surface, CAN_BLUR ? 0.86 : 0.97) }]} />
     </>
   );
 }

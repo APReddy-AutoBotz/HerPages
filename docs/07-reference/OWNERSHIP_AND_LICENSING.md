@@ -6,13 +6,13 @@ The brand name and tagline reflect the user's selection, not a completed tradema
 
 Third-party libraries, fonts, icons, photographs, illustrations, training data and content need an inventory and compatible licenses. Record origin, version, license, permitted use, attribution and restrictions. Never bundle font files from a development environment without verified distribution rights.
 
-### Bundled fonts
+### Bundled fonts and pictures
 
 | Font | Origin | License | What was changed |
 |---|---|---|---|
 | Anek Latin | Ek Type, from the `google/fonts` repository | SIL Open Font License 1.1, no reserved font name | Fixed weights and widths taken from the variable font, unused letters removed, files renamed `AnekText`, `AnekTextBold` and `AnekDisplay` |
 | Tiro Telugu, regular and italic | Tiro Typeworks, from the `google/fonts` repository | SIL Open Font License 1.1, no reserved font name | Unused letters removed, files renamed `TiroHers` and `TiroHersItalic` |
-| Marbled papers | Drawn for HerPages by its own shader in `packages/marble`, from the published mathematics of marbling (Lu, Jaffer, Jin, Zhao and Mao, 2012) | HerPages | No artwork, photograph or code of others was used |
+| Plant, pot, flower and app icon | Modelled and rendered for HerPages with Blender by the scripts in `packages/plant/model` | HerPages. Blender's license does not reach the pictures made with it | No artwork, photograph, model or texture of others was used |
 
 The license texts are beside the files in `apps/mobile/assets/fonts` and `apps/web/src/fonts`. The license allows bundling in a sold product, but not selling the fonts by themselves.
 

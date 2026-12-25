@@ -1,26 +1,32 @@
-import { covers, semantic, stages } from "@herpages/design-tokens";
-import { glassOver } from "@herpages/marble";
+import { mix, semantic, skies, stages, stem } from "@herpages/design-tokens";
+import { flowerCss, LEAVES_BY_CHAPTER } from "./plant";
+import { FLOWERS, POTS } from "./plant-pictures";
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 const block = (colors: Record<string, string>) => Object.entries(colors).map(([name, value]) => `--${kebab(name)}:${value}`).join(";");
 
-type CoverId = keyof typeof covers;
-const kebabId = (id: CoverId) => id.replaceAll("_", "-");
+type SkyId = keyof typeof skies;
 const chapters = Object.keys(stages) as (keyof typeof stages)[];
-/** Glass over a chapter's paper: how much of the cover colour lies on it, while the ink moves and while it is a still picture. */
-const glass = (id: CoverId, dark: boolean) => `--glass:${(glassOver(id, dark, true) * 100).toFixed(1)}%;--glass-still:${(glassOver(id, dark, false) * 100).toFixed(1)}%`;
-const day = (id: CoverId) => `--cover:${covers[id].cover};--on-cover:${covers[id].onCover};--mark:${covers[id].mark};--paper:var(--paper-${kebabId(id)});${glass(id, false)}`;
-const night = (id: CoverId) => `--cover:${covers[id].nightCover};--on-cover:${covers[id].onNightCover};--mark:${covers[id].mark};--paper:var(--paper-${kebabId(id)});${glass(id, true)}`;
-/** Whatever is on screen takes the colours of the chapter that is open in the notebook. */
-const opened = (id: CoverId) => `body:has(.notebook [value="${id}"]:checked)`;
-const inChapters = (paint: (id: CoverId) => string) => chapters.map((id) => `${opened(id)},[data-chapter="${id}"]{${paint(id)}}`).join("");
+const paint = (sky: string, action: string, surface: string, part: number) => `--sky:${sky};--action:${action};--tint:${mix(action, surface, part)}`;
+const day = (id: SkyId) => paint(skies[id].sky, skies[id].action, "#FFFFFF", 0.11);
+const night = (id: SkyId) => paint(skies[id].nightSky, skies[id].nightAction, semantic.dark.surface, 0.16);
+const pictures = (id: SkyId) => `--pot:url("${POTS[id]}");--flower:url("${FLOWERS[id]}")`;
+/** The whole page takes the colours of the chapter that is chosen beside the plant. */
+const chosen = (id: SkyId) => `body:has(.notebook [value="${id}"]:checked)`;
+const inChapters = (colors: (id: SkyId) => string) => chapters.map((id) => `${chosen(id)}{${colors(id)}}`).join("");
+/** What is not there yet in an earlier chapter of life has not opened. */
+const growth = chapters.map((id, i) => {
+  const later = LEAVES_BY_CHAPTER.map((_, since) => since).filter((since) => since > i).map((since) => `${chosen(id)} .since-${since}`);
+  return `${later.length > 0 ? `${later.join(",")}{scale:0;opacity:0}` : ""}${chosen(id)} .only-${i}{visibility:visible}`;
+}).join("");
 
-/** The edges of a whole life: ten chapters, each marbled in its own paper, in the same order as the app's first screen. */
-const edges = chapters.map((id, i) => `var(--edge-${kebabId(id)}) 0 ${((i * 100) / (chapters.length - 1)).toFixed(2)}%/420px ${100 / chapters.length}% repeat-x`).join(",");
 /** The shared tokens as CSS variables, so the website and the phone cannot drift apart. */
 export const tokenCss = [
-  `:root{color-scheme:light dark;${block(semantic.light)};${day("plain")};--life-edges:${edges}}`,
-  inChapters(day),
-  chapters.map((id) => `${opened(id)} .leaf[data-chapter="${id}"]{visibility:visible}`).join(""),
-  `@media (prefers-color-scheme:dark){:root{${block(semantic.dark)};${night("plain")}}${inChapters(night)}}`,
+  `:root{color-scheme:light dark;${block(semantic.light)}}body{${day("plain")};${pictures("plain")}}`,
+  inChapters((id) => `${day(id)};${pictures(id)}`),
+  chapters.map((id) => `[data-dot="${id}"]{--dot:${skies[id].action}}${chosen(id)} .leaf[data-chapter="${id}"]{visibility:visible}`).join(""),
+  `.stems .deep{stroke:${stem.deep}}.stems .side{stroke:${stem.side}}.stems .light{stroke:${stem.light}}`,
+  flowerCss,
+  growth,
+  `@media (prefers-color-scheme:dark){:root{${block(semantic.dark)}}body{${night("plain")}}${inChapters(night)}${chapters.map((id) => `[data-dot="${id}"]{--dot:${skies[id].nightAction}}`).join("")}}`,
 ].join("\n");

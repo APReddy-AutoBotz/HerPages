@@ -22,7 +22,7 @@ test("a new person sets up, writes a Page and finds it again", async ({ page }) 
   expect(await page.evaluate(() => document.fonts.check("20px TiroHers") && document.fonts.check("20px AnekText"))).toBe(true);
 
   await button(page, "Back").click();
-  await expect(page.getByRole("img", { name: "Your book, 1 Page thick" }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your plant, with one leaf for your Page" }).filter({ visible: true })).toBeVisible();
   await tab(page, "My Pages").click();
   await page.getByLabel("Search your Pages").fill("mend");
   await expect(link(page, /Second-hand sari/)).toBeVisible();

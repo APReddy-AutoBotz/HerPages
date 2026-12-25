@@ -2,13 +2,13 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "@/copy";
 import { CHAPTERS } from "@/features/personas";
 import { useTheme, type ChapterId } from "@/theme/theme";
-import { BookSwatch } from "./book";
 import { Icon } from "./icon";
 import { Txt } from "./kit";
+import { Pot } from "./plant";
 
 /** Every chapter is open to everyone; a suggestion is only a label. */
 export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId | null; suggested: ChapterId | null; onChange: (id: ChapterId | null) => void }) {
-  const { colors, line } = useTheme();
+  const { colors, line, scale } = useTheme();
   const options: { id: ChapterId | null; label: string }[] = [{ id: null, label: copy.setup.neutral }, ...CHAPTERS];
   return (
     <View role="radiogroup" aria-label={copy.appearance.chapter} style={grid.wrap}>
@@ -21,14 +21,14 @@ export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId
             role="radio"
             aria-checked={selected}
             onPress={() => onChange(id)}
-            style={[grid.option, { borderColor: selected ? colors.action : line, borderWidth: selected ? 2 : 1, margin: selected ? 0 : 1, backgroundColor: colors.surface }]}
+            style={[grid.option, { flexBasis: 150 * scale, borderColor: selected ? colors.action : line, borderWidth: selected ? 2 : 1, margin: selected ? 0 : 1, backgroundColor: colors.surface }]}
           >
-            <BookSwatch chapter={id} />
+            <Pot chapter={id} width={52} />
             <View style={{ flex: 1 }}>
               <Txt variant="strong">{label}</Txt>
               {hint ? <Txt variant="small" tone="mutedText">{hint}</Txt> : null}
             </View>
-            {selected ? <Icon name="check" size={20} color={colors.action} /> : null}
+            {selected ? <View style={grid.tick}><Icon name="check" size={18} color={colors.action} /></View> : null}
           </Pressable>
         );
       })}
@@ -38,5 +38,6 @@ export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId
 
 const grid = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  option: { flexGrow: 1, flexBasis: 150, minHeight: 84, borderRadius: 4, padding: 10, flexDirection: "row", alignItems: "center", gap: 10 },
+  option: { flexGrow: 1, minHeight: 76, borderRadius: 20, padding: 10, flexDirection: "row", alignItems: "center", gap: 8 },
+  tick: { position: "absolute", top: 7, right: 9 },
 });

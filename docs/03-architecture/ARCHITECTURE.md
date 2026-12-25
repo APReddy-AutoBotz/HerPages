@@ -57,7 +57,7 @@ flowchart TB
 
 `apps/mobile`: React Native/Expo application with native vault and local operations. `apps/web`: Next.js public/catalog pages plus separately routed partner/admin areas. Begin with one web deployment only if role isolation, caching and headers are explicit; split later when assurance requirements justify it. `services/api`: Fastify TypeScript modular API. `services/worker`: same codebase and domain modules, separate process for durable jobs.
 
-`packages/domain`: pure business rules. `packages/policy`: capability evaluation and policy contracts. `packages/design-tokens`: shared palette and measurements, `packages/marble`: the marbled covers. `packages/contracts`: generated types/validators from versioned contracts. `packages/vault-port`: storage/crypto interfaces with native adapters; no server crypto fallback. `packages/catalog`: local filtering and match explanations.
+`packages/domain`: pure business rules. `packages/policy`: capability evaluation and policy contracts. `packages/design-tokens`: shared palette and measurements, `packages/plant`: how her plant grows, and its pictures. `packages/contracts`: generated types/validators from versioned contracts. `packages/vault-port`: storage/crypto interfaces with native adapters; no server crypto fallback. `packages/catalog`: local filtering and match explanations.
 
 These paths describe the planned repository, not directories already implemented. No ten-service deployment, Kubernetes cluster, Kafka or vector database is needed initially.
 

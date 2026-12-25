@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { Ink } from "@/ui/ink";
 import { Notebook } from "@/ui/notebook";
 
 export default function HomePage() {
   return (
     <>
       <section className="opening">
-        <Ink />
-        <div className="glass">
+        <div className="words">
           <h1>An app that grows with her.</h1>
           <p className="lead">Pages to write in, goals to work on and real opportunities to try, from a first drawing to a story told at eighty. What she writes stays on her phone.</p>
           <p className="aside">HerPages is still being built and tested with invented people. There is nothing to download yet.</p>

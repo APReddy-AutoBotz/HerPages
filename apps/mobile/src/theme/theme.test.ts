@@ -20,15 +20,16 @@ describe("TST-015 / TST-059: every chapter stays readable", () => {
   for (const chapter of [null, ...(Object.keys(stages) as (keyof typeof stages)[])]) {
     for (const mode of ["light", "dark"] as const) {
       it(`${chapter ?? "plain"} in ${mode}`, () => {
-        const { colors, cover } = buildTheme({ ...DEFAULT_PREFERENCES, chapter, mode }, false, false);
-        for (const background of [colors.background, colors.surface]) {
+        const { colors, sky, tint } = buildTheme({ ...DEFAULT_PREFERENCES, chapter, mode }, false, false);
+        // The sky melts into the page, so whatever is readable on both ends is readable in between.
+        for (const background of [sky, tint, colors.background, colors.surface]) {
           for (const text of [colors.text, colors.mutedText, colors.action, colors.danger, colors.success, colors.warning]) {
             expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
           }
           expect(contrast(colors.border, background)).toBeGreaterThanOrEqual(3);
         }
         expect(contrast(colors.onAction, colors.action)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(cover.ink, cover.fill)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colors.action, tint)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(colors.focus, colors.background)).toBeGreaterThanOrEqual(3);
       });
     }

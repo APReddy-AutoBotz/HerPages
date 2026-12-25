@@ -1,35 +1,27 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { Page } from "@herpages/vault-core";
 import { copy, dayAndShortMonth } from "@/copy";
 import { useTheme } from "@/theme/theme";
 import { useVault } from "@/vault/vault-provider";
 import { Icon, type IconName } from "./icon";
-import { MarginRow, styles, Txt, useFocusRing } from "./kit";
+import { DateTile, RowButton, Txt } from "./kit";
+import { Flower } from "./plant";
 
-/** One line in the contents of her book, under its month unless it stands `alone`: the day stands in the margin, her words carry the weight. */
+/** One Page in a list: its day as on a calendar, then her own words. */
 export function PageEntry({ page, onPress, alone }: { page: Page; onPress: () => void; alone?: boolean }) {
-  const { line, cover } = useTheme();
-  const { ring, handlers } = useFocusRing();
   const { day, month } = dayAndShortMonth(page.occurredOn);
   const notes = [...(page.isMilestone ? [copy.pages.milestone] : []), ...page.tags];
   return (
-    <Pressable
-      role="link"
-      onPress={onPress}
-      {...handlers}
-      style={({ pressed }) => [styles.margin, { borderColor: line, opacity: pressed ? 0.7 : 1 }, ring]}
-    >
-      <MarginRow hers big={day} small={alone ? `${month} ${page.occurredOn.slice(0, 4)}` : month}>
-        <Txt variant="hersHeading">{page.title || copy.pages.untitled}</Txt>
-        {page.body ? <Txt numberOfLines={2} variant="hersSmall" tone="mutedText">{page.body}</Txt> : null}
-        {notes.length > 0 ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            {page.isMilestone ? <Icon name="ribbon" size={15} color={cover.mark} filled /> : null}
-            <Txt variant="small" tone="mutedText" style={{ flexShrink: 1 }}>{notes.join(", ")}</Txt>
-          </View>
-        ) : null}
-      </MarginRow>
-    </Pressable>
+    <RowButton onPress={onPress} lead={<DateTile day={day} month={month} {...(alone ? { year: page.occurredOn.slice(0, 4) } : {})} />}>
+      <Txt variant="hersHeading">{page.title || copy.pages.untitled}</Txt>
+      {page.body ? <Txt numberOfLines={2} variant="hersSmall" tone="mutedText">{page.body}</Txt> : null}
+      {notes.length > 0 ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          {page.isMilestone ? <Flower /> : null}
+          <Txt variant="small" tone="mutedText" style={{ flexShrink: 1 }}>{notes.join(", ")}</Txt>
+        </View>
+      ) : null}
+    </RowButton>
   );
 }
 

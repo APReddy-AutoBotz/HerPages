@@ -7,7 +7,7 @@ import { copy, deadlineText } from "@/copy";
 import { useListings } from "@/online/listings";
 import { AgreeFirst, type Allowed, Permission, StopUsing } from "@/online/permission";
 import { post, Trouble, useCommand } from "@/online/requests";
-import { Button, Card, Chip, ChipRow, Field, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Card, Chip, ChipRow, Field, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 import { useStore, useVaultData } from "@/vault/vault-provider";
 
 const t = copy.online.helper;
@@ -104,10 +104,9 @@ function Conversation({ allowed, goal, listing }: { allowed: Allowed; goal: { id
               </Card>
             ))}
             {draft.activity_ids.length > 0 ? (
-              <View style={{ gap: 4 }}>
-                <Txt variant="heading">{t.activities}</Txt>
+              <Group title={t.activities}>
                 {DEMO_ACTIVITIES.filter((a) => draft.activity_ids.includes(a.id)).map((a) => <RowLink key={a.id} label={a.title} detail={a.purpose} onPress={() => router.push(`/activity/${a.id}`)} />)}
-              </View>
+              </Group>
             ) : null}
           </>
         ) : (

@@ -5,7 +5,7 @@ import { copy } from "@/copy";
 import { type Circle, WithOthers } from "@/online/circles";
 import { type Allowed, StopUsing } from "@/online/permission";
 import { get, post, Trouble, useCommand, useRemote } from "@/online/requests";
-import { Button, Card, Field, Loading, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Card, Field, Group, Loading, RowLink, Screen, Txt } from "@/ui/kit";
 
 const t = copy.online.circles;
 
@@ -25,10 +25,9 @@ function List(allowed: Allowed) {
       {!data ? (problem ? null : <Loading />) : (
         <>
           {mine.length > 0 ? (
-            <View style={{ gap: 4 }}>
-              <Txt variant="heading">{t.yours}</Txt>
+            <Group title={t.yours}>
               {mine.map((c) => <RowLink key={c.id} label={c.name} detail={t.as(c.your_name!)} onPress={() => router.push(`/online/circle/${c.id}`)} />)}
-            </View>
+            </Group>
           ) : null}
           {others.length > 0 ? (
             <View style={{ gap: 12 }}>
@@ -38,7 +37,7 @@ function List(allowed: Allowed) {
           ) : mine.length === 0 ? <Txt tone="mutedText">{t.none}</Txt> : null}
         </>
       )}
-      <RowLink label={t.safety} detail={t.safetyHint} onPress={() => router.push("/online/circle-safety")} />
+      <Group><RowLink icon="shield" label={t.safety} detail={t.safetyHint} onPress={() => router.push("/online/circle-safety")} /></Group>
       <StopUsing allowed={allowed} body={t.stopBody} />
     </Screen>
   );

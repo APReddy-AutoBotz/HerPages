@@ -12,9 +12,9 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 const ICONS: Record<string, IconName> = { index: "today", pages: "pages", discover: "discover", help: "help", you: "you" };
 const SIMPLE = ["index", "pages", "help"];
 
-/** A bar of frosted glass that floats over the page. The mark of the open tab runs along it like a drop of ink. */
+/** A bar of frosted glass that floats over the page. The mark of the open tab runs along it. */
 export function TabBar({ state, descriptors, navigation }: TabBarProps) {
-  const { colors, cover, line, simpleNavigation } = useTheme();
+  const { colors, line, simpleNavigation } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
   const tabs = state.routes.flatMap((route, index) => (ICONS[route.name] && (!simpleNavigation || SIMPLE.includes(route.name)) ? [{ route, index, icon: ICONS[route.name]! }] : []));
@@ -23,7 +23,7 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
       <View testID="tab-bar" style={[bar.float, { borderColor: line }]}>
         <View style={bar.glass}><Frost /></View>
         <View role="tablist" onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} style={bar.inner}>
-          <Drop at={tabs.findIndex(({ index }) => index === state.index)} size={width / tabs.length} color={cover.fill} />
+          <Drop at={tabs.findIndex(({ index }) => index === state.index)} size={width / tabs.length} color={colors.action} />
           {tabs.map(({ route, index, icon }) => (
             <IndexTab
               key={route.key}
@@ -68,24 +68,24 @@ function Drop({ at, size, color }: { at: number; size: number; color: string }) 
 }
 
 function IndexTab({ icon, label, selected, onPress }: { icon: IconName; label: string; selected: boolean; onPress: () => void }) {
-  const { colors, cover, scale } = useTheme();
+  const { colors, scale } = useTheme();
   const { ring, handlers } = useFocusRing();
   // Five labels share one row, so growth is capped here and nowhere else.
   const grow = Math.min(scale, 1.15);
   return (
     <Pressable role="tab" aria-selected={selected} aria-label={label} onPress={onPress} {...handlers} style={[bar.tab, ring]}>
-      <Icon name={icon} color={selected ? cover.ink : colors.mutedText} />
-      <Txt variant="tab" tone={selected ? "onCover" : "mutedText"} numberOfLines={1} style={{ fontSize: 13.5 * grow, lineHeight: 17 * grow }}>{label}</Txt>
+      <Icon name={icon} color={selected ? colors.onAction : colors.mutedText} />
+      <Txt variant="tab" tone={selected ? "onAction" : "mutedText"} numberOfLines={1} style={{ fontSize: 13.5 * grow, lineHeight: 17 * grow }}>{label}</Txt>
     </Pressable>
   );
 }
 
 const bar = StyleSheet.create({
-  outer: { position: "absolute", left: 12, right: 12, alignItems: "center" },
-  float: { width: "100%", maxWidth: 520, borderRadius: 34, borderWidth: 1, padding: 5, boxShadow: "0 2px 6px rgba(29,21,40,0.12), 0 18px 40px -10px rgba(29,21,40,0.45)" },
+  outer: { position: "absolute", left: 8, right: 8, alignItems: "center" },
+  float: { width: "100%", maxWidth: 520, borderRadius: 34, borderWidth: 1, padding: 4, boxShadow: "0 2px 6px rgba(29,21,40,0.12), 0 18px 40px -10px rgba(29,21,40,0.45)" },
   glass: { ...StyleSheet.absoluteFill, borderRadius: 33, overflow: "hidden" },
   shine: { ...StyleSheet.absoluteFill, borderRadius: 33, borderTopWidth: 1, opacity: 0.7 },
   inner: { flexDirection: "row" },
-  drop: { position: "absolute", top: 0, bottom: 0, borderRadius: 28 },
+  drop: { position: "absolute", top: 0, bottom: 0, borderRadius: 26 },
   tab: { flex: 1, minHeight: 58, alignItems: "center", justifyContent: "center", gap: 3, borderRadius: 28 },
 });

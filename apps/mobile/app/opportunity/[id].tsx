@@ -6,7 +6,7 @@ import { copy, deadlineText, longDate } from "@/copy";
 import { StateLabel } from "@/features/listing-state";
 import { canHaveAccount, serviceSettings } from "@/account/settings";
 import { useListings } from "@/online/listings";
-import { Button, Chip, ChipRow, Dialog, Empty, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Chip, ChipRow, Dialog, Empty, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
 
 function Fact({ label, children }: { label: string; children: string }) {
@@ -47,7 +47,7 @@ export default function Opportunity() {
       <View style={{ gap: 8 }}>
         <Fact label={t.eligibility}>{listing.eligibility.description}</Fact>
         {ageNote ? <Notice tone={fit === "outside" ? "warning" : "info"}>{ageNote}</Notice> : null}
-        {fit === "age_not_given" ? <RowLink label={copy.profile.title} onPress={() => router.push("/profile")} /> : null}
+        {fit === "age_not_given" ? <Group><RowLink icon="you" label={copy.profile.title} onPress={() => router.push("/profile")} /></Group> : null}
       </View>
       <Fact label={t.cost}>{listing.cost_note ?? (from === "demo" || listing.cost_status === "unknown" ? t.costUnknown : copy.online.list[listing.cost_status])}</Fact>
       <Fact label={t.where}>{t.modes[listing.mode]}</Fact>

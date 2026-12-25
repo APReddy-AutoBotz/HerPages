@@ -13,7 +13,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
-        "backgroundColor": "#2C2138"
+        "backgroundColor": "#E8E3FE"
       },
       "package": "com.herpages.app",
       "allowBackup": false,
@@ -94,10 +94,10 @@
         {
           "image": "./assets/splash.png",
           "imageWidth": 160,
-          "backgroundColor": "#2C2138",
+          "backgroundColor": "#E8E3FE",
           "dark": {
             "image": "./assets/splash.png",
-            "backgroundColor": "#2C2138"
+            "backgroundColor": "#3A3060"
           }
         }
       ],
@@ -105,7 +105,7 @@
         "expo-notifications",
         {
           "icon": "./assets/icon-foreground.png",
-          "color": "#2C2138"
+          "color": "#5443B4"
         }
       ],
       "./plugins/no-device-transfer.js"

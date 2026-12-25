@@ -17,7 +17,7 @@
     "@herpages/contracts": "workspace:*",
     "@herpages/design-tokens": "workspace:*",
     "@herpages/domain": "workspace:*",
-    "@herpages/marble": "workspace:*",
+    "@herpages/plant": "workspace:*",
     "next": "16.3.5",
     "react": "19.3.0",
     "react-dom": "19.3.0"

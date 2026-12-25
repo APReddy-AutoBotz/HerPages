@@ -9,8 +9,7 @@
 - Added the operations page, the owner's account lock, backup and restore scripts with an automated rehearsal, concrete runbook steps, a release manifest and routine reminders on the phone (stage 9).
 - Added the account and backup screens on the phone, hidden until there is a service address (stage 10). In the API contract, `GET /v1/me` now returns `assurance_reference` and `POST /v1/vaults` accepts `key_epoch`. The capabilities gained `vault_backup`.
 - Added the phone screens for programs, the AI helper, check-ins, circles, mentoring and the published list, hidden in the same way (stage 11). A missed last check-in now tells the people she chose; until now it told nobody. In the API contract, programs, applications and mentorships name the organization, and `check_in_due` is null after the last answer.
-- Redesigned the phone app and the website around one idea, her app as a book she is writing: chapter covers, the edges of her Pages, her own lettering, ink controls, a new app icon. No feature, permission, stored data or API changed.
-- Gave that book its material: live marbled covers on which each Page falls as a drop of ink, glass under the words, a frosted tab bar, a board that opens and closes, and Page edges she can leaf through with a finger. Everything rests within five seconds and is still with reduced motion.
+- Redesigned the phone app and the website around one idea, a plant that grows with her: one leaf for every Page and a flower for a milestone. One plain colour for each chapter, white cards, one clear button on a screen, a frosted tab bar, her own lettering and a new app icon. Everything rests within five seconds and is still with reduced motion. No feature, permission, stored data or API changed.
 
 ## 1.0 documentation baseline — 2026-09-16
 

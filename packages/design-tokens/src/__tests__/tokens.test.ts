@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { brand, covers, semantic, stages, spacing, radii } from "../index.js";
+import { brand, mix, skies, semantic, stages, spacing, radii } from "../index.js";
 
 describe("design tokens", () => {
   it("preserves brand name and tagline", () => {
@@ -27,13 +27,19 @@ describe("design tokens", () => {
     expect(spacing).toContain(16);
   });
 
-  it("keeps paper square and controls round", () => {
-    expect(radii.paper).toBeLessThan(6);
+  it("makes anything to press rounder than a card", () => {
+    expect(radii.card).toBeLessThan(radii.control);
     expect(radii.control).toBeGreaterThan(48);
   });
 
-  it("gives every chapter, and no chapter, its own cover", () => {
-    expect(Object.keys(covers).sort()).toEqual(["plain", ...Object.keys(stages)].sort());
-    expect(new Set(Object.values(covers).map((c) => c.cover)).size).toBe(11);
+  it("gives every chapter, and no chapter, its own sky and its own colour to press", () => {
+    expect(Object.keys(skies).sort()).toEqual(["plain", ...Object.keys(stages)].sort());
+    expect(new Set(Object.values(skies).map((s) => s.sky)).size).toBe(11);
+    expect(new Set(Object.values(skies).map((s) => s.action)).size).toBe(11);
+  });
+
+  it("mixes two colours", () => {
+    expect(mix("#FFFFFF", "#000000", 0.5)).toBe("#808080");
+    expect(mix("#5443B4", "#FFFFFF", 1)).toBe("#5443B4");
   });
 });

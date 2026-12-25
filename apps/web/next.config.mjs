@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  transpilePackages: ["@herpages/catalog", "@herpages/contracts", "@herpages/design-tokens", "@herpages/domain", "@herpages/marble"],
+  transpilePackages: ["@herpages/catalog", "@herpages/contracts", "@herpages/design-tokens", "@herpages/domain", "@herpages/plant"],
   // Workspace packages are used from source and write ".js" in their imports, as Node
   // requires. Turbopack cannot map that to ".ts" yet, so the build uses webpack.
   webpack: (config) => {

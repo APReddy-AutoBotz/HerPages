@@ -1,15 +1,12 @@
 import { useRouter } from "expo-router";
 import { useDeferredValue, useState } from "react";
-import { View } from "react-native";
 import type { Page } from "@herpages/vault-core";
 import { copy, monthAndYear } from "@/copy";
-import { Button, Chip, ChipRow, Empty, Field, Loading, Screen, Txt } from "@/ui/kit";
-import { PageEdges } from "@/ui/book";
+import { Button, Chip, ChipRow, Empty, Field, Group, Loading, Screen, Txt } from "@/ui/kit";
 import { PageEntry } from "@/ui/page-sheet";
 import { useVaultData } from "@/vault/vault-provider";
 
 const PAGE_SIZE = 30;
-const BOOK_LIMIT = 200;
 
 function byMonth(pages: Page[]): [string, Page[]][] {
   const groups = new Map<string, Page[]>();
@@ -30,7 +27,7 @@ export default function MyPages() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const filter = { query, milestonesOnly, ...(tag ? { tag } : {}) };
   const data = useVaultData(
-    async (store) => ({ pages: await store.listPages({ ...filter, limit }), book: await store.listPages({ limit: BOOK_LIMIT }), total: await store.countPages(filter), everything: await store.countPages(), tags: await store.listTags() }),
+    async (store) => ({ pages: await store.listPages({ ...filter, limit }), total: await store.countPages(filter), everything: await store.countPages(), tags: await store.listTags() }),
     JSON.stringify([filter, limit]),
   );
   // Keep the last results on screen while the next search runs, so typing doesn't flicker.
@@ -46,14 +43,12 @@ export default function MyPages() {
   return (
     <Screen
       tab
-      marble={{ space: 70 }}
-      cover={
+      head={
         <>
-          <Txt variant="display" tone="onCover">{t.title}</Txt>
-          <Txt tone="onCover" live>{shown && shown.everything > 0 ? t.count(shown.total) : " "}</Txt>
+          <Txt variant="display">{t.title}</Txt>
+          <Txt live>{shown && shown.everything > 0 ? t.count(shown.total) : " "}</Txt>
         </>
       }
-      underCover={shown ? <PageEdges pages={[...shown.book].reverse()} total={shown.everything} onOpen={(id) => router.push(`/page/${id}`)} /> : undefined}
       footer={shown && shown.everything > 0 ? <Button icon="pen" label={t.add} onPress={() => router.push("/page/new")} /> : undefined}
     >
       {!shown ? <Loading /> : shown.everything === 0 ? (
@@ -68,10 +63,9 @@ export default function MyPages() {
           {shown.total === 0 ? <Empty title={t.noMatch} body={t.noMatchBody} /> : null}
           {filtering ? <Button kind="secondary" label={t.clear} onPress={clear} /> : null}
           {byMonth(shown.pages).map(([month, pages]) => (
-            <View key={month} style={{ marginTop: 8 }}>
-              <Txt variant="heading">{monthAndYear(month)}</Txt>
+            <Group key={month} title={monthAndYear(month)}>
               {pages.map((page) => <PageEntry key={page.id} page={page} onPress={() => router.push(`/page/${page.id}`)} />)}
-            </View>
+            </Group>
           ))}
           {shown.total > shown.pages.length ? <Button kind="secondary" label={t.more} onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
         </>

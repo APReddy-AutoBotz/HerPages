@@ -6,10 +6,10 @@ export default function HelpTab() {
   return (
     <Screen
       tab
-      cover={
+      head={
         <>
-          <Txt variant="display" tone="onCover">{copy.help.title}</Txt>
-          <Txt tone="onCover">{copy.help.intro}</Txt>
+          <Txt variant="display">{copy.help.title}</Txt>
+          <Txt>{copy.help.intro}</Txt>
         </>
       }
     >

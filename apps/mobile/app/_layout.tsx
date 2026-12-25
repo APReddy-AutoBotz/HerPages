@@ -7,7 +7,6 @@ import { ReminderSync } from "@/features/reminder-sync";
 import { useLettering } from "@/theme/fonts";
 import { useTheme } from "@/theme/theme";
 import { Loading } from "@/ui/kit";
-import { Board } from "@/ui/opening";
 import { useVault, VaultProvider } from "@/vault/vault-provider";
 
 export default function RootLayout() {
@@ -79,7 +78,6 @@ function Navigator() {
           <Stack.Screen name="help-now" options={{ title: copy.help.title }} />
         </Stack.Protected>
       </Stack>
-      <Board open={status === "open"} />
     </View>
   );
 }
