@@ -6,7 +6,7 @@ import { WithOthers } from "@/online/circles";
 import type { Mentorship, MentorProgram } from "@/online/mentoring";
 import type { Allowed } from "@/online/permission";
 import { get, post, Trouble, useCommand, useRemote } from "@/online/requests";
-import { Button, Card, Dialog, Loading, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Card, Dialog, Group, Loading, RowLink, Screen, Txt } from "@/ui/kit";
 
 const t = copy.online.mentoring;
 
@@ -51,11 +51,10 @@ function List({ account, signInAgain }: Allowed) {
               })}
             </View>
           ) : null}
-          <View style={{ gap: 4 }}>
-            <Txt variant="heading">{t.programs}</Txt>
-            {data.programs.length === 0 ? <Txt tone="mutedText">{t.none}</Txt> : null}
+          <Group title={t.programs}>
+            {data.programs.length === 0 ? <Txt tone="mutedText" style={{ paddingVertical: 12 }}>{t.none}</Txt> : null}
             {data.programs.map((p) => <RowLink key={p.id} label={p.title} detail={`${copy.online.programs.by(p.organizer)}. ${t.weeks(p.weeks)}.`} onPress={() => router.push(`/online/mentoring/${p.id}`)} />)}
-          </View>
+          </Group>
         </>
       )}
       <Dialog open={ending !== null} danger title={t.endTitle} body={t.endBody} confirm={t.end} onClose={() => setEnding(null)}

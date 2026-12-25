@@ -48,6 +48,8 @@ export async function signIn(browser: Browser, email: string, roles: string[] = 
 
 /** No accessibility rule broken, in both colour schemes, and nothing wider than a small phone. */
 export async function expectUsable(page: Page) {
+  // Next puts the new title in just after the new page. A title that never comes still fails here.
+  await expect(page).toHaveTitle(/HerPages/);
   const size = page.viewportSize()!;
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });

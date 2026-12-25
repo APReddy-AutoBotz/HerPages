@@ -5,7 +5,7 @@ import { copy, momentOf } from "@/copy";
 import { type Circle, WithOthers } from "@/online/circles";
 import type { Allowed } from "@/online/permission";
 import { get, onlineProblem, post, type Problem, Trouble, useCommand, useRemote } from "@/online/requests";
-import { Button, Card, Chip, ChipRow, Dialog, Field, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Card, Chip, ChipRow, Dialog, Field, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 
 const t = copy.online.circles;
 const PAGE = 50;
@@ -46,7 +46,7 @@ function Conversation({ account, signInAgain }: Allowed) {
   const [asking, setAsking] = useState<Asking>(null);
   const [category, setCategory] = useState("harassment");
 
-  if (!data) return <Screen back title={t.title}>{problem ? <><Trouble problem={problem} onSignIn={signInAgain} onRetry={() => void reload()} /><RowLink label={t.safety} onPress={() => router.push("/online/circle-safety")} /></> : <Loading />}</Screen>;
+  if (!data) return <Screen back title={t.title}>{problem ? <><Trouble problem={problem} onSignIn={signInAgain} onRetry={() => void reload()} /><Group><RowLink label={t.safety} onPress={() => router.push("/online/circle-safety")} /></Group></> : <Loading />}</Screen>;
   const { circle } = data;
   if (!circle || data.closed) return <Screen back title={circle?.name ?? t.title}><Txt>{circle ? t.closed : t.notMember}</Txt></Screen>;
 
@@ -122,7 +122,7 @@ function Conversation({ account, signInAgain }: Allowed) {
 
       <View>
         {circle.kind === "circle" ? <Button kind="danger" label={t.leave} onPress={() => setAsking({ what: "leave" })} /> : null}
-        <RowLink label={t.safety} onPress={() => router.push("/online/circle-safety")} />
+        <Group><RowLink label={t.safety} onPress={() => router.push("/online/circle-safety")} /></Group>
       </View>
 
       <Dialog open={asking?.what === "take_back"} danger title={t.takeBackTitle} body={t.takeBackBody} confirm={t.takeBack} onClose={close}

@@ -3,13 +3,11 @@ import { civilDateOf } from "@herpages/domain";
 import { useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { copy, longDate } from "@/copy";
-import { useTheme } from "@/theme/theme";
-import { Button, Dialog, Notice, Txt } from "@/ui/kit";
+import { Button, Card, Dialog, Notice, Txt } from "@/ui/kit";
 
 /** Bundled, free and reachable while locked or logged out. Calling only opens the dialler. */
 export function HelpList() {
   const t = copy.help;
-  const { line } = useTheme();
   const [chosen, setChosen] = useState<HelpResource | null>(null);
   const [noDialler, setNoDialler] = useState<string | null>(null);
   const today = civilDateOf(new Date());
@@ -29,20 +27,18 @@ export function HelpList() {
   return (
     <>
       {noDialler ? <Notice tone="warning">{t.cannotCall(noDialler)}</Notice> : null}
-      <View style={{ marginTop: -14 }}>
-        {HELP_RESOURCES.map((resource) => (
-          <View key={resource.id} style={{ gap: 10, paddingVertical: 22, borderBottomWidth: 1, borderColor: line }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 18 }}>
-              <Txt variant="numeral">{resource.number}</Txt>
-              <Txt variant="heading" style={{ flexShrink: 1 }}>{resource.name}</Txt>
-            </View>
-            <Txt>{resource.description}</Txt>
-            <Button kind={resource.emergency ? "primary" : "secondary"} icon="phone" label={t.call(resource.number)} accessibilityLabel={`${t.call(resource.number)}, ${resource.name}`} onPress={() => setChosen(resource)} style={resource.emergency ? undefined : { alignSelf: "flex-start" }} />
-            <Txt variant="small" tone="mutedText">{t.source(resource.sourceName, longDate(resource.checkedOn))}</Txt>
-            {isReviewOverdue(resource, today) ? <Txt variant="small" tone="warning">{t.overdue}</Txt> : null}
+      {HELP_RESOURCES.map((resource) => (
+        <Card key={resource.id}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16 }}>
+            <Txt variant="numeral">{resource.number}</Txt>
+            <Txt variant="heading" style={{ flexShrink: 1 }}>{resource.name}</Txt>
           </View>
-        ))}
-      </View>
+          <Txt>{resource.description}</Txt>
+          <Button kind={resource.emergency ? "primary" : "secondary"} icon="phone" label={t.call(resource.number)} accessibilityLabel={`${t.call(resource.number)}, ${resource.name}`} onPress={() => setChosen(resource)} style={resource.emergency ? undefined : { alignSelf: "flex-start" }} />
+          <Txt variant="small" tone="mutedText">{t.source(resource.sourceName, longDate(resource.checkedOn))}</Txt>
+          {isReviewOverdue(resource, today) ? <Txt variant="small" tone="warning">{t.overdue}</Txt> : null}
+        </Card>
+      ))}
       <Txt variant="small" tone="mutedText">{t.offline}</Txt>
       <Dialog
         open={chosen !== null}

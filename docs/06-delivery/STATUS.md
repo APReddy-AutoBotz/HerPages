@@ -191,9 +191,9 @@ Limits that must stay visible:
 
 **Requirements:** FR-005, FR-023, FR-059. **Task:** HP-005 and HP-010, appearance only. **Screens:** all.
 
-The owner asked for a better interface than the first build. The idea and its rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md): chapter covers, the edges of her Pages, two letterings, paper and ink. It covers every phone screen, the public website, the workspace and the app icon. Names of screens, buttons and labels stayed as they were, so the existing journeys test the new look unchanged. The demo sentence at the top is shorter and still says that the tab is a demo or the person is invented.
+The owner asked for a better interface than the first build, then for more richness and motion, and then for something clean that everybody understands at once. The first pass had chapter covers and the edges of her Pages. The second put live marbled paper behind them; the owner found it confusing and it was never merged. What stands now is one plain colour for each chapter, white cards, one clear button on a screen, and one lifelike plant that grows a leaf for every Page. The rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md) and the technical choice is ADR-024. It covers every phone screen, the public website, the workspace and the app icon. Names of screens and buttons stayed as they were, so the existing journeys test the new look. The demo sentence at the top is shorter and still says that the tab is a demo or the person is invented.
 
-**Checked:** contrast of every chapter in light and dark by a test, automated accessibility checks on the main screens in light and dark, the largest text at 320 pixels wide, and a look at every main screen. **Not checked:** a physical phone, TalkBack or VoiceOver with a person, and what women of different ages think of it.
+**Checked:** contrast of every chapter in light and dark by a test, that a leaf never moves when Pages are added by a test, automated accessibility checks on the main screens in light and dark, the largest text at 320 pixels wide, that the plant is at rest within five seconds and stands still with reduced motion, and a look at every main screen. **Not checked:** a physical phone, how smooth it is on an inexpensive one, TalkBack or VoiceOver with a person, and what women of different ages think of it.
 
 ## HP-002
 

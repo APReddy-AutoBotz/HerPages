@@ -4,13 +4,20 @@ import { useState } from "react";
 import { View } from "react-native";
 import { copy } from "@/copy";
 import { suggestedChapter } from "@/features/personas";
-import { DEFAULT_PREFERENCES, type ChapterId } from "@/theme/theme";
+import { DEFAULT_PREFERENCES, ThemeProvider, useTheme, type ChapterId } from "@/theme/theme";
 import { ChapterPicker } from "@/ui/chapter-picker";
-import { Button, CheckRow, DateField, Field, Notice, readDate, Screen, Txt } from "@/ui/kit";
+import { Button, Card, CheckRow, DateField, Disc, Field, Notice, readDate, Screen, Txt } from "@/ui/kit";
+import { Pot } from "@/ui/plant";
 import { useVault } from "@/vault/vault-provider";
 
 const STEPS = ["storage", "about", "look"] as const;
 type Step = (typeof STEPS)[number];
+const STORAGE_ICONS = ["device", "key", "shield"] as const;
+
+function Bar({ done }: { done: boolean }) {
+  const { colors } = useTheme();
+  return <View style={{ flex: 1, maxWidth: 90, height: 6, borderRadius: 3, backgroundColor: done ? colors.action : colors.surface }} />;
+}
 
 export default function Setup() {
   const t = copy.setup;
@@ -47,12 +54,19 @@ export default function Setup() {
   const back = () => (step === "look" ? setStep("about") : step === "about" ? setStep("storage") : router.canGoBack() ? router.back() : router.replace("/welcome"));
 
   return (
+    <ThemeProvider preferences={{ ...DEFAULT_PREFERENCES, chapter }}>
     <Screen
       key={step}
-      cover={
+      head={
         <>
-          <Txt tone="onCover">{t.step(STEPS.indexOf(step) + 1, STEPS.length)}</Txt>
-          <Txt variant="title" tone="onCover">{{ storage: t.storageTitle, about: t.aboutTitle, look: t.lookTitle }[step]}</Txt>
+          <Txt>{t.step(STEPS.indexOf(step) + 1, STEPS.length)}</Txt>
+          <View aria-hidden style={{ flexDirection: "row", gap: 6 }}>
+            {STEPS.map((id, i) => <Bar key={id} done={i <= STEPS.indexOf(step)} />)}
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 6 }}>
+            <Txt variant="title" style={{ flex: 1 }}>{{ storage: t.storageTitle, about: t.aboutTitle, look: t.lookTitle }[step]}</Txt>
+            {step === "look" ? <Pot chapter={chapter} width={120} /> : null}
+          </View>
         </>
       }
       onBack={back}
@@ -67,11 +81,14 @@ export default function Setup() {
       {step === "storage" ? (
         <>
           {storageKind === "demo_memory" ? <Notice tone="warning">{t.storageDemo}</Notice> : null}
-          {t.storage.map((item) => (
-            <View key={item.title} style={{ gap: 4 }}>
-              <Txt variant="heading">{item.title}</Txt>
-              <Txt>{item.body}</Txt>
-            </View>
+          {t.storage.map((item, i) => (
+            <Card key={item.title} style={{ flexDirection: "row", gap: 14 }}>
+              <Disc icon={STORAGE_ICONS[i] ?? "info"} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Txt variant="heading">{item.title}</Txt>
+                <Txt>{item.body}</Txt>
+              </View>
+            </Card>
           ))}
         </>
       ) : null}
@@ -93,5 +110,6 @@ export default function Setup() {
         </>
       ) : null}
     </Screen>
+    </ThemeProvider>
   );
 }

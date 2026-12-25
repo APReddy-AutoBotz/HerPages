@@ -48,4 +48,4 @@ async function renewIfNeeded(request: NextRequest): Promise<[string, string][] |
   return next;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|icon.svg).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|icon.png).*)"] };

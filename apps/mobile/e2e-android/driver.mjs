@@ -23,12 +23,20 @@ export function screen() {
   } catch {
     return [];
   }
-  return [...xml.matchAll(/<node ([^>]*?)\/?>/g)].flatMap(([, attributes]) => {
+  return withoutCovered([...xml.matchAll(/<node ([^>]*?)\/?>/g)].flatMap(([, attributes]) => {
     const get = (name) => decode(new RegExp(` ?${name}="([^"]*)"`).exec(attributes)?.[1] ?? "");
     const bounds = /bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/.exec(attributes)?.slice(1).map(Number);
     if (!bounds || bounds[2] - bounds[0] < 4 || bounds[3] - bounds[1] < 4) return [];
     return [{ text: get("text"), label: get("content-desc"), id: get("resource-id"), type: get("class"), checked: get("checked") === "true", bounds, x: (bounds[0] + bounds[2]) >> 1, y: (bounds[1] + bounds[3]) >> 1 }];
-  });
+  }));
+}
+
+/** The tab bar floats over the page. What lies under it can be seen in the listing but not touched. */
+function withoutCovered(nodes) {
+  const bar = nodes.findIndex((node) => node.id === "tab-bar");
+  if (bar < 0) return nodes;
+  const [left, top, right, bottom] = nodes[bar].bounds;
+  return nodes.filter((node, i) => i >= bar || node.x < left || node.x > right || node.y < top || node.y > bottom);
 }
 
 const matches = (wanted) => (node) => [node.text, node.label, node.id].some((value) => (wanted instanceof RegExp ? wanted.test(value) : value === wanted));

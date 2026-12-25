@@ -74,7 +74,7 @@ test("a listing goes from an organization's draft to the public list only throug
   await expectUsable(owner);
 
   await owner.getByRole("button", { name: "Send to an editor" }).click();
-  await expect(owner.getByRole("alert")).toBeVisible();
+  await expect(owner.getByRole("main").getByRole("alert")).toBeVisible();
 
   // A mistake is named, and nothing typed is lost.
   await owner.getByText("Change this listing").click();

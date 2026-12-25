@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { View } from "react-native";
 import { copy } from "@/copy";
 import { chapterLabel, PERSONAS, suggestedChapter, type Persona } from "@/features/personas";
-import { BookSwatch } from "@/ui/book";
-import { Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { Group, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { Pot } from "@/ui/plant";
 import { useVault } from "@/vault/vault-provider";
 
 export default function Sample() {
@@ -14,20 +13,20 @@ export default function Sample() {
     <Screen back title={copy.sample.title}>
       <Txt>{copy.sample.body}</Txt>
       {failed ? <Notice tone="danger">{copy.common.somethingFailed}</Notice> : null}
-      <View>
+      <Group>
         {PERSONAS.map((persona) => {
           const chapter = suggestedChapter(persona.age);
           return (
             <RowLink
               key={persona.id}
-              lead={<BookSwatch chapter={chapter} />}
+              lead={<Pot chapter={chapter} width={62} />}
               label={persona.label.charAt(0).toUpperCase() + persona.label.slice(1)}
               detail={`${chapter ? `${chapterLabel(chapter)} chapter` : ""}${persona.guardianView ? ". Viewed as a guardian" : ""}`}
               onPress={() => void open(persona)}
             />
           );
         })}
-      </View>
+      </Group>
     </Screen>
   );
 }

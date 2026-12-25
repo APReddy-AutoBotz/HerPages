@@ -5,7 +5,7 @@ import { copy, dayOf } from "@/copy";
 import { type Allowed, Permission } from "@/online/permission";
 import { ageText, type Application, type Program } from "@/online/programs";
 import { get, post, Trouble, useCommand, useRemote } from "@/online/requests";
-import { Button, Card, Dialog, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Card, Dialog, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 
 const t = copy.online.programs;
 
@@ -46,11 +46,10 @@ function List({ account, signInAgain }: Allowed) {
               ))}
             </View>
           ) : null}
-          <View style={{ gap: 4 }}>
-            <Txt variant="heading">{t.open}</Txt>
-            {data.open.length === 0 ? <Txt tone="mutedText">{t.none}</Txt> : null}
+          <Group title={t.open}>
+            {data.open.length === 0 ? <Txt tone="mutedText" style={{ paddingVertical: 12 }}>{t.none}</Txt> : null}
             {data.open.map((p) => <RowLink key={p.id} label={p.title} detail={`${t.by(p.organizer)}. ${ageText(p)}.`} onPress={() => router.push(`/online/program/${p.id}`)} />)}
-          </View>
+          </Group>
         </>
       )}
       <Dialog open={asking !== null} danger title={t.takeBackTitle} body={t.takeBackBody(asking?.organizer ?? "")} confirm={t.takeBack} onClose={() => setAsking(null)}

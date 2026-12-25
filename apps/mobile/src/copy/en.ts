@@ -61,9 +61,12 @@ export const en = {
     startOver: "Delete them and start again",
     startOverConfirm: "This permanently deletes the locked Pages on this phone.",
   },
-  book: {
-    edges: (n: number) => (n === 0 ? "Your book, still blank" : n === 1 ? "Your book, 1 Page thick" : `Your book, ${n} Pages thick`),
-    life: "The edge of a thick book, painted in the colours of ten chapters",
+  plant: {
+    label: (n: number) => (n === 0 ? "Your plant, a seedling in a pot" : n === 1 ? "Your plant, with one leaf for your Page" : `Your plant, grown from ${n} Pages`),
+    none: "Write your first Page and watch a leaf grow.",
+    each: "A leaf for every Page.",
+    milestone: "It becomes a flower on your plant.",
+    first: "A plant in a pot, with green leaves and three flowers",
   },
   today: {
     hello: (name: string) => (name ? `Hello, ${name}` : "Hello"),
@@ -130,7 +133,6 @@ export const en = {
     weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], weekdaysLong: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   },
   activity: {
-    min: "min",
     minutes: (n: number) => `About ${n} minutes`, ages: (min: number, max: number | null) => (max === null ? `Ages ${min} and over` : `Ages ${min} to ${max}`),
     need: "What you need", steps: "How it goes", adapt: "Another way to do it", safety: "Take care",
     source: "Source", unreviewed: "Demo content. No editor has reviewed it yet.",

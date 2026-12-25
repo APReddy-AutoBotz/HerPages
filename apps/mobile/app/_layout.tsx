@@ -30,6 +30,7 @@ function Navigator() {
     return <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.background }}><Loading /></View>;
   }
   return (
+    <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? "none" : "default", contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Protected guard={status === "open"}>
           <Stack.Screen name="(tabs)" options={{ title: "HerPages" }} />
@@ -77,5 +78,6 @@ function Navigator() {
           <Stack.Screen name="help-now" options={{ title: copy.help.title }} />
         </Stack.Protected>
       </Stack>
+    </View>
   );
 }

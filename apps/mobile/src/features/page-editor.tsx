@@ -171,7 +171,7 @@ export function PageEditor({ page, start }: { page: Page | null; start?: Partial
         {otherDate ? <DateField label={t.otherDate} hint={t.dateHint} value={form.date} onChange={(date) => change({ date })} error={errors.date} /> : null}
       </View>
       <Field label={t.tags} hint={t.tagsHint} optional value={form.tags} onChangeText={(tags) => change({ tags })} autoCapitalize="none" />
-      <Toggle label={t.milestone} value={form.isMilestone} onChange={(isMilestone) => change({ isMilestone })} />
+      <Toggle label={t.milestone} body={copy.plant.milestone} value={form.isMilestone} onChange={(isMilestone) => change({ isMilestone })} />
       <View style={{ gap: 6 }}>
         <StorageChip label={label[save]} />
         {draftKept && save === "unsaved" ? <Txt variant="small" tone="mutedText">{t.draftKept}</Txt> : null}

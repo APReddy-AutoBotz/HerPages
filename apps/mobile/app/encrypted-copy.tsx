@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { copy, longDate } from "@/copy";
 import { checkCopy } from "@/features/copy-words";
 import { CopyForm } from "@/ui/copy-form";
-import { Button, Field, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Field, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 import { usePrivateScreen } from "@/ui/private-screen";
 import { deliveryWays, startCopy, type OutgoingCopy } from "@/vault/archive-files";
 import { deps, useStore, useVault, useVaultData } from "@/vault/vault-provider";
@@ -141,10 +141,10 @@ export default function EncryptedCopy() {
           <Button label={t.makeWords} onPress={() => void showWords()} />
         </View>
       )}
-      <View>
+      <Group>
         <RowLink label={t.check} detail={t.checkBody} onPress={() => setStep("check")} />
         {data.recovery ? <RowLink label={t.replace} detail={t.replaceBody} onPress={() => void showWords()} /> : null}
-      </View>
+      </Group>
     </Screen>
   );
 }

@@ -186,6 +186,33 @@ try {
     await tap("Back");
   });
 
+  await step("moves, with the phone's animations on", async () => {
+    const scales = (value) => ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"].forEach((name) => shell(`settings put global ${name} ${value}`));
+    scales(1);
+    try {
+      stop();
+      await launch();
+      await see("Your Pages are locked", { timeout: 40_000 });
+      await see("plant", { timeout: 40_000 });
+      shot("locked");
+      shell(`dumpsys gfxinfo ${APP} reset`);
+      const { x, y } = await see("Unlock");
+      shell(`input tap ${x} ${y}`);
+      for (let i = 0; i < 3; i++) shot(`opening-${i}`);
+      await see(`Hello, ${NAME}`, { timeout: 40_000 });
+      await see("plant");
+      shot("grown");
+      console.log(shell(`dumpsys gfxinfo ${APP}`).split("\n").filter((line) => /Total frames|Janky frames:|percentile/.test(line)).join("; "));
+      await tap("My Pages");
+      shot("my-pages");
+      await tap("Today");
+    } finally {
+      scales(0);
+      stop();
+      await reopen();
+    }
+  });
+
   await step("shows recovery words once and checks them", async () => {
     await tap("You");
     await tap("Privacy and storage");

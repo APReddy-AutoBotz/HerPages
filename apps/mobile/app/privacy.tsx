@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { canHaveAccount } from "@/account/settings";
 import { copy } from "@/copy";
 import { ConfirmDelete } from "@/ui/confirm-delete";
-import { Button, Loading, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Group, Loading, RowLink, Screen, Txt } from "@/ui/kit";
 import { useVault, useVaultData } from "@/vault/vault-provider";
 
 export default function Privacy() {
@@ -30,8 +30,10 @@ export default function Privacy() {
           <Txt>{body}</Txt>
         </View>
       ))}
-      {account ? <RowLink label={copy.account.link} detail={copy.account.linkHint} onPress={() => router.push("/account")} /> : null}
-      <RowLink label={t.copies} detail={t.copiesHint} onPress={() => router.push("/encrypted-copy")} />
+      <Group>
+        {account ? <RowLink icon="cloud" label={copy.account.link} detail={copy.account.linkHint} onPress={() => router.push("/account")} /> : null}
+        <RowLink icon="key" label={t.copies} detail={t.copiesHint} onPress={() => router.push("/encrypted-copy")} />
+      </Group>
       <Button kind="danger" label={t.deleteAll} onPress={() => setAsking(true)} style={{ marginTop: 12 }} />
       <ConfirmDelete open={asking} title={t.deleteTitle} body={t.deleteBody} onClose={() => setAsking(false)} onConfirm={persona ? leaveSample : destroy} />
     </Screen>

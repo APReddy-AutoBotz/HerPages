@@ -1,8 +1,7 @@
 import { useRouter } from "expo-router";
-import { View } from "react-native";
 import type { Goal } from "@herpages/vault-core";
 import { copy, longDate } from "@/copy";
-import { Button, Empty, Loading, RowLink, Screen } from "@/ui/kit";
+import { Button, Empty, Group, Loading, RowLink, Screen } from "@/ui/kit";
 import { useVaultData } from "@/vault/vault-provider";
 
 function detail(goal: Goal): string {
@@ -19,7 +18,7 @@ export default function Goals() {
     <Screen back title={t.title}>
       {!goals ? <Loading /> : goals.length === 0 ? <Empty title={t.empty} body={t.emptyBody}>{add}</Empty> : (
         <>
-          <View>{goals.map((goal) => <RowLink key={goal.id} label={goal.title} detail={detail(goal)} onPress={() => router.push(`/goals/${goal.id}`)} />)}</View>
+          <Group>{goals.map((goal) => <RowLink icon="goal" key={goal.id} label={goal.title} detail={detail(goal)} onPress={() => router.push(`/goals/${goal.id}`)} />)}</Group>
           {add}
         </>
       )}
