@@ -141,6 +141,22 @@ Limits that must stay visible:
 - After a change of the key for applicants' answers, old answers stay under the old key until they are deleted.
 - Phones may delay a reminder. On an Android phone, a reminder can ring at the old time zone's hour until the app is opened after travel.
 
+## Stage 10, 2026-12-25
+
+**Requirements:** FR-009 to FR-013, FR-019, FR-050 (screens). **Screens:** UI-15 and the sign-in part of onboarding.
+
+The phone app has the screens for an account and its backup: sign in with an emailed code, read what will be stored and agree, back up now or once a day when the app opens, choose when another phone saved something newer, remove a phone, turn backup off, save what the service holds, sign out here or everywhere, and delete the account. A new phone opens the backup with the sign-in and the 24 words.
+
+- **Nothing of it is visible today.** The app shows these screens only when it is built with a service address (`EXPO_PUBLIC_HERPAGES_API`, `EXPO_PUBLIC_SIGN_IN_URL`, `EXPO_PUBLIC_SIGN_IN_KEY`). Without one it makes no connection. With one, the service still refuses backup until its switch is on and an age check has confirmed an adult.
+- **Tested** in a browser with two phones, against the real API and PostgreSQL. The email, the age check and the file storage are stand-ins.
+- **Faults found on the way:** words replaced before backup was turned on, or twice without a connection, would have been refused for good. Somebody who turned backup off, or lost an only phone, could not turn it on again. A sign-in that ended elsewhere was reported as a missing connection. A demo built after a connected build could have carried the service's address.
+
+Limits that must stay visible:
+
+- These screens have not run on an Android emulator or phone against a service, because there is none it can reach.
+- Approving a phone by reading a code from its screen works in the service and in the tests, but has no screen. A new phone uses the 24 words.
+- The text she agrees to is a draft without legal review.
+
 ## HP-002
 
 **Status:** implemented and repository-verified. The accidental `/project/` nesting was repaired by PR #3 without rewriting history. Fresh GitHub CI passed frozen install, typecheck, 23 executable unit tests, build, Expo compatibility/doctor, and documentation validation.
@@ -199,7 +215,7 @@ No real private records or child data may be used on the basis of this spike. G2
 ## Next implementation work
 
 1. **When there is a Supabase project:** set it up as in [supabase/README.md](../../supabase/README.md), run Supabase's own security check on it, and try the website against it with invented people.
-2. **Then the connected phone screens:** sign-in, backup and adding a phone first, then applications, and circles, check-ins and the AI helper only as their reviews approach. The service parts are ready.
+2. **Then the phone against that project:** build it with the three addresses above and repeat the account and backup journeys on a real phone. After that, the screens for applications, and circles, check-ins and the AI helper only as their reviews approach. The service parts are ready.
 3. **On a real Android phone:** the emulator journey by hand, with fingerprint, on-screen keyboard, screen reader and battery.
 4. **With people:** the independent security review (G2), the legal and child-safety reviews (G3, G5), Telugu wording, editors for real listings.
 

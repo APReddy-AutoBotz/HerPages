@@ -11,8 +11,9 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
     "test:journeys": "playwright test",
-    "clean": "rm -rf .expo android ios dist test-results",
-    "build": "expo export --platform web --output-dir dist"
+    "clean": "rm -rf .expo android ios dist dist-connected test-results",
+    "build": "expo export --platform web --output-dir dist",
+    "build:connected": "EXPO_PUBLIC_HERPAGES_API=http://127.0.0.1:4191 EXPO_PUBLIC_SIGN_IN_URL=http://127.0.0.1:4192/auth/v1 EXPO_PUBLIC_SIGN_IN_KEY=local-publishable-key expo export --platform web --output-dir dist-connected"
   },
   "dependencies": {
     "@herpages/catalog": "workspace:*",
@@ -21,6 +22,7 @@
     "@herpages/domain": "workspace:*",
     "@herpages/policy": "workspace:*",
     "@herpages/vault-archive": "workspace:*",
+    "@herpages/vault-backup": "workspace:*",
     "@herpages/vault-core": "workspace:*",
     "@herpages/vault-native": "workspace:*",
     "@herpages/vault-port": "workspace:*",
@@ -52,10 +54,13 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@herpages/api": "workspace:*",
+    "@herpages/service-db": "workspace:*",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.0.0",
     "@types/react": "~19.2.4",
     "@types/sql.js": "^1.4.9",
+    "tsx": "~4.19.0",
     "typescript": "~6.0.3",
     "vitest": "5.0.1"
   }

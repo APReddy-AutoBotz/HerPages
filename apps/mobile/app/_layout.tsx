@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { DailyBackup } from "@/account/daily-backup";
 import { copy } from "@/copy";
 import { ReminderSync } from "@/features/reminder-sync";
 import { useTheme } from "@/theme/theme";
@@ -13,6 +14,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <VaultProvider>
         <ReminderSync />
+        <DailyBackup />
         <Navigator />
       </VaultProvider>
     </SafeAreaProvider>
@@ -46,11 +48,13 @@ function Navigator() {
           <Stack.Screen name="appearance" options={{ title: copy.appearance.title }} />
           <Stack.Screen name="privacy" options={{ title: copy.privacy.title }} />
           <Stack.Screen name="encrypted-copy" options={{ title: copy.copies.title }} />
+          <Stack.Screen name="account" options={{ title: copy.account.title }} />
         </Stack.Protected>
         <Stack.Protected guard={status === "new"}>
           <Stack.Screen name="welcome" options={{ title: "HerPages" }} />
           <Stack.Screen name="setup" options={{ title: copy.setup.aboutTitle }} />
           <Stack.Screen name="open-copy" options={{ title: copy.openCopy.title }} />
+          <Stack.Screen name="open-backup" options={{ title: copy.openBackup.title }} />
         </Stack.Protected>
         <Stack.Protected guard={status === "locked"}>
           <Stack.Screen name="unlock" options={{ title: copy.unlock.title }} />

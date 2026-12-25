@@ -7,3 +7,6 @@ export { createPhoneKeys, publicKeysOf, signRequest, type PhoneKeys } from "./ph
 export { approvePhone, enrollPhone, offerTransfer, receiveVaultKey, recoverWithWords, type EnrolledPhone } from "./phones.js";
 export { type BackupService, type ServiceCall, ServiceRefusal } from "./service.js";
 export { httpService, type HttpServiceOptions } from "./http-service.js";
+export {
+  Account, SignInProblem, type AccountKeeper, type AccountOverview, type AccountRecord, type KnownPhone, type ServiceSettings,
+} from "./account.js";

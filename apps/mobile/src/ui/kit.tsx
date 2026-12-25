@@ -147,7 +147,7 @@ export function ChipRow({ children, label, radio }: { children: ReactNode; label
   );
 }
 
-interface FieldProps extends Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "multiline" | "keyboardType" | "autoCapitalize" | "maxLength" | "autoFocus" | "inputMode" | "autoCorrect" | "onSubmitEditing"> {
+interface FieldProps extends Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "multiline" | "keyboardType" | "autoCapitalize" | "maxLength" | "autoFocus" | "inputMode" | "autoCorrect" | "autoComplete" | "onSubmitEditing"> {
   label: string;
   hint?: string;
   error?: string | null;

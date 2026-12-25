@@ -7,6 +7,7 @@
 - Replaced the web shell with the public website, the organization workspace and the editors' desk, with two-step sign-in (stage 7). The API contract gained listing reports, re-checks, a single workspace listing and the `SECOND_STEP_REQUIRED` answer.
 - Added adult circles with moderation and appeals, mentoring programs, check-ins with trusted people, plans with paid seats, and an AI gateway with no supplier connected (stage 8). All are switched off. `POST /v1/ai/requests` changed: it no longer accepts free text of up to 12,000 characters, and it needs the approval that the new `POST /v1/ai/previews` returns.
 - Added the operations page, the owner's account lock, backup and restore scripts with an automated rehearsal, concrete runbook steps, a release manifest and routine reminders on the phone (stage 9).
+- Added the account and backup screens on the phone, hidden until there is a service address (stage 10). In the API contract, `GET /v1/me` now returns `assurance_reference` and `POST /v1/vaults` accepts `key_epoch`. The capabilities gained `vault_backup`.
 
 ## 1.0 documentation baseline — 2026-09-16
 

@@ -64,6 +64,30 @@ describe("vault records", () => {
     for (let i = 0; i < 9; i++) expect(await add()).toEqual([{ enrollment_state: "pending" }]);
     expect(await codeOf(add())).toBe("RATE_LIMITED");
   });
+
+  it("trust a new phone at once only while there is no backup it could reach", async () => {
+    const p = await newPerson(db);
+    const add = async () => (await as(p, "select enrollment_state as s from hp.enroll_device($1, $2)", [key(), key()]) as { s: string }[])[0]!.s;
+    const { id } = await vaultFor(p);
+    await db.admin.query("update hp.devices set enrollment_state = 'revoked', revoked_at = now() where principal_id = $1", [p.principal]);
+    // Her only phone is gone, but there is a backup: the words or an approval are needed.
+    expect(await add()).toBe("pending");
+    await db.admin.query("update hp.vaults set status = 'deleting' where vault_id = $1", [id]);
+    expect(await add()).toBe("active");
+    expect(await add()).toBe("pending");
+  });
+
+  it("follow the number of times she made new words, and never go back", async () => {
+    const p = await newPerson(db);
+    const { id, device } = await vaultFor(p);
+    const rotate = (epoch: number, k = key()) => as(p, "select key_epoch from hp.rotate_vault($1, $2, $3)", [id, epoch, k], device);
+    expect(await rotate(4)).toEqual([{ key_epoch: 4 }]);
+    for (const old of [4, 3, 1]) expect(await codeOf(rotate(old)), String(old)).toBe("CONFLICT");
+    expect(await codeOf(rotate(5000))).toBe("VALIDATION_ERROR");
+    // Every other phone has to be approved again after new words.
+    const { rows } = await db.admin.query("select status, epoch from hp.vault_grants where vault_id = $1 order by epoch", [id]);
+    expect(rows).toEqual([{ status: "revoked", epoch: 1 }, { status: "active", epoch: 4 }]);
+  });
 });
 
 describe("a guardian leaving while a child turns 18 (TST-020)", () => {

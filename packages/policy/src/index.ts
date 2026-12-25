@@ -32,6 +32,7 @@ const ADULT_ONLY: ReadonlySet<CapabilityName> = new Set([
   "adult_ai_selected",
   "adult_safety_sessions",
   "mentor_programs",
+  "vault_backup",
 ]);
 
 const FLAG_BY_CAPABILITY: Partial<Record<CapabilityName, FeatureFlagName>> = {
@@ -44,6 +45,7 @@ const FLAG_BY_CAPABILITY: Partial<Record<CapabilityName, FeatureFlagName>> = {
   public_minor_profiles: "public_minor_profiles",
   police_dispatch_integration: "police_dispatch_integration",
   personal_vault: "real_personal_vault",
+  vault_backup: "cloud_vault_backup",
   child_history_access: "real_child_processing",
   beneficiary_private_vault: "real_personal_vault",
   independent_adult_setup: "real_personal_vault",

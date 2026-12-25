@@ -196,6 +196,17 @@ test("locking hides Pages and deleting everything starts again", async ({ page }
   await expect(button(page, "Start my own Pages")).toBeVisible();
 });
 
+test("without a service there is nothing about accounts", async ({ page }) => {
+  await page.goto("/");
+  await expect(link(page, /Open a saved copy/)).toBeVisible();
+  await expect(link(page, /Open my backup/)).toHaveCount(0);
+  await setUp(page);
+  await tab(page, "You").click();
+  await expect(link(page, "Account and backup")).toHaveCount(0);
+  await link(page, "Privacy and storage").click();
+  await expect(page.getByText(/HerPages has no backup service yet/)).toBeVisible();
+});
+
 test("nothing private is written to browser storage or sent anywhere", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));

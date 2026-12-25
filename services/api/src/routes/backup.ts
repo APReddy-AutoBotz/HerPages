@@ -79,9 +79,9 @@ export function backupRoutes(app: FastifyInstance, guard: Guard) {
 
   app.post("/v1/vaults", async (request, reply) => {
     on();
-    const body = parse(z.strictObject({ vault_id: z.uuid(), subject_id: z.uuid(), recovery_key: Key }), request.body);
+    const body = parse(z.strictObject({ vault_id: z.uuid(), subject_id: z.uuid(), recovery_key: Key, key_epoch: z.number().int().min(1).max(1000).default(1) }), request.body);
     const made = await guard.deviceCommand(request, (q) =>
-      q.one(`select ${VAULT} from hp.create_vault($1, $2, $3)`, [body.vault_id, body.subject_id, body.recovery_key]));
+      q.one(`select ${VAULT} from hp.create_vault($1, $2, $3, $4)`, [body.vault_id, body.subject_id, body.recovery_key, body.key_epoch]));
     return reply.status(201).send(made);
   });
 

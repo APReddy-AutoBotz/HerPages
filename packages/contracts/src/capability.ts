@@ -32,6 +32,7 @@ export const CapabilityName = z.enum([
   "child_history_access",
   "beneficiary_private_vault",
   "personal_vault",
+  "vault_backup",
   "adult_minor_dm",
   "minor_live_location",
   "public_minor_profiles",

@@ -28,6 +28,9 @@ importers:
       '@herpages/vault-archive':
         specifier: workspace:*
         version: link:../../packages/vault-archive
+      '@herpages/vault-backup':
+        specifier: workspace:*
+        version: link:../../packages/vault-backup
       '@herpages/vault-core':
         specifier: workspace:*
         version: link:../../packages/vault-core
@@ -116,6 +119,12 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.14.1
         version: 4.14.1(playwright-core@1.63.0)
+      '@herpages/api':
+        specifier: workspace:*
+        version: link:../../services/api
+      '@herpages/service-db':
+        specifier: workspace:*
+        version: link:../../packages/service-db
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
@@ -128,6 +137,9 @@ importers:
       '@types/sql.js':
         specifier: ^1.4.9
         version: 1.16.1
+      tsx:
+        specifier: ~4.19.0
+        version: 4.19.4
       typescript:
         specifier: ~6.0.3
         version: 6.0.3

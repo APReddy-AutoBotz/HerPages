@@ -13,9 +13,10 @@ export interface HttpServiceOptions {
   aead: AeadProvider;
   now: () => Date;
   wait: (milliseconds: number) => Promise<void>;
+  /** Tries in total. Fewer where somebody is looking at the screen. */
+  attempts?: number;
 }
 
-const ATTEMPTS = 4;
 /** Worth another try. Anything else is an answer. */
 const PASSING = new Set([429, 502, 503, 504]);
 
@@ -24,7 +25,7 @@ const PASSING = new Set([429, 502, 503, 504]);
  * lost happens once, and gets a new signature, because each signature works once.
  */
 export function httpService(options: HttpServiceOptions): BackupService {
-  const { baseUrl, aead, now, wait } = options;
+  const { baseUrl, aead, now, wait, attempts = 4 } = options;
 
   async function attempt(send: () => Promise<Response>): Promise<Response> {
     for (let i = 1; ; i++) {
@@ -33,10 +34,12 @@ export function httpService(options: HttpServiceOptions): BackupService {
       try {
         response = await send();
       } catch (error) {
+        // Her sign-in has ended, for example. Trying again changes nothing.
+        if (error instanceof ServiceRefusal) throw error;
         failure = error;
       }
       if (response && !PASSING.has(response.status)) return response;
-      if (i === ATTEMPTS) {
+      if (i === attempts) {
         if (response) return response;
         throw new ServiceRefusal("OFFLINE", failure instanceof Error ? failure.message : "The service could not be reached");
       }

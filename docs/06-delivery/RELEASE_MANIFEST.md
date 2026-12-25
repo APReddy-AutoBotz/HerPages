@@ -9,7 +9,8 @@
 | Phone app, private Pages | Built and tested | Android 14 emulator (installable test file from [the Android workflow](../../.github/workflows/android.yml)); a labelled demo in any browser |
 | Website | Built and tested | On a developer's computer, with a throwaway database |
 | API, worker, service database | Built and tested | The same |
-| Backup, sign-in, circles, check-ins and AI helper **on the phone** | Service side only, **no screens** | Nowhere |
+| Sign-in and backup on the phone | Built and tested, hidden until the app is given a service address | A browser, against the real API on a developer's computer |
+| Applications, circles, check-ins and AI helper **on the phone** | Service side only, **no screens** | Nowhere |
 
 ## Switches
 
@@ -33,7 +34,8 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 | Requirements | State |
 |---|---|
 | FR-001 to FR-008, FR-015, FR-021, FR-023 to FR-025, FR-027, FR-030, FR-032, FR-041, FR-042 | Built on the phone. FR-014's key change and FR-008's refusal are tested with stand-ins for the phone's key store |
-| FR-009 to FR-014, FR-016 to FR-020, FR-022, FR-053 to FR-057, FR-063 | Built in the service. No phone screens |
+| FR-009 to FR-013, FR-019 | Built in the service and on the phone, hidden. Approving a phone by its code has no screen yet |
+| FR-014, FR-016 to FR-018, FR-020, FR-022, FR-053 to FR-057, FR-063 | Built in the service. No phone screens |
 | FR-028, FR-029, FR-031, FR-033, FR-034, FR-050 to FR-052 | Built in the service and on the website |
 | FR-026 | Listings need a second person's approval. Activities ship with the app as unreviewed demos; there is no editing screen for them |
 | FR-035 | No partner statistics are offered at all, so none can identify a person |
@@ -49,8 +51,8 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 
 | Check | Result |
 |---|---|
-| Unit and database tests | 412: policy 19, domain 23, phone app 25, design 5, contracts 7, catalog 9, AI helper 48, vault 63 (native 33, core 14, copy 12, backup 4), database 134, API 61, worker 18, documents validator separately |
-| Browser journeys | 19 on the phone demo, 14 on the website with the real API and PostgreSQL |
+| Unit and database tests | 423: policy 20, domain 23, phone app 25, design 5, contracts 7, catalog 9, AI helper 48, vault 63 (native 33, core 14, copy 12, backup 4), database 140, API 65, worker 18, documents validator separately |
+| Browser journeys | 20 on the phone demo, 5 on the phone app with the real API and PostgreSQL, 14 on the website with the real API and PostgreSQL |
 | Android | Eleven steps on an Android 14 emulator, offline; the reminder step was added afterwards and runs in the same workflow |
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
 | Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |

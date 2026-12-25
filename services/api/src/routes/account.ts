@@ -19,7 +19,7 @@ export function accountRoutes(app: FastifyInstance, guard: Guard) {
   app.get("/v1/me", (request) =>
     guard.read(request, async (q) => {
       const account = await q.one<object>(
-        `select p.id, s.id as subject_id, p.jurisdiction, s.assurance_status
+        `select p.id, s.id as subject_id, p.jurisdiction, s.assurance_status, hp.own_assurance() as assurance_reference
          from hp.principals p join hp.policy_subjects s on s.principal_id = p.id`);
       const roles = await q.rows<{ role: string; expires_at: Date }>(
         "select role, expires_at from hp.staff_roles where revoked_at is null and expires_at > now()");

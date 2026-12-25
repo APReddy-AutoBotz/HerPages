@@ -14,4 +14,9 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return context.resolveRequest(context, moduleName, platform);
 };
 
+// Settings are built into the files, so a build with other settings must not reuse them:
+// a demo could otherwise carry the address of a real service.
+const settings = Object.entries(process.env).filter(([name]) => name.startsWith("EXPO_PUBLIC_")).sort();
+config.cacheVersion = [config.cacheVersion, JSON.stringify(settings)].join(" ");
+
 module.exports = config;

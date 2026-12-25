@@ -74,6 +74,7 @@ export type BackupResult =
 interface VaultInfo {
   vault_id: string;
   must_rotate: boolean;
+  key_epoch: number;
   current_sequence: number;
 }
 
@@ -83,7 +84,9 @@ export const getBackupState = (store: VaultStore) => store.getMeta<BackupState>(
 export async function connectVault(store: VaultStore, service: BackupService, subjectId: string): Promise<void> {
   const recovery = await provenRecovery(store);
   await service.call({ method: "POST", path: "/v1/vaults", body: {
-    vault_id: recovery.vaultId, subject_id: subjectId, recovery_key: recovery.recoveryKey } });
+    vault_id: recovery.vaultId, subject_id: subjectId, recovery_key: recovery.recoveryKey, key_epoch: recovery.epoch } });
+  // Backup may have been on before and erased since. The new one starts from nothing.
+  await store.setMeta(META_KEY, null);
 }
 
 export async function backUp(
@@ -97,7 +100,10 @@ export async function backUp(
   const here = (await service.call<{ items: VaultInfo[] }>({ method: "GET", path: "/v1/vaults", signed: false }))
     .items.find((item) => item.vault_id === recovery.vaultId);
   if (!here) throw new ServiceRefusal("FORBIDDEN", "This vault is not connected to the account");
-  if (here.must_rotate) return { state: "needs_new_keys" };
+  if (here.must_rotate && recovery.epoch <= here.key_epoch) return { state: "needs_new_keys" };
+  // She got new words since. The service has to know before anything is locked with them,
+  // or a new phone could not use them.
+  if (recovery.epoch > here.key_epoch) await announceNewKeys(store, service);
   if (here.current_sequence > known && !options.afterOtherPhone) return { state: "conflict", kept: false };
   if (here.current_sequence < known) throw new RollbackError();
   const parent = here.current_sequence;
