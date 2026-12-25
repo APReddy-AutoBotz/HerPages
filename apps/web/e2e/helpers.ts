@@ -47,7 +47,13 @@ export async function expectUsable(page: Page) {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${page.url()} ${colorScheme}`).toEqual([]);
   }
   await page.setViewportSize({ width: 320, height: 640 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${page.url()} at 320 pixels`).toBeLessThanOrEqual(320);
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+  expect(await width(), `${page.url()} at 320 pixels`).toBeLessThanOrEqual(320);
+  // Every computer brings its own letters. These are the widest common ones.
+  const letters = (font: string) => page.evaluate((f) => { document.documentElement.style.fontFamily = f; }, font);
+  await letters("Verdana, 'DejaVu Sans'");
+  expect(await width(), `${page.url()} at 320 pixels with wide letters`).toBeLessThanOrEqual(320);
+  await letters("");
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: "light", reducedMotion: null });
 }
