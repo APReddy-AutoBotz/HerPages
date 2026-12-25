@@ -157,8 +157,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       async startSample(next) {
         const sample = await VaultStore.open(await openSampleDatabase(), deps);
         await fillWithSampleData(sample, next, civilDateOf(new Date()));
-        await adopt(sample, new MemoryPhotoFiles());
+        // First, so that nothing takes the sample for her own notebook.
         setPersona(next);
+        await adopt(sample, new MemoryPhotoFiles());
       },
       async leaveSample() {
         await storeRef.current?.close();

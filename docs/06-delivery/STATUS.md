@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
 | Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; Android 14 emulator run; physical phone and iPhone NOT RUN; cryptography review NOT DONE | No | No |
-| Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 112 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
+| Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 134 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
 | Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service and phone package; no screens, no storage connected, switched off | 21 journeys with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
 | Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks, Android 14 emulator run; physical phone NOT RUN | No | No |
 | Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
@@ -35,7 +35,7 @@ Limits that must stay visible:
 - The phone build has run on an emulator only (stage 4 below), not on a physical phone, and never on an iPhone.
 - Listings are invented. Activities have no editorial review. Help numbers were read on government pages on 2026-12-25, but nobody has placed a test call.
 - Text is English only. Telugu needs a person to review it (FR-060).
-- Routines appear in the app only; there are no phone notifications.
+- Reminders for routines were added in stage 9.
 - Automated accessibility checks do not replace a screen-reader session with real users.
 
 ## Stage 3, 2026-12-25
@@ -124,6 +124,23 @@ Limits that must stay visible:
 - No AI supplier, push service, payment provider or age-check provider has been chosen. No real moderator has been trained.
 - The evaluation set has 156 invented cases. The plan asks for people to judge the answers as well, and nobody has.
 
+## Stage 9, 2026-12-25
+
+**Requirements:** FR-025, FR-051, FR-052, FR-055, FR-058, FR-061 (written part), FR-064. The choice behind it is ADR-021.
+
+- **Operations page.** The person on duty sees counts, never a record, and can stop circles or the AI helper. Every look is recorded, and if it cannot be recorded nothing is shown. Starting again is for the owner.
+- **A worker that stopped is noticed.** New check-ins are refused when the background worker has not been seen for two minutes.
+- **Stolen accounts.** The owner can lock one account or sign everybody out. A lock survives a restored backup.
+- **Backup and restore.** Three scripts, tried from one PostgreSQL server to a second, empty one. The first version lost the permissions on the schema and would have failed on a new project; the rehearsal showed it.
+- **Reminders.** The phone can remind her of routines, if she asks it to. The phone keeps that plan outside the encrypted store and shows it on a locked screen, so it is given only a weekday, a time and one fixed sentence. Moments that several routines share ring once, quiet hours apply, and deleting everything stops them.
+- **Runbook and [release manifest](RELEASE_MANIFEST.md).** Each database step in the runbook is run by a test.
+
+Limits that must stay visible:
+
+- Nobody has carried out the runbook on a hosted system, no people are assigned and no exercise was held.
+- After a change of the key for applicants' answers, old answers stay under the old key until they are deleted.
+- Phones may delay a reminder. On an Android phone, a reminder can ring at the old time zone's hour until the app is opened after travel.
+
 ## HP-002
 
 **Status:** implemented and repository-verified. The accidental `/project/` nesting was repaired by PR #3 without rewriting history. Fresh GitHub CI passed frozen install, typecheck, 23 executable unit tests, build, Expo compatibility/doctor, and documentation validation.
@@ -181,7 +198,10 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-Stage 6 of the [implementation plan](IMPLEMENTATION_PLAN.md): encrypted backup and independence at 18. HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; it does not provision Supabase, wire server enforcement, or enable any restricted capability. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
+1. **When there is a Supabase project:** set it up as in [supabase/README.md](../../supabase/README.md), run Supabase's own security check on it, and try the website against it with invented people.
+2. **Then the connected phone screens:** sign-in, backup and adding a phone first, then applications, and circles, check-ins and the AI helper only as their reviews approach. The service parts are ready.
+3. **On a real Android phone:** the emulator journey by hand, with fingerprint, on-screen keyboard, screen reader and battery.
+4. **With people:** the independent security review (G2), the legal and child-safety reviews (G3, G5), Telugu wording, editors for real listings.
 
 ## Important unresolved decisions
 

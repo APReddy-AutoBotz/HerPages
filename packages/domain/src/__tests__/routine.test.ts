@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { occurrences } from "../index.js";
+import { occurrences, weeklyReminders } from "../index.js";
 
 const off = { enabled: false, from: "22:00", to: "07:00" };
 const night = { enabled: true, from: "22:00", to: "07:00" };
@@ -17,6 +17,25 @@ describe("TST-025: routines", () => {
     ]);
     expect(occurrences({ weekdays: [5], time: "05:00" }, night, "2026-12-25", 1)[0]).toMatchObject({ date: "2026-12-25", time: "07:00" });
     expect(occurrences({ weekdays: [5], time: "07:00" }, night, "2026-12-25", 1)[0]!.movedFrom).toBeNull();
+  });
+
+  it("rings once for routines that share a moment, and never for one that is off", () => {
+    const rule = (time: string, ...weekdays: number[]) => ({ time, weekdays });
+    const quiet = { enabled: true, from: "22:00", to: "07:00" };
+    const routines = [
+      { rule: rule("18:00", 1, 3), enabled: true },
+      { rule: rule("18:00", 3), enabled: true },
+      // Saturday night waits until Sunday morning, where another routine already is.
+      { rule: rule("23:30", 6), enabled: true },
+      { rule: rule("07:00", 0), enabled: true },
+      { rule: rule("12:00", 2), enabled: false },
+    ];
+    expect(weeklyReminders(routines, quiet)).toEqual([
+      { weekday: 0, time: "07:00" }, { weekday: 1, time: "18:00" }, { weekday: 3, time: "18:00" },
+    ]);
+    expect(weeklyReminders(routines, { ...quiet, enabled: false })).toContainEqual({ weekday: 6, time: "23:30" });
+    const everyHour = Array.from({ length: 24 }, (_, h) => ({ rule: rule(`${String(h).padStart(2, "0")}:00`, 0, 1, 2, 3, 4, 5, 6), enabled: true }));
+    expect(weeklyReminders(everyHour, { ...quiet, enabled: false })).toHaveLength(60);
   });
 
   it("plans nothing when no day is chosen", () => {

@@ -63,7 +63,7 @@ Owner/product: charter → research → PRD → lifecycle → roadmap → open d
 - [Engineering standards](06-delivery/ENGINEERING_STANDARDS.md).
 - [Test strategy](06-delivery/TEST_STRATEGY.md) and [64 acceptance cases](06-delivery/test-cases.json).
 - [Release gates](06-delivery/RELEASE_GATES.md): G0–G8 and specialist evidence.
-- [Operations runbook](06-delivery/OPERATIONS_RUNBOOK.md).
+- [Operations runbook](06-delivery/OPERATIONS_RUNBOOK.md) and [release manifest](06-delivery/RELEASE_MANIFEST.md).
 - [Cost model](06-delivery/COST_MODEL.md) and [risk register](06-delivery/RISK_REGISTER.md).
 - [Current status](06-delivery/STATUS.md) and [baseline verification report](06-delivery/BASELINE_VERIFICATION.md).
 

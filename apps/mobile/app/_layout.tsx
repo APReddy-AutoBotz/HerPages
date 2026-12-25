@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { copy } from "@/copy";
+import { ReminderSync } from "@/features/reminder-sync";
 import { useTheme } from "@/theme/theme";
 import { Loading } from "@/ui/kit";
 import { useVault, VaultProvider } from "@/vault/vault-provider";
@@ -11,6 +12,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <VaultProvider>
+        <ReminderSync />
         <Navigator />
       </VaultProvider>
     </SafeAreaProvider>

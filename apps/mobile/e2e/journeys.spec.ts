@@ -122,6 +122,9 @@ test("a routine moved by quiet hours can be answered and undone", async ({ page 
   await page.getByLabel("What time?").fill("6:30");
   await button(page, "Save routine").click();
   await page.getByRole("switch", { name: "Quiet hours" }).click();
+  // A browser cannot remind anyone, so the demo must not offer it.
+  await expect(page.getByRole("switch", { name: "Remind me on this phone" })).toHaveCount(0);
+  await expect(page.getByText("The phone app can also remind you; this demo can't.", { exact: false })).toBeVisible();
   await button(page, "Back").click();
   await tab(page, "Today").click();
   await expect(page.getByText("Moved to 07:00 because of quiet hours")).toBeVisible();
