@@ -99,6 +99,10 @@ try {
     await type("What should we call you?", NAME);
     await tap("I'm 18 or older");
     await tap("Continue");
+    await see("What matters most to you now?");
+    await tap("Making things");
+    shot("matters");
+    await tap("Continue");
     await tap("Rise");
     shot("chapter");
     await tap("Create my Pages");
@@ -114,6 +118,11 @@ try {
     await see(new RegExp(CANARY));
     await see("On this device", { scroll: true });
     shot("page");
+    await tap("Back");
+    // The Page is the first leaf, and the plant names it.
+    await tap(/^1 leaf\b/);
+    await see(/^Leaf 1\. Page, /);
+    shot("plant");
     await tap("Back");
     await tap("My Pages");
     await type("Search your Pages", "blanket");

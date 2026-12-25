@@ -30,17 +30,17 @@ test("the plant grows in when the app is opened and is at rest within five secon
 
 test("each Page adds a leaf, and says so to someone who cannot see it", async ({ page }) => {
   await setUp(page);
-  await expect(page.getByRole("img", { name: "Your plant, a seedling in a pot" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your plant, a pot ready for its first leaf" })).toBeVisible();
   await expect(page.getByText("Write your first Page and watch a leaf grow.")).toBeVisible();
   const pictures = () => plant(page).locator("img").count();
   const seedling = await pictures();
   await writePage(page, "First salary", "A pressure cooker.");
   await button(page, "Back").click();
-  await expect(page.getByRole("img", { name: "Your plant, with one leaf for your Page" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your plant, with 1 leaf" })).toBeVisible();
   expect(await pictures()).toBe(seedling + 1);
   await writePage(page, "The night train", "Shared a blanket.");
   await button(page, "Back").click();
-  await expect(page.getByRole("img", { name: "Your plant, grown from 2 Pages" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your plant, with 2 leaves" })).toBeVisible();
   expect(await pictures()).toBe(seedling + 2);
 });
 

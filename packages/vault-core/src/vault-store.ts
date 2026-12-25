@@ -7,9 +7,12 @@ import {
   ValidationError,
   type ActivityChoice,
   type Draft,
+  GOAL_AREAS,
   type Goal,
+  type GoalArea,
   type GoalInput,
   type GoalStatus,
+  type Growth,
   type Media,
   type Page,
   type PageFilter,
@@ -364,19 +367,20 @@ export class VaultStore {
     const at = this.stamp();
     await this.enqueue(() =>
       this.db.execute(
-        "INSERT INTO goals (goal_id, title, reason, status, target_date, created_at, updated_at) VALUES (?, ?, ?, 'active', ?, ?, ?)",
-        [id, clean.title, clean.reason, clean.targetDate, at, at],
+        "INSERT INTO goals (goal_id, title, reason, area, status, target_date, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', ?, ?, ?)",
+        [id, clean.title, clean.reason, clean.area, clean.targetDate, at, at],
       ),
     );
-    return { ...clean, id, status: "active", steps: [], createdAt: at, updatedAt: at };
+    return { ...clean, id, status: "active", reachedAt: null, steps: [], createdAt: at, updatedAt: at };
   }
 
   async updateGoal(id: string, input: GoalInput): Promise<void> {
     const clean = validateGoal(input);
     await this.enqueue(() =>
-      this.db.execute("UPDATE goals SET title = ?, reason = ?, target_date = ?, updated_at = ? WHERE goal_id = ?", [
+      this.db.execute("UPDATE goals SET title = ?, reason = ?, area = ?, target_date = ?, updated_at = ? WHERE goal_id = ?", [
         clean.title,
         clean.reason,
+        clean.area,
         clean.targetDate,
         this.stamp(),
         id,
@@ -386,8 +390,9 @@ export class VaultStore {
 
   /** Pausing keeps every step and its history. */
   async setGoalStatus(id: string, status: GoalStatus): Promise<void> {
+    const at = this.stamp();
     await this.enqueue(() =>
-      this.db.execute("UPDATE goals SET status = ?, updated_at = ? WHERE goal_id = ?", [status, this.stamp(), id]),
+      this.db.execute("UPDATE goals SET status = ?, reached_at = ?, updated_at = ? WHERE goal_id = ?", [status, status === "done" ? at : null, at, id]),
     );
   }
 
@@ -437,6 +442,8 @@ export class VaultStore {
         title: goal.title,
         reason: goal.reason,
         status: goal.status,
+        area: goal.area,
+        reachedAt: goal.reached_at,
         targetDate: goal.target_date,
         createdAt: goal.created_at,
         updatedAt: goal.updated_at,
@@ -445,6 +452,17 @@ export class VaultStore {
           .map((step) => ({ id: step.step_id, title: step.title, doneAt: step.done_at })),
       }));
     });
+  }
+
+  /** In the order it happened in the app, so a Page about long ago does not move what grew before it. */
+  async listGrowth(): Promise<Growth[]> {
+    const rows = await this.read<{ id: string; kind: Growth["kind"]; source: string; title: string; day: string; remarkable: number }>(
+      `SELECT page_id AS id, 'page' AS kind, page_id AS source, title, occurred_on AS day, is_milestone AS remarkable, created_at AS at FROM pages
+       UNION ALL SELECT step_id, 'step', goal_id, title, done_at, 0, done_at FROM goal_steps WHERE done_at IS NOT NULL
+       UNION ALL SELECT goal_id, 'goal', goal_id, title, reached_at, 1, reached_at FROM goals WHERE reached_at IS NOT NULL
+       ORDER BY at, kind DESC, id`,
+    );
+    return rows.map((row) => ({ id: row.id, kind: row.kind, source: row.source, title: row.title, day: row.day, remarkable: Number(row.remarkable) === 1 }));
   }
 
   // Activities
@@ -558,6 +576,8 @@ interface GoalRow {
   goal_id: string;
   title: string;
   reason: string;
+  area: GoalArea | null;
+  reached_at: string | null;
   status: GoalStatus;
   target_date: CivilDate | null;
   created_at: string;
@@ -605,7 +625,8 @@ function validateGoal(input: GoalInput): GoalInput {
   if (!title) throw new ValidationError("title", "empty");
   if (title.length > LIMITS.goalTitle) throw new ValidationError("title", "too_long");
   if (input.targetDate !== null && !parseCivilDate(input.targetDate)) throw new ValidationError("targetDate", "invalid_date");
-  return { title, reason: input.reason.trim().slice(0, 1000), targetDate: input.targetDate };
+  if (input.area !== null && !GOAL_AREAS.includes(input.area)) throw new ValidationError("area", "unknown");
+  return { title, area: input.area, reason: input.reason.trim().slice(0, 1000), targetDate: input.targetDate };
 }
 
 function validateRoutine(input: RoutineInput): RoutineInput {

@@ -12,7 +12,7 @@ Third-party libraries, fonts, icons, photographs, illustrations, training data a
 |---|---|---|---|
 | Anek Latin | Ek Type, from the `google/fonts` repository | SIL Open Font License 1.1, no reserved font name | Fixed weights and widths taken from the variable font, unused letters removed, files renamed `AnekText`, `AnekTextBold` and `AnekDisplay` |
 | Tiro Telugu, regular and italic | Tiro Typeworks, from the `google/fonts` repository | SIL Open Font License 1.1, no reserved font name | Unused letters removed, files renamed `TiroHers` and `TiroHersItalic` |
-| Plant, pot, flower and app icon | Modelled and rendered for HerPages with Blender by the scripts in `packages/plant/model` | HerPages. Blender's license does not reach the pictures made with it | No artwork, photograph, model or texture of others was used |
+| Plants, pots, flowers and app icon | Scans of real plants by Rico Cilliers, James Ray Cock, Rob Tuytel and Amal Kumar, published by [Poly Haven](https://polyhaven.com): `potted_plant_01`, `potted_plant_02`, `potted_plant_04`, `pachira_aquatica_01`, `periwinkle_plant`, `anthurium_botany_01` | [CC0](https://polyhaven.com/license), read on 2026-12-25: any use, also in a product that is sold, and no credit is required. It is given here with thanks | Taken apart, put in other pots, yellow leaves turned green, lit and photographed by the scripts in `packages/plant/model` |
 
 The license texts are beside the files in `apps/mobile/assets/fonts` and `apps/web/src/fonts`. The license allows bundling in a sold product, but not selling the fonts by themselves.
 

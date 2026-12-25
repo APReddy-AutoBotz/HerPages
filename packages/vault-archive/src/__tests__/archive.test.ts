@@ -35,7 +35,7 @@ async function filledVault() {
   const photos = new PhotoVault(store, files, aead, deps.newId);
   const page = await store.createPage({ title: "రాత్రి రైలు", body: "canary-body 🌧", occurredOn: "1975-02-03", tags: ["travel"], isMilestone: true });
   await photos.add(page.id, new TextEncoder().encode("canary-photo"), "image/jpeg", "A train at night");
-  const goal = await store.createGoal({ title: "Write weekly", reason: "", targetDate: null });
+  const goal = await store.createGoal({ title: "Write weekly", reason: "", area: "making", targetDate: null });
   await store.addGoalStep(goal.id, "Clear the table");
   const pending = await beginRecovery(store, aead, deps.newId);
   expect(await confirmRecovery(store, pending, rightAnswers(pending), deps.now())).toBe(true);

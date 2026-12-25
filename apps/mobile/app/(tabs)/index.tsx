@@ -1,21 +1,20 @@
 import { DEMO_ACTIVITIES, listingState, suggestActivities } from "@herpages/catalog";
 import { addDays, civilDateOf, occurrences, type QuietHours } from "@herpages/domain";
+import { kindOf, plantsOf } from "@herpages/plant";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { copy, dayAndMonth, deadlineText } from "@/copy";
 import { chapterLabel, suggestedChapter } from "@/features/personas";
 import { NO_QUIET_HOURS } from "@/features/quiet-hours";
+import { flowersIn, growthName } from "@/features/growth";
 import { ActivityRow } from "@/features/activity-row";
 import { useListings } from "@/online/listings";
 import { useTheme } from "@/theme/theme";
 import { Button, Card, CheckRow, Group, Loading, RowLink, Screen, Txt } from "@/ui/kit";
-import { Beside, Plant } from "@/ui/plant";
+import { Plant } from "@/ui/plant";
 import { PageEntry } from "@/ui/page-sheet";
 import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
-
-/** Enough for the fullest plant; the exact count is asked for separately. */
-const PLANT_LIMIT = 200;
 
 export default function Today() {
   const t = copy.today;
@@ -42,8 +41,8 @@ export default function Today() {
         .sort((a, b) => a.occurrence.time.localeCompare(b.occurrence.time)),
       activity: suggestActivities(DEMO_ACTIVITIES, { interests: await store.getInterests(), age }, await store.getActivityChoices())[0] ?? null,
       saved,
-      pages: await store.listPages({ limit: PLANT_LIMIT }),
-      total: await store.countPages(),
+      latest: await store.listPages({ limit: 1 }),
+      grown: await store.listGrowth(),
       answered: await store.getSetting<string>("chapter_offer_answered"),
     };
   }, `${today}:${age}`);
@@ -55,22 +54,20 @@ export default function Today() {
     </>
   );
   if (!data) return <Screen tab head={words}><Loading /></Screen>;
-  const latest = data.pages[0];
-  const book = [...data.pages].reverse();
-  // A long name or large letters need the whole width, so the plant then stands below them.
-  const room = scale === 1 && width >= 350 && profile.name.split(" ").every((part) => part.length <= 8);
-  const across = Math.min(width, 640);
-  const size = room ? { width: Math.min(260, across * 0.56), height: Math.max(230, Math.min(330, height * 0.36)) } : { width: Math.min(280, across - 40), height: scale > 1 ? 150 : Math.max(170, Math.min(280, height * 0.3)) };
+  const latest = data.latest[0];
+  const { grown } = data, flowers = flowersIn(grown), newest = grown.at(-1);
+  const plant = plantsOf(kindOf(preferences.matters), grown.map((one) => ({ ...one, title: growthName(one) }))).at(-1)!;
+  const label = copy.plant.label(grown.length, flowers);
   const head = (
-    <Beside room={room} plant={<Plant pages={book} label={copy.plant.label(data.total)} {...size} />}>
-      <View style={[{ gap: 6 }, room && { minHeight: size.height, paddingRight: size.width - 34 }]}>
-        {words}
-        <View style={{ marginTop: 6 }}>
-          {data.total > 0 ? <Txt variant="strong">{copy.pages.count(data.total)}</Txt> : null}
-          <Txt variant="small">{data.total > 0 ? copy.plant.each : copy.plant.none}</Txt>
-        </View>
+    <>
+      {words}
+      <View style={{ alignItems: "center" }}>
+        <Plant kind={plant.kind} leaves={plant.leaves} numbered named={grown.length} onChoose={(leaf) => router.push(`/plant?leaf=${leaf}`)} label={label} width={Math.min(480, width - 32)} height={Math.max(210, Math.min(350, height * (scale > 1 ? 0.28 : 0.37)))} />
       </View>
-    </Beside>
+      {newest ? (
+        <RowLink label={copy.plant.count(grown.length, flowers)} detail={copy.plant.newest(grown.length, growthName(newest))} onPress={() => router.push("/plant")} />
+      ) : <Txt style={{ textAlign: "center" }}>{copy.plant.none}</Txt>}
+    </>
   );
 
   const closing = (listings ?? []).filter((l) => data.saved.has(l.id) && listingState(l, now) === "closing_soon");

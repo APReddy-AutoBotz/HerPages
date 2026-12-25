@@ -58,5 +58,6 @@ This is the authority register. A statement in an earlier brainstorming conversa
 | O-08 | Repository/software license and contributor IP terms | Owner + counsel, before external contributions |
 | O-09 | App-store audience/category strategy for the lifelong product | Product + store-policy review, before store submission |
 | O-10 | Community membership policy, inclusive treatment and appeal safeguards | Owner + safeguarding + counsel, before community |
+| O-11 | Tree-planting partner, budget and limit for [real trees](REAL_TREES.md) | Owner, before any promise of a real tree |
 
 Resolve decisions through ADRs and evidence, not hidden prompt changes. Sources are in `../07-reference/SOURCES.md`.

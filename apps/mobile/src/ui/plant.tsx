@@ -1,149 +1,193 @@
-import { growPlant, plantBox, type PlantLeaf, type PlantPage } from "@herpages/plant";
+import { leafAt, placePlant, plantShape, plantsOf, type Leaf, type PlantKind } from "@herpages/plant";
+import type { Growth } from "@herpages/vault-core";
 import { useIsFocused } from "expo-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Animated, Easing, Image, Platform, StyleSheet, View } from "react-native";
-import Svg, { G, Path } from "react-native-svg";
+import { useEffect, useState } from "react";
+import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from "react-native";
 import { copy } from "@/copy";
-import { useTheme, type ChapterId } from "@/theme/theme";
-import { FLOWERS, leafPicture, POTS } from "./plant-pictures";
+import { useTheme } from "@/theme/theme";
+import { BLOSSOMS, PLANTS } from "./plant-pictures";
 
 const useNativeDriver = Platform.OS !== "web";
-/** Together these end well inside five seconds, so the plant is at rest while she reads. */
-const GROWING = 1700, SWAYING = [500, 850, 850, 800];
-/** How the pictures were taken: how much of each its leaf, flower or pot fills, and where the soil is. */
-const LEAF_VIEW = 2.2, FLOWER_VIEW = 0.98, POT_RIM = 0.586, POT_SHAPE = 0.7, SOIL = 0.2, POT_FOOT = 0.826;
+/** The plant grows leaf by leaf like a film of a real one, and is at rest well inside five seconds. */
+const GROWING = 2200, TAG = 21, NAME = 190, ABOVE = 34;
 
-/** Pages whose leaf she has already seen while the app is open. Ids only, never kept. */
+/** Leaves she has already seen open while the app is open. Ids only, never kept. */
 const seen = new Set<string>();
 /** Her plant grows in when her Pages are opened, not each time she comes back to Today. */
 let grownIn = false;
 
+/** What a leaf has to say for itself. A finished step has no flower, a milestone and a goal she reached have one. */
+export type PlantLeaf = Leaf<Pick<Growth, "id" | "title" | "remarkable">>;
+
 /** Marks a milestone wherever a Page is listed, as the flower it is on her plant. */
 export function Flower({ size = 22 }: { size?: number }) {
-  const { chapterId } = useTheme();
-  return <Image aria-hidden source={FLOWERS[chapterId ?? "plain"]} style={{ width: size, height: size }} />;
-}
-
-/** An empty pot, to show what a chapter looks like in a list. */
-export function Pot({ chapter, width }: { chapter: ChapterId | null; width: number }) {
-  return <Image aria-hidden source={POTS[chapter ?? "plain"]} style={{ width, height: width * POT_SHAPE }} />;
+  return <Image aria-hidden source={BLOSSOMS[0]} style={{ width: size, height: size }} />;
 }
 
 interface PlantProps {
-  /** Oldest first. */
-  pages: readonly PlantPage[];
+  kind: PlantKind;
+  leaves: readonly PlantLeaf[];
   label: string;
   width: number;
+  /** The most it may take. A low plant takes less. */
   height: number;
-  /** Grows in every time it is shown, for a plant that is nobody's yet. */
-  always?: boolean;
+  /** hers: grows in once. goal: only a new leaf opens. always: grows in every time, for a plant that is nobody's yet. still: a small picture in a list. */
+  motion?: "hers" | "goal" | "always" | "still";
+  /** Numbers on the leaves. */
+  numbered?: boolean;
+  /** The number of the leaf whose name is shown on it. */
+  named?: number | null;
+  onChoose?: (number: number) => void;
 }
 
 /**
- * Her plant: one leaf for each Page, a flower for each milestone, in a pot of the
- * chapter's colour. A new Page opens as a new leaf when she is back to see it. It never
- * shrinks for a day without writing, so there is nothing here to fall behind with.
+ * A photographed plant with one leaf for each thing she did. The pictures lie on top of each
+ * other in the order they were taken, so the plant always looks like the real one did with
+ * that many leaves. Nothing on it ever wilts or falls, so there is nothing to fall behind with.
  */
-export function Plant({ pages, label, width, height, always = false }: PlantProps) {
-  const { plant, chapterId, reduceMotion } = useTheme();
+export function Plant({ kind, leaves, label, width, height, motion = "hers", numbered = false, named = null, onChoose }: PlantProps) {
+  const { reduceMotion } = useTheme();
   const focused = useIsFocused();
-  const drawn = useMemo(() => growPlant(pages), [pages]);
-  const box = useMemo(() => plantBox(drawn), [drawn]);
-  const pot = Math.min(190, width * 0.86, height * 0.56);
-  const potTop = height - 6 - pot * POT_SHAPE * POT_FOOT, soil = potTop + pot * POT_SHAPE * SOIL;
-  const scale = Math.min(1.45, width / box.width, soil / box.height);
-  const left = width / 2 - (box.x + box.width / 2) * scale * 0.5;
-  const [growing] = useState(() => !reduceMotion && (always || !grownIn));
+  const [growing] = useState(() => !reduceMotion && motion !== "still" && (motion === "always" || (motion === "hers" && !grownIn)));
   const [grown] = useState(() => new Animated.Value(growing ? 0 : 1));
-  const [sway] = useState(() => new Animated.Value(0));
   // Whatever is there when her Pages are opened grows in together. Only what follows opens by itself.
   useState(() => {
-    if (!always && !grownIn) for (const page of pages) seen.add(page.id);
-    grownIn = !always;
+    if (motion !== "hers") return;
+    if (!grownIn) for (const { item } of leaves) seen.add(item.id);
+    grownIn = true;
   });
-
-  const [swing] = useState(() => () =>
-    Animated.sequence([1, -0.7, 0.35, 0].map((toValue, i) => Animated.timing(sway, { toValue, duration: SWAYING[i]!, easing: Easing.inOut(Easing.sin), useNativeDriver }))));
   useEffect(() => {
     if (!growing) return;
-    const motion = Animated.parallel([Animated.timing(grown, { toValue: 1, duration: GROWING, delay: 150, easing: Easing.linear, useNativeDriver }), swing()]);
-    motion.start();
+    const film = Animated.timing(grown, { toValue: 1, duration: GROWING, delay: 200, easing: Easing.linear, useNativeDriver });
+    film.start();
     return () => {
-      motion.stop();
+      film.stop();
       grown.setValue(1);
-      sway.setValue(0);
     };
-  }, [growing, grown, sway, swing]);
+  }, [growing, grown]);
 
-  // The stem rises first and each leaf opens once the stem has passed it.
-  const opens = (at: number) => grown.interpolate({ inputRange: [0, at, at + 0.17, at + 0.25, 1.01], outputRange: [0, 0, 1.1, 1, 1] });
-  const passed = (leaf: { y: number }) => 0.03 + 0.62 * Math.min(1, -leaf.y / box.height);
-  const about = (y: number) => [{ translateY: y - height / 2 }, { translateX: left - width / 2 }] as const;
-  const back = (y: number) => [{ translateX: width / 2 - left }, { translateY: height / 2 - y }] as const;
+  const { base, leaves: places } = plantShape(kind);
+  // The name of a leaf stands above it, so it has room even over the highest one.
+  const above = named !== null && leaves.length > 0 ? ABOVE : 0;
+  const ground = placePlant(kind, leaves.length, { width, height: height - above });
+  const placed = { ...ground, top: ground.top + above };
+  const at = ([x, y, w, h]: readonly [number, number, number, number]) => ({ left: placed.left + x * placed.width, top: placed.top + y * placed.height, width: w * placed.width, height: h * placed.height });
+  const share = 0.72 / Math.max(1, leaves.length);
+  const opens = (i: number) => grown.interpolate({ inputRange: [0, i * share + 0.001, i * share + 0.13, i * share + 0.2, 1.01], outputRange: [0, 0, 1.05, 1, 1] });
+  const ready = grown.interpolate({ inputRange: [0, 0.9, 1], outputRange: [0, 0, 1] });
+  const choose = (x: number, y: number) => {
+    const found = leafAt(kind, leaves.length, placed, x, y);
+    if (found !== null) onChoose?.(leaves[found]!.number);
+  };
   return (
-    <View role="img" aria-label={label} testID="plant" style={{ width, height }} onTouchEnd={reduceMotion ? undefined : () => swing().start()}>
-      <Image aria-hidden source={POTS[chapterId ?? "plain"]} style={{ position: "absolute", top: potTop, left: left - pot * 0.465, width: pot, height: pot * POT_SHAPE }} />
-      <Animated.View
-        aria-hidden
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { transform: [...about(soil), { rotate: sway.interpolate({ inputRange: [-1, 1], outputRange: ["-2.4deg", "2.4deg"] }) }, ...back(soil)] }]}
-      >
-        <Animated.View style={[StyleSheet.absoluteFill, { transform: [...about(soil), { scaleY: grown.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.06, 1, 1] }) }, ...back(soil)] }]}>
-          <Svg width={width} height={height} style={{ overflow: "visible" }}>
-            <G x={left} y={soil} scale={scale}>
-              {/* Three strokes, from the shaded side to the light one, make the stem round. */}
-              {([["deep", 1, 0], ["side", 0.68, -0.13], ["light", 0.24, -0.24]] as const).map(([tone, wide, aside]) =>
-                drawn.stems.map((stem) => <Path key={tone + stem.d} d={stem.d} x={aside * stem.width} stroke={plant.stem[tone]} strokeWidth={stem.width * wide} strokeLinecap="round" strokeLinejoin="round" fill="none" />))}
-            </G>
-          </Svg>
-        </Animated.View>
-        {drawn.seed.map((leaf, i) => <Leaf key={i} leaf={{ ...leaf, id: "", flower: false }} grow={growing ? opens(passed(leaf)) : null} focused={focused} left={left} soil={soil} scale={scale} />)}
-        {drawn.leaves.map((leaf, i) => <Leaf key={leaf.id} leaf={leaf} grow={growing ? opens(passed(leaf)) : null} focused={focused} left={left} soil={soil} scale={scale} />)}
-      </Animated.View>
+    <View
+      role="img" aria-label={label} testID="plant" style={{ width, height: ground.needs + above }}
+      {...(onChoose ? { onStartShouldSetResponder: () => true, onResponderRelease: ({ nativeEvent }: { nativeEvent: { locationX: number; locationY: number } }) => choose(nativeEvent.locationX, nativeEvent.locationY) } : {})}
+    >
+      <View aria-hidden style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]}>
+        <Image source={PLANTS[kind][0]} style={[styles.layer, at(base)]} />
+        {leaves.map(({ item }, i) => <Opening key={item.id} id={item.id} grow={growing ? opens(i) : null} still={motion !== "hers"} focused={focused} picture={PLANTS[kind][i + 1]!} box={at(places[i]!.box)} foot={{ x: width / 2, y: at(plantShape(kind).pot).top }} />)}
+        {leaves.map(({ item, number }, i) => {
+          if (!item.remarkable) return null;
+          const [x, y] = places[i]!.tag, size = Math.max(numbered ? 50 : 16, placed.height * 0.14);
+          const box = { left: placed.left + x * placed.width - size / 2, top: placed.top + y * placed.height - size / 2, width: size, height: size };
+          return <Opening key={`flower ${item.id}`} id={`flower ${item.id}`} grow={growing ? opens(i + 1) : null} still={motion !== "hers"} focused={focused} picture={BLOSSOMS[number % BLOSSOMS.length]!} box={box} foot={{ x: box.left + size / 2, y: box.top + size / 2 }} />;
+        })}
+        {numbered ? (
+          <Animated.View style={[StyleSheet.absoluteFill, { opacity: growing ? ready : 1 }]}>
+            {leaves.map(({ item, number }, i) => {
+              const [x, y] = places[i]!.tag;
+              return <Tag key={item.id} number={number} chosen={number === named} x={placed.left + x * placed.width} y={placed.top + y * placed.height} />;
+            })}
+            {leaves.map(({ item, number }, i) => {
+              if (number !== named) return null;
+              const [x, y] = places[i]!.tag;
+              return <Name key={item.id} name={nameOf(item)} x={placed.left + x * placed.width} y={placed.top + y * placed.height - (item.remarkable ? 20 : TAG / 2)} width={width} />;
+            })}
+          </Animated.View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
-function Leaf({ leaf, grow, focused, left, soil, scale }: { leaf: PlantLeaf; grow: Animated.AnimatedInterpolation<number> | null; focused: boolean; left: number; soil: number; scale: number }) {
-  const { chapterId, reduceMotion } = useTheme();
-  const { id, size } = leaf;
-  const [alone] = useState(() => !reduceMotion && grownIn && id !== "" && !seen.has(id));
+export const nameOf = (item: { title: string }) => item.title || copy.pages.untitled;
+
+/** The number on a leaf. A decoration, because every leaf is also in a list in words. */
+function Tag({ number, chosen, x, y }: { number: number; chosen: boolean; x: number; y: number }) {
+  const { colors } = useTheme();
+  const wide = Math.max(TAG, 9 + `${number}`.length * 7.5);
+  return (
+    <View style={[styles.tag, { width: wide, height: TAG, left: x - wide / 2, top: y - TAG / 2, backgroundColor: chosen ? colors.action : "rgba(18,48,28,0.84)" }]}>
+      <Text allowFontScaling={false} style={[styles.number, { color: chosen ? colors.onAction : "#FFFFFF" }]}>{number}</Text>
+    </View>
+  );
+}
+
+/** The name of one leaf, on a small sign above it. */
+function Name({ name, x, y, width }: { name: string; x: number; y: number; width: number }) {
+  const { colors } = useTheme();
+  const [wide, setWide] = useState(0);
+  const left = Math.max(2, Math.min(width - wide - 2, x - wide / 2));
+  return (
+    <View style={{ position: "absolute", left: 0, top: y - ABOVE + 2, opacity: wide ? 1 : 0 }}>
+      <View onLayout={({ nativeEvent }) => setWide(nativeEvent.layout.width)} style={[styles.name, { left, backgroundColor: colors.action }]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.number, { color: colors.onAction }]}>{name}</Text>
+      </View>
+      <View style={[styles.point, { left: x - 5, backgroundColor: colors.action }]} />
+    </View>
+  );
+}
+
+interface OpeningProps {
+  id: string;
+  grow: Animated.AnimatedInterpolation<number> | null;
+  still: boolean;
+  focused: boolean;
+  picture: number;
+  box: { left: number; top: number; width: number; height: number };
+  /** Where the plant leaves the earth. A leaf opens out from the side that is nearest to it. */
+  foot: { x: number; y: number };
+}
+
+function Opening({ id, grow, still, focused, picture, box, foot }: OpeningProps) {
+  const { reduceMotion } = useTheme();
+  const [alone] = useState(() => !still && !reduceMotion && grownIn && grow === null && !seen.has(id));
   const [open] = useState(() => new Animated.Value(alone ? 0 : 1));
-  // The Page is saved on another screen, so its leaf waits until she is back to see it.
+  // What she did is saved on another screen, so its leaf waits until she is back to see it.
   useEffect(() => {
     if (!alone || !focused) return;
     if (seen.has(id)) return open.setValue(1);
     seen.add(id);
-    const motion = Animated.spring(open, { toValue: 1, delay: 450, stiffness: 60, damping: 7, mass: 1, useNativeDriver });
+    const motion = Animated.spring(open, { toValue: 1, delay: 450, stiffness: 55, damping: 8, mass: 1, useNativeDriver });
     motion.start();
     return () => {
       motion.stop();
       open.setValue(1);
     };
   }, [alone, focused, id, open]);
-  const { picture, turn } = leafPicture(leaf.angle, leaf.tone);
-  const view = size * scale * (leaf.flower ? FLOWER_VIEW : LEAF_VIEW);
-  // A leaf turns about its stalk. A flower faces her from the end of a short one.
-  const angle = (leaf.angle * Math.PI) / 180, reach = leaf.flower ? size * 0.42 : 0;
-  const x = left + (leaf.x + Math.cos(angle) * reach) * scale, y = soil + (leaf.y + Math.sin(angle) * reach) * scale;
-  return (
-    <Animated.View style={{ position: "absolute", left: x - view / 2, top: y - view / 2, transform: [{ scale: alone ? open : (grow ?? 1) }] }}>
-      <Image source={leaf.flower ? FLOWERS[chapterId ?? "plain"] : picture} style={{ width: view, height: view, transform: [{ rotate: `${leaf.flower ? 0 : turn}deg` }] }} />
-    </Animated.View>
-  );
+  const scale = alone ? open : grow;
+  if (!scale) return <Image source={picture} style={[styles.layer, box]} />;
+  const x = Math.max(0, Math.min(box.width, foot.x - box.left)) - box.width / 2, y = Math.max(0, Math.min(box.height, foot.y - box.top)) - box.height / 2;
+  return <Animated.Image source={picture} style={[styles.layer, box, { transform: [{ translateX: x }, { translateY: y }, { scale }, { translateX: -x }, { translateY: -y }] }]} />;
 }
 
-const FIRST: readonly PlantPage[] = Array.from({ length: 21 }, (_, i) => ({ id: `first-${i}`, isMilestone: i === 6 || i === 10 || i === 17 }));
+const EXAMPLES = copy.plant.examples;
+const FIRST: readonly PlantLeaf[] = Array.from({ length: 16 }, (_, i) => ({ number: i + 1, item: { id: `first-${i}`, title: EXAMPLES[i % EXAMPLES.length]!, remarkable: i === 6 || i === 11 || i === 14 } }));
 
 /** What her plant can become, for the screens that are shown before her Pages are open. */
-export const FirstPlant = ({ width, height }: { width: number; height: number }) => <Plant always pages={FIRST} label={copy.plant.first} width={width} height={height} />;
+export const FirstPlant = ({ width, height }: { width: number; height: number }) => <Plant motion="always" kind="heart" leaves={FIRST} numbered label={copy.plant.first} width={width} height={height} />;
 
-/** Words on the left and a plant on the right where there is room for both; one above the other where there is not. */
-export function Beside({ children, plant, room }: { children: ReactNode; plant: ReactNode; room: boolean }) {
-  return room ? (
-    <View>
-      <View style={{ position: "absolute", right: -14, bottom: 0 }}>{plant}</View>
-      <View style={{ gap: 6 }}>{children}</View>
-    </View>
-  ) : <View style={{ gap: 6 }}>{children}<View style={{ alignItems: "center" }}>{plant}</View></View>;
+/** A small plant for a list, with as many leaves as `count`. */
+export function SmallPlant({ kind, count, flower = false, size }: { kind: PlantKind; count: number; flower?: boolean; size: number }) {
+  const [plant] = plantsOf(kind, Array.from({ length: count }, (_, i) => ({ id: `${i}`, title: "", remarkable: flower && i === count - 1 })));
+  return <View aria-hidden><Plant motion="still" kind={plant!.kind} leaves={plant!.leaves} label="" width={size} height={size} /></View>;
 }
+
+const styles = StyleSheet.create({
+  layer: { position: "absolute" },
+  name: { alignSelf: "flex-start", maxWidth: NAME, height: 26, borderRadius: 13, paddingHorizontal: 12, justifyContent: "center", boxShadow: "0 2px 6px rgba(16,32,20,0.4)" },
+  point: { position: "absolute", top: 20, width: 10, height: 10, borderRadius: 2, transform: [{ rotate: "45deg" }], zIndex: -1 },
+  tag: { position: "absolute", borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.55)" },
+  number: { fontFamily: "AnekDisplay", fontSize: 14, lineHeight: 18 },
+});

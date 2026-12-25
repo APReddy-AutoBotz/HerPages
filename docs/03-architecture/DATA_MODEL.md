@@ -14,7 +14,7 @@ This is a logical schema specification. Physical migrations are created only aft
 | pages | page_id, collection_id, title, body, occurred_on, revision, created_at, updated_at, deleted_at | Local encrypted text and search; no cloud mirror of body/title |
 | media | media_id, page_id, encrypted_path, content_hash, wrapped_file_key, mime_type, byte_length | File bytes encrypted; no public URLs or EXIF location in a shared derivative |
 | interests | interest_id, subject_id, taxonomy_id, user_label, selected_at | Explicit choice; local only in baseline |
-| goals | goal_id, subject_id, text, status, optional target_date | No inferred rank or diagnosis |
+| goals | goal_id, subject_id, text, status, optional target_date, optional area she chose, reached_at | No inferred rank or diagnosis |
 | routines | routine_id, recurrence_rule, timezone, enabled, quiet_hours | Local notification plan; missed reminders are not misconduct |
 | routine_events | event_id, routine_id, occurrence_key, user_status | Unique occurrence key prevents duplicate completions |
 | saved_opportunities | opportunity_id, catalog_revision, saved_at, local_note | Source metadata may be cached; private notes stay local |

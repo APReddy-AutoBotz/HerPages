@@ -31,4 +31,5 @@ export type FeatureFlagName =
   | "adult_minor_dm"
   | "public_minor_profiles"
   | "police_dispatch_integration"
-  | "subscriptions";
+  | "subscriptions"
+  | "real_trees";

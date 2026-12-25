@@ -2,6 +2,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 const PATHS = {
   today: "M4 5h12l4 4v11H4z M8 11h8 M8 15h5",
+  plant: "M12 21v-9 M12 14c-5 0-7.5-2.5-7.5-7 5 0 7.5 2.5 7.5 7z M12 11c0-4.5 2.5-7 7.5-7 0 4.5-2.5 7-7.5 7z",
   pages: "M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M17 7h2v13H9",
   you: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1-5 5-6 8-6s7 1 8 6",
   help: "M4 12a8 8 0 0 1 16 0v5 M4 13v4h3v-5H4 M20 13v4h-3v-5h3 M20 17c0 3-3 4-6 4",

@@ -1,11 +1,14 @@
+import { kindOf, plantsOf } from "@herpages/plant";
 import { ValidationError } from "@herpages/vault-core";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { canHaveAccount } from "@/account/settings";
 import { copy, longDate } from "@/copy";
 import { GoalForm } from "@/features/goal-form";
+import { goalLeaves } from "@/features/growth";
 import { Button, CheckRow, Dialog, Empty, Field, Loading, Notice, Screen, Txt } from "@/ui/kit";
+import { nameOf, Plant } from "@/ui/plant";
 import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
 
 export default function GoalDetail() {
@@ -15,6 +18,8 @@ export default function GoalDetail() {
   const { run } = useStore();
   const { persona, age } = useVault();
   const goal = useVaultData(async (store) => (await store.listGoals()).find((g) => g.id === id) ?? null, id);
+  const { width } = useWindowDimensions();
+  const [named, setNamed] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const [step, setStep] = useState("");
@@ -36,12 +41,19 @@ export default function GoalDetail() {
       return false;
     });
   };
+  const grown = goalLeaves(goal);
+  const plant = plantsOf(kindOf(goal.area), grown.map((leaf) => leaf.item)).at(-1)!;
+  const flowers = goal.reachedAt ? 1 : 0;
   const addStep = async () => {
     if (step.trim() && (await act((s) => s.addGoalStep(id, step)))) setStep("");
   };
 
   return (
     <Screen back title={goal.title}>
+      <View style={{ alignItems: "center", gap: 6 }}>
+        <Plant motion="goal" kind={plant.kind} leaves={plant.leaves} numbered named={named ?? grown.length} onChoose={setNamed} label={copy.plant.label(grown.length, flowers)} width={Math.min(420, width - 32)} height={280} />
+        <Txt variant="strong" live>{t.grown(grown.length, flowers)}</Txt>
+      </View>
       {goal.reason ? <Txt>{goal.reason}</Txt> : null}
       <Txt tone="mutedText">{[t.status[goal.status], goal.targetDate ? `${t.target} ${longDate(goal.targetDate)}` : null].filter(Boolean).join(". ")}</Txt>
       <View style={{ gap: 10 }}>

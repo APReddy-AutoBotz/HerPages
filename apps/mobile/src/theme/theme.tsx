@@ -1,5 +1,6 @@
 import type { LifecycleStageId } from "@herpages/contracts";
-import { mix, semantic, skies, stages, stem } from "@herpages/design-tokens";
+import { mix, semantic, skies, stages } from "@herpages/design-tokens";
+import type { GoalArea } from "@herpages/vault-core";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AccessibilityInfo, useColorScheme } from "react-native";
 
@@ -8,13 +9,15 @@ export type TextSize = "normal" | "large" | "larger";
 
 export interface Preferences {
   chapter: ChapterId | null;
+  /** What she says matters most to her now. It chooses the kind of her plant and nothing else. */
+  matters: GoalArea | null;
   mode: "system" | "light" | "dark";
   textSize: TextSize;
   simpleNavigation: boolean;
   reduceMotion: boolean;
 }
 
-export const DEFAULT_PREFERENCES: Preferences = { chapter: null, mode: "system", textSize: "normal", simpleNavigation: false, reduceMotion: false };
+export const DEFAULT_PREFERENCES: Preferences = { chapter: null, matters: null, mode: "system", textSize: "normal", simpleNavigation: false, reduceMotion: false };
 
 type SemanticColors = { [K in keyof typeof semantic.light]: string };
 
@@ -25,7 +28,6 @@ export interface Theme {
   sky: string;
   /** Behind an icon or a chosen tab, always with `colors.action` on it. */
   tint: string;
-  plant: { stem: typeof stem };
   /** Quiet card edges and the lines between rows. Decoration, so it carries no contrast duty. */
   line: string;
   scale: number;
@@ -49,7 +51,6 @@ export function buildTheme(prefs: Preferences, systemDark: boolean, systemReduce
     chapterId: prefs.chapter,
     sky,
     tint: mix(action, dark ? semantic.dark.surface : "#FFFFFF", dark ? 0.16 : 0.11),
-    plant: { stem },
     line: dark ? "#3A3446" : "#E6E0EB",
     scale: { normal: 1, large: 1.2, larger: 1.45 }[prefs.textSize],
     dark,

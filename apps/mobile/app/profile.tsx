@@ -1,12 +1,13 @@
 import { ageOn, civilDateOf } from "@herpages/domain";
 import { useState } from "react";
 import { copy } from "@/copy";
-import { Button, DateField, Field, Notice, readDate, Screen } from "@/ui/kit";
+import { Button, DateField, Field, Notice, readDate, Screen, Txt } from "@/ui/kit";
+import { MattersPicker } from "@/ui/matters-picker";
 import { useVault } from "@/vault/vault-provider";
 
 export default function Profile() {
   const t = copy.profile;
-  const { profile, setProfile, persona } = useVault();
+  const { profile, setProfile, persona, preferences, setPreferences } = useVault();
   const [name, setName] = useState(profile.name);
   const [birth, setBirth] = useState(profile.birthDate ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +35,9 @@ export default function Profile() {
       {state === "saved" ? <Notice tone="success">{persona ? copy.labelDemo : t.saved}</Notice> : null}
       {state === "failed" ? <Notice tone="danger">{copy.common.somethingFailed}</Notice> : null}
       <Button label={copy.common.save} onPress={() => void submit()} />
+      <Txt variant="heading" style={{ marginTop: 14 }}>{copy.matters.title}</Txt>
+      <Txt>{copy.matters.body}</Txt>
+      <MattersPicker label={copy.matters.title} value={preferences.matters} onChange={(matters) => void setPreferences({ matters })} />
     </Screen>
   );
 }

@@ -22,7 +22,7 @@ test("a new person sets up, writes a Page and finds it again", async ({ page }) 
   expect(await page.evaluate(() => document.fonts.check("20px TiroHers") && document.fonts.check("20px AnekText"))).toBe(true);
 
   await button(page, "Back").click();
-  await expect(page.getByRole("img", { name: "Your plant, with one leaf for your Page" }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your plant, with 1 leaf and 1 flower" }).filter({ visible: true })).toBeVisible();
   await tab(page, "My Pages").click();
   await page.getByLabel("Search your Pages").fill("mend");
   await expect(link(page, /Second-hand sari/)).toBeVisible();
@@ -111,6 +111,41 @@ test("a goal gets steps, a pause and a finish", async ({ page }) => {
   await button(page, "Resume").click();
   await button(page, "Mark as done").click();
   await expect(button(page, "Reopen")).toBeVisible();
+  // The finished step is a leaf, reaching the goal a flower.
+  await expect(page.getByText("2 leaves and 1 flower so far")).toBeVisible();
+});
+
+test("every leaf on her plant says what it stands for and opens it", async ({ page }) => {
+  await openSample(page, /forty-four/);
+  await expect(page.getByRole("img", { name: "Your plant, with 10 leaves and 2 flowers" }).filter({ visible: true })).toBeVisible();
+  await link(page, /10 leaves and 2 flowers/).click();
+  const list = page.getByRole("link").filter({ visible: true });
+  await expect(list.filter({ hasText: /^10/ })).toContainText("Practise saying what I do");
+  await expect(list.filter({ hasText: "Learned to drive" })).toContainText("Milestone");
+  // Pressing a leaf on the plant names it, and from there she can open what she did.
+  const plant = page.getByTestId("plant").filter({ visible: true });
+  const { x, y } = (await plant.getByText("5", { exact: true }).boundingBox())!;
+  await page.waitForTimeout(2600);
+  await page.mouse.click(x + 5, y + 8);
+  await expect(page.getByRole("heading", { name: "Learned to drive" })).toBeVisible();
+  await button(page, "Open this Page").click();
+  await expect(page.getByText("At 43, in the rain, with a very quiet instructor.")).toBeVisible();
+});
+
+test("what she says matters chooses her plant and nothing else", async ({ page }) => {
+  await setUp(page);
+  const pot = () => page.getByTestId("plant").filter({ visible: true }).first().locator("img").first().getAttribute("src");
+  const before = await pot();
+  await tab(page, "You").click();
+  await link(page, "My plant").click();
+  await expect(page.getByText("Write your first Page and watch a leaf grow.").filter({ visible: true })).toBeVisible();
+  await link(page, /Change what matters to you/).click();
+  await page.getByRole("radio", { name: /^Work and money/ }).click();
+  await expect(page.getByRole("radio", { name: /^Work and money/ })).toBeChecked();
+  await page.goBack();
+  await page.goBack();
+  await tab(page, "Today").click();
+  await expect.poll(pot).not.toBe(before);
 });
 
 test("a routine moved by quiet hours can be answered and undone", async ({ page }) => {
@@ -246,6 +281,12 @@ for (const [name, options] of [
     }
     await link(page, "Appearance and reading").click();
     await check();
+    for (const name_ of ["My plant", "Goals", "About you"]) {
+      await button(page, "Back").click();
+      await link(page, name_).click();
+      await expect(page.getByRole("heading", { name: name_ }).filter({ visible: true })).toBeVisible();
+      await check();
+    }
   });
 }
 
@@ -264,4 +305,9 @@ test("the largest text and simple navigation still fit a small phone", async ({ 
     await tab(page, name).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
+  await tab(page, "Today").click();
+  await link(page, /9 leaves and 3 flowers/).click();
+  await expect(page.getByRole("heading", { name: "My plant" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.screenshot({ path: test.info().outputPath("plant-large.png") });
 });
