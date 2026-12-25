@@ -34,7 +34,7 @@ Movement shows what happened. It never asks for attention, never loops and never
 | She starts or opens a Page | A sheet comes up and lies flat | It is there |
 | She changes tab | The mark runs along the bar like a drop | It moves at once |
 
-Ink that moved by itself for longer than five seconds would need a pause button (WCAG 2.2.2) and would cost battery, so nothing is drawn once it rests. A device that needs more than 100 milliseconds for one picture, or cannot paint at all, gets still paper made by the same shader. Everything works the same there.
+Ink that moved by itself for longer than five seconds would need a pause button (WCAG 2.2.2) and would cost battery, so nothing is drawn once it rests. A device that needs more than 100 milliseconds for a picture three times running, or cannot paint at all, gets still paper made by the same shader. Everything works the same there.
 
 ## 2. Tokens and components
 

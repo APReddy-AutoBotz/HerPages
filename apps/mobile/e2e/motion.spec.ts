@@ -20,8 +20,17 @@ async function countFrames(page: Page) {
   return () => page.evaluate(() => (window as unknown as { frames: number }).frames);
 }
 
+/** How long this device takes to finish a picture, whatever the computer running the test can do. */
+const paintsIn = (page: Page, milliseconds: number) =>
+  page.addInitScript((wait) => {
+    WebGL2RenderingContext.prototype.readPixels = () => {
+      for (const until = performance.now() + wait; performance.now() < until; );
+    };
+  }, milliseconds);
+
 test.describe("the marbled cover", () => {
   test("moves when it is opened, comes to rest within five seconds, and wakes under a finger", async ({ page }) => {
+    await paintsIn(page, 0);
     const frames = await countFrames(page);
     await page.goto("/");
     await expect(cover(page)).toHaveAttribute("data-marble", "moving");
@@ -34,6 +43,19 @@ test.describe("the marbled cover", () => {
     await page.mouse.move(100, 160);
     await page.mouse.move(260, 180, { steps: 6 });
     await expect.poll(frames).toBeGreaterThan(rested + 3);
+  });
+
+  test("rests at once on a device too slow to move it", async ({ page }) => {
+    await paintsIn(page, 120);
+    const frames = await countFrames(page);
+    await page.goto("/");
+    await expect(cover(page)).toHaveAttribute("data-marble", "moving");
+    await page.waitForTimeout(2500);
+    const rested = await frames();
+    await page.waitForTimeout(600);
+    expect(await frames()).toBe(rested);
+    await button(page, "Start my own Pages").click();
+    await expect(page.getByText("Step 1 of 3")).toBeVisible();
   });
 
   test("stays still for someone who asked for less motion, and so does the book", async ({ page }) => {

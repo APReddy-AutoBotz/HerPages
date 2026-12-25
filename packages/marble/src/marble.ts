@@ -32,7 +32,7 @@ const POINTS = 100;
 const START = 4;
 /** Movement that starts by itself has to end by itself within five seconds (WCAG 2.2.2). */
 const MOVING = 3000, SETTLING = 1800;
-/** A device that needs this many milliseconds for one picture gets still paper instead of a stutter. */
+/** A device that needs this many milliseconds for a picture, three times running, gets still paper instead of a stutter. */
 const TOO_SLOW = 100;
 const WASH = 1500, STROKE_HOLDS = 900, STROKE_FADES = 2600;
 
@@ -69,7 +69,7 @@ export function createMarble(gl: WebGL2RenderingContext): Marble | null {
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
   const at = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
 
-  let still = false, pictures = 0;
+  let still = false, quick = false, pictures = 0;
   let unit = POINTS;
   let width = 1, height = 1, time = START, last = 0, stirred = NEXT;
   let current: { chapter: MarbleChapter; night: boolean } | null = null;
@@ -177,12 +177,15 @@ export function createMarble(gl: WebGL2RenderingContext): Marble | null {
         gl.uniform1fv(at["uRound[0]"], new Float32Array(panes.map((one) => Math.min(one.radius, one.height / 2, one.width / 2) / unit)));
       }
       gl.uniform1i(at.uGlasses, panes.length);
-      if (++pictures === 3 && timed() > TOO_SLOW) {
+      // The first pictures also pay for starting up, and one slow one may only mean a busy moment.
+      pictures++;
+      const trying = !still && !quick && pictures > 2;
+      if (trying && timed() <= TOO_SLOW) quick = true;
+      else if (trying && pictures >= 5) {
         still = true;
         arrive();
         return true;
-      }
-      if (pictures !== 3) gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } else if (!trying) gl.drawArrays(gl.TRIANGLES, 0, 3);
       return !still && (pace > 0 || wash !== null || strokes.length > 0 || ink.some((one) => now - one.since < 1500));
     },
     still(next) {
