@@ -171,6 +171,9 @@ try {
   });
 
   await step("leaves nothing readable on the phone", async () => {
+    // The locked copy waits in the app's cache only while its own screen is open.
+    await tap("Back");
+    await see(/^Encrypted copy/);
     inspect("while-open", [CANARY, NAME, "Night train", "The road home", words.slice(0, 3).join(" ")]);
     stop();
     await launch();
