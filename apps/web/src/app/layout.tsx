@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { brand, semantic } from "@herpages/design-tokens";
+import { brand, covers } from "@herpages/design-tokens";
 import { tokenCss } from "@/ui/palette";
 import "./globals.css";
 
@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: semantic.light.background },
-    { media: "(prefers-color-scheme: dark)", color: semantic.dark.background },
+    { media: "(prefers-color-scheme: light)", color: covers.plain.cover },
+    { media: "(prefers-color-scheme: dark)", color: covers.plain.nightCover },
   ],
 };
 

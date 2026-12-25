@@ -10,19 +10,30 @@ export default function You() {
   const router = useRouter();
   const { profile, persona, age, lock, leaveSample } = useVault();
   return (
-    <Screen tab title={profile.name || t.title}>
-      <Txt tone="mutedText">{`${t.context}: ${persona ? persona.label : t.ownPages}`}</Txt>
+    <Screen
+      tab
+      cover={
+        <>
+          <Txt variant={profile.name ? "hersGreeting" : "display"} tone="onCover">{profile.name || t.title}</Txt>
+          <Txt tone="onCover">{`${t.context}: ${persona ? persona.label : t.ownPages}`}</Txt>
+        </>
+      }
+    >
       <View>
-        <RowLink label={t.goals} onPress={() => router.push("/goals")} />
-        <RowLink label={t.routines} onPress={() => router.push("/routines")} />
-        <RowLink label={t.interests} onPress={() => router.push("/interests")} />
-        <RowLink label={t.profile} onPress={() => router.push("/profile")} />
-        <RowLink label={t.appearance} onPress={() => router.push("/appearance")} />
-        <RowLink label={t.privacy} onPress={() => router.push("/privacy")} />
+        <Txt variant="heading">{t.groups.story}</Txt>
+        <RowLink icon="goal" label={t.goals} onPress={() => router.push("/goals")} />
+        <RowLink icon="clock" label={t.routines} onPress={() => router.push("/routines")} />
+        <RowLink icon="heart" label={t.interests} onPress={() => router.push("/interests")} />
+        <RowLink icon="you" label={t.profile} onPress={() => router.push("/profile")} />
+      </View>
+      <View style={{ marginTop: 8 }}>
+        <Txt variant="heading">{t.groups.app}</Txt>
+        <RowLink icon="letters" label={t.appearance} onPress={() => router.push("/appearance")} />
+        <RowLink icon="shield" label={t.privacy} onPress={() => router.push("/privacy")} />
         {canHaveAccount(persona !== null, age) ? (
           <>
-            <RowLink label={copy.online.link} onPress={() => router.push("/online")} />
-            <RowLink label={copy.account.link} onPress={() => router.push("/account")} />
+            <RowLink icon="people" label={copy.online.link} onPress={() => router.push("/online")} />
+            <RowLink icon="cloud" label={copy.account.link} onPress={() => router.push("/account")} />
           </>
         ) : null}
       </View>

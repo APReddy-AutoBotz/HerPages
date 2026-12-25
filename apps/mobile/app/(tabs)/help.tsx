@@ -1,7 +1,19 @@
 import { copy } from "@/copy";
 import { HelpList } from "@/features/help-list";
-import { Screen } from "@/ui/kit";
+import { Screen, Txt } from "@/ui/kit";
 
 export default function HelpTab() {
-  return <Screen tab title={copy.help.title}><HelpList /></Screen>;
+  return (
+    <Screen
+      tab
+      cover={
+        <>
+          <Txt variant="display" tone="onCover">{copy.help.title}</Txt>
+          <Txt tone="onCover">{copy.help.intro}</Txt>
+        </>
+      }
+    >
+      <HelpList />
+    </Screen>
+  );
 }

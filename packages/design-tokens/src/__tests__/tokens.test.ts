@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { brand, semantic, stages, spacing, radii } from "../index.js";
+import { brand, covers, semantic, stages, spacing, radii } from "../index.js";
 
 describe("design tokens", () => {
   it("preserves brand name and tagline", () => {
@@ -27,8 +27,13 @@ describe("design tokens", () => {
     expect(spacing).toContain(16);
   });
 
-  it("defines card and control radii", () => {
-    expect(radii.card).toBe(20);
-    expect(radii.control).toBe(12);
+  it("keeps paper square and controls round", () => {
+    expect(radii.paper).toBeLessThan(6);
+    expect(radii.control).toBeGreaterThan(48);
+  });
+
+  it("gives every chapter, and no chapter, its own cover", () => {
+    expect(Object.keys(covers).sort()).toEqual(["plain", ...Object.keys(stages)].sort());
+    expect(new Set(Object.values(covers).map((c) => c.cover)).size).toBe(11);
   });
 });

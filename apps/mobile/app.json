@@ -13,7 +13,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
-        "backgroundColor": "#FAF8FC"
+        "backgroundColor": "#2C2138"
       },
       "package": "com.herpages.app",
       "allowBackup": false,
@@ -51,6 +51,18 @@
     "plugins": [
       "expo-router",
       [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/AnekText.ttf",
+            "./assets/fonts/AnekTextBold.ttf",
+            "./assets/fonts/AnekDisplay.ttf",
+            "./assets/fonts/TiroHers.ttf",
+            "./assets/fonts/TiroHersItalic.ttf"
+          ]
+        }
+      ],
+      [
         "expo-sqlite",
         {
           "useSQLCipher": true
@@ -82,10 +94,10 @@
         {
           "image": "./assets/splash.png",
           "imageWidth": 160,
-          "backgroundColor": "#FAF8FC",
+          "backgroundColor": "#2C2138",
           "dark": {
             "image": "./assets/splash.png",
-            "backgroundColor": "#17141F"
+            "backgroundColor": "#2C2138"
           }
         }
       ],
@@ -93,7 +105,7 @@
         "expo-notifications",
         {
           "icon": "./assets/icon-foreground.png",
-          "color": "#6852C7"
+          "color": "#2C2138"
         }
       ],
       "./plugins/no-device-transfer.js"

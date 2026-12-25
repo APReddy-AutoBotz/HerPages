@@ -14,7 +14,7 @@ export const semantic = {
     surface: "#FFFFFF",
     text: "#2C2138",
     mutedText: "#45414B",
-    action: "#6852C7",
+    action: "#2C2138",
     onAction: "#FFFFFF",
     border: "#817887",
     success: "#13745A",
@@ -30,7 +30,7 @@ export const semantic = {
     surface: "#24202D",
     text: "#F3EFF7",
     mutedText: "#D6CFDF",
-    action: "#B59BFF",
+    action: "#F3EFF7",
     onAction: "#2C2138",
     border: "#968AA1",
     success: "#83D8B5",
@@ -56,15 +56,38 @@ export const stages = {
   evergreen: { accent1: "#285F52", accent2: "#B29BC7", warm: "#C09A63", surface: "#FAF8F1" },
 } as const;
 
+/**
+ * The front of her book, one per chapter. Text on a cover always uses the paired "on" colour.
+ * `mark` is the ribbon and the coloured edge of a milestone, chosen to show against the cover.
+ * `plain` is for someone who has not chosen a chapter.
+ */
+export const covers = {
+  plain: { cover: "#2C2138", onCover: "#FFFFFF", nightCover: "#3B2C4F", onNightCover: "#F3EFF7", mark: "#FF7F86" },
+  first_pages: { cover: "#C9C4FF", onCover: "#2C2138", nightCover: "#45408A", onNightCover: "#F3EFF7", mark: "#FFD6B8" },
+  wonder: { cover: "#FFC96B", onCover: "#2C2138", nightCover: "#6B4710", onNightCover: "#F3EFF7", mark: "#8586FF" },
+  bloom: { cover: "#72D8C3", onCover: "#2C2138", nightCover: "#1C5A50", onNightCover: "#F3EFF7", mark: "#FF9A82" },
+  aura: { cover: "#E79BB0", onCover: "#2C2138", nightCover: "#6E3349", onNightCover: "#F3EFF7", mark: "#A980F8" },
+  horizon: { cover: "#FF8A7F", onCover: "#2C2138", nightCover: "#7E312C", onNightCover: "#F3EFF7", mark: "#6657E8" },
+  rise: { cover: "#4E4BC8", onCover: "#FFFFFF", nightCover: "#3B388F", onNightCover: "#F3EFF7", mark: "#E77C76" },
+  momentum: { cover: "#1D6E6C", onCover: "#FFFFFF", nightCover: "#1B4B4D", onNightCover: "#F3EFF7", mark: "#C9796F" },
+  rooted: { cover: "#5B3550", onCover: "#FFFFFF", nightCover: "#5B3550", onNightCover: "#F3EFF7", mark: "#B26F78" },
+  flourish: { cover: "#1E5A7D", onCover: "#FFFFFF", nightCover: "#1D4A66", onNightCover: "#F3EFF7", mark: "#D49B76" },
+  evergreen: { cover: "#285F52", onCover: "#FFFFFF", nightCover: "#234B44", onNightCover: "#F3EFF7", mark: "#C09A63" },
+} as const;
+
 export const spacing = [4, 8, 12, 16, 24, 32, 48] as const;
 
+/** Paper keeps its corners; anything to press is fully round. */
 export const radii = {
-  control: 12,
-  card: 20,
-  playful: 28,
+  paper: 3,
+  control: 999,
 } as const;
 
 export const typography = {
+  /** The app's own voice. */
+  app: "Anek Latin",
+  /** Her name, her Pages and the space she writes in. */
+  hers: "Tiro Telugu",
   body: 17,
   lineHeight: 26,
   captionMinimum: 14,

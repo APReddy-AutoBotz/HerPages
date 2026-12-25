@@ -4,10 +4,12 @@ import { View } from "react-native";
 import type { Page } from "@herpages/vault-core";
 import { copy, monthAndYear } from "@/copy";
 import { Button, Chip, ChipRow, Empty, Field, Loading, Screen, Txt } from "@/ui/kit";
-import { PageCard } from "@/ui/page-sheet";
+import { PageEdges } from "@/ui/book";
+import { PageEntry } from "@/ui/page-sheet";
 import { useVaultData } from "@/vault/vault-provider";
 
 const PAGE_SIZE = 30;
+const BOOK_LIMIT = 200;
 
 function byMonth(pages: Page[]): [string, Page[]][] {
   const groups = new Map<string, Page[]>();
@@ -28,7 +30,7 @@ export default function MyPages() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const filter = { query, milestonesOnly, ...(tag ? { tag } : {}) };
   const data = useVaultData(
-    async (store) => ({ pages: await store.listPages({ ...filter, limit }), total: await store.countPages(filter), everything: await store.countPages(), tags: await store.listTags() }),
+    async (store) => ({ pages: await store.listPages({ ...filter, limit }), book: await store.listPages({ limit: BOOK_LIMIT }), total: await store.countPages(filter), everything: await store.countPages(), tags: await store.listTags() }),
     JSON.stringify([filter, limit]),
   );
   // Keep the last results on screen while the next search runs, so typing doesn't flicker.
@@ -42,23 +44,32 @@ export default function MyPages() {
   };
 
   return (
-    <Screen tab title={t.title} footer={shown && shown.everything > 0 ? <Button icon="plus" label={t.add} onPress={() => router.push("/page/new")} /> : undefined}>
+    <Screen
+      tab
+      cover={
+        <>
+          <Txt variant="display" tone="onCover">{t.title}</Txt>
+          <Txt tone="onCover" live>{shown && shown.everything > 0 ? t.count(shown.total) : " "}</Txt>
+        </>
+      }
+      underCover={shown ? <PageEdges pages={[...shown.book].reverse()} total={shown.everything} /> : undefined}
+      footer={shown && shown.everything > 0 ? <Button icon="pen" label={t.add} onPress={() => router.push("/page/new")} /> : undefined}
+    >
       {!shown ? <Loading /> : shown.everything === 0 ? (
-        <Empty title={t.empty} body={t.emptyBody}><Button icon="plus" label={t.add} onPress={() => router.push("/page/new")} /></Empty>
+        <Empty title={t.empty} body={t.emptyBody}><Button icon="pen" label={t.add} onPress={() => router.push("/page/new")} style={{ alignSelf: "flex-start" }} /></Empty>
       ) : (
         <>
-          <Field label={t.search} value={typed} onChangeText={setTyped} inputMode="search" />
+          <Field search label={t.search} value={typed} onChangeText={setTyped} inputMode="search" />
           <ChipRow label={t.title}>
             <Chip label={t.milestones} selected={milestonesOnly} onPress={() => setMilestonesOnly(!milestonesOnly)} />
             {shown.tags.slice(0, 8).map((item) => <Chip key={item.tag} label={item.tag} selected={tag === item.tag} onPress={() => setTag(tag === item.tag ? null : item.tag)} />)}
           </ChipRow>
-          <Txt variant="small" tone="mutedText" live>{t.count(shown.total)}</Txt>
           {shown.total === 0 ? <Empty title={t.noMatch} body={t.noMatchBody} /> : null}
           {filtering ? <Button kind="secondary" label={t.clear} onPress={clear} /> : null}
           {byMonth(shown.pages).map(([month, pages]) => (
-            <View key={month} style={{ gap: 10 }}>
+            <View key={month} style={{ marginTop: 8 }}>
               <Txt variant="heading">{monthAndYear(month)}</Txt>
-              {pages.map((page) => <PageCard key={page.id} page={page} onPress={() => router.push(`/page/${page.id}`)} />)}
+              {pages.map((page) => <PageEntry key={page.id} page={page} onPress={() => router.push(`/page/${page.id}`)} />)}
             </View>
           ))}
           {shown.total > shown.pages.length ? <Button kind="secondary" label={t.more} onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}

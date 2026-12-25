@@ -18,8 +18,11 @@ test("a new person sets up, writes a Page and finds it again", async ({ page }) 
   await button(page, "Save Page").click();
   await expect(page.getByRole("heading", { name: "Second-hand sari" })).toBeVisible();
   await expect(page.getByTestId("storage-label")).toHaveText("Demo, not kept");
+  // Her words are in her lettering, served from here and not by a font service.
+  expect(await page.evaluate(() => document.fonts.check("20px TiroHers") && document.fonts.check("20px AnekText"))).toBe(true);
 
   await button(page, "Back").click();
+  await expect(page.getByRole("img", { name: "Your book, 1 Page thick" }).filter({ visible: true })).toBeVisible();
   await tab(page, "My Pages").click();
   await page.getByLabel("Search your Pages").fill("mend");
   await expect(link(page, /Second-hand sari/)).toBeVisible();
@@ -162,7 +165,9 @@ test("an activity can be done and written about", async ({ page }) => {
 });
 
 test("help is reachable before signing up and only hands over to the dialler", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
+  await expect(link(page, "I need help now")).toBeInViewport({ ratio: 1 });
   await link(page, "I need help now").click();
   await button(page, "Call 112, Emergency").click();
   await expect(page.getByText(/doesn't contact anyone for you/)).toBeVisible();

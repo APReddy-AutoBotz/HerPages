@@ -19,7 +19,7 @@ export function StateLabel({ state }: { state: ListingState }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
       <Icon name={icon} size={18} color={colors[tone]} />
-      <Txt variant="small" tone={tone} style={{ fontWeight: "600", flexShrink: 1 }}>{copy.opportunity.state[state]}</Txt>
+      <Txt variant="smallStrong" tone={tone} style={{ flexShrink: 1 }}>{copy.opportunity.state[state]}</Txt>
     </View>
   );
 }

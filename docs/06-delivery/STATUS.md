@@ -187,6 +187,14 @@ Limits that must stay visible:
 - The phone does not share a position. The service part exists, unused.
 - The four texts she agrees to are drafts without legal review. English only.
 
+## Redesign, 2026-12-25
+
+**Requirements:** FR-005, FR-023, FR-059. **Task:** HP-005 and HP-010, appearance only. **Screens:** all.
+
+The owner asked for a better interface than the first build. The idea and its rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md): chapter covers, the edges of her Pages, two letterings, paper and ink. It covers every phone screen, the public website, the workspace and the app icon. Names of screens, buttons and labels stayed as they were, so the existing journeys test the new look unchanged. The demo sentence at the top is shorter and still says that the tab is a demo or the person is invented.
+
+**Checked:** contrast of every chapter in light and dark by a test, automated accessibility checks on the main screens in light and dark, the largest text at 320 pixels wide, and a look at every main screen. **Not checked:** a physical phone, TalkBack or VoiceOver with a person, and what women of different ages think of it.
+
 ## HP-002
 
 **Status:** implemented and repository-verified. The accidental `/project/` nesting was repaired by PR #3 without rewriting history. Fresh GitHub CI passed frozen install, typecheck, 23 executable unit tests, build, Expo compatibility/doctor, and documentation validation.

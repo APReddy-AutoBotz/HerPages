@@ -4,13 +4,23 @@
 
 Brand: **HerPages**. Tagline: **An app that grows with her.** Supporting line: **Her story belongs to her.** The logo design itself is not supplied or trademark-cleared by this documentation. Do not invent a lock/seal suggesting an independent security certification.
 
+### The idea: her app is a book she is writing
+
+A chapter is not a tint on a form, it is the front of her book. Every main screen opens with a full-width cover in the chapter's colour, and under it lie the edges of her Pages.
+
+- **Page edges** are the one thing to remember HerPages by. There is one sheet for each Page, a coloured one for a milestone, and three blank ones waiting. The stack only gets thicker. It never shows gaps, days, streaks or a target. A new sheet slides in once, when she comes back from writing it. With reduced motion it is simply there. The welcome screen, the lock screen and the website show the same edge for a whole life, painted in the colours of all ten chapters.
+- **Two voices.** The app speaks in Anek Latin. Her name, her Pages and the space she writes in are set in Tiro Telugu, which carries both Latin and Telugu. Nothing the app says is set in her lettering except the question that invites her to write and the lines that speak for her on the welcome, lock and website covers.
+- **Paper is square, controls are round.** Anything with corners is something to read or write on. Anything round can be pressed. A place to type is a line on paper, not a frame.
+- **Her margin.** A day, a time or a number of minutes stands in one narrow column on the left, and words stand on the right. Today, My Pages and Discover share that column.
+- **Everything else stays quiet.** Controls are ink, not a brand colour, so they suit every chapter. Lists are lines on paper, not boxes.
+
 Core palette preserves the agreed direction: Midnight Plum `#2C2138`, Aurora Violet `#806BF2`, Coral Glow `#FF7F86`, Pearl `#FAF8FC`, Soft Graphite `#45414B`. A violet-to-coral gradient is decorative branding, not the default text background.
 
-**Accessibility correction:** white text on the original Aurora Violet is approximately 3.96:1, insufficient for ordinary small text under the normal-text WCAG AA criterion. Use action violet `#6852C7` with white text, approximately 5.80:1. Keep the original violet for accents/illustrations or use verified contrasting text. Source for criteria: [S11]. Ratios are calculated, not visually guessed.
+**Accessibility correction:** white text on the original Aurora Violet is approximately 3.96:1, insufficient for ordinary small text under the normal-text WCAG AA criterion. Controls are Midnight Plum with white text, approximately 15.2:1 (Pearl-tinted `#F3EFF7` with plum text in dark mode), because one ink suits all ten covers and a violet button did not. Violet `#6852C7` (`#B59BFF` in dark mode) marks keyboard focus. Keep the original violet for accents/illustrations or use verified contrasting text. Source for criteria: [S11]. Ratios are calculated, not visually guessed.
 
 ## 2. Tokens and components
 
-`tokens.json` is the source for semantic color and stage suggestions. Suggested structure: `brand`, `semantic.light`, `semantic.dark`, `stages`, `spacing`, `radii`, `typography`, `contrastPairs`. Components consume semantic tokens, not hardcoded stage colors. Web and mobile have platform-specific components but shared token names, icons, content rules and accessibility intent.
+`tokens.json` is the source for semantic color and stage suggestions. Suggested structure: `brand`, `semantic.light`, `semantic.dark`, `stages`, `covers`, `spacing`, `radii`, `typography`, `contrastPairs`. Components consume semantic tokens, not hardcoded stage colors. Web and mobile have platform-specific components but shared token names, icons, content rules and accessibility intent.
 
 Stable semantics: primary action, secondary action, foreground, muted foreground, surface, raised surface, border, focus, success, warning, danger. An emergency or error does not become green because a user selects a mint theme. Each status includes text and an icon.
 
@@ -29,13 +39,15 @@ Stable semantics: primary action, secondary action, foreground, muted foreground
 | Flourish | `#245D70` | `#9A80B8` | `#D49B76` | `#FBF8F2` | Renewed energy, not a retirement palette |
 | Evergreen | `#285F52` | `#B29BC7` | `#C09A63` | `#FAF8F1` | Clear, calm and active |
 
-These are decoration palettes. They are not pre-approved text/button combinations. Standard controls use verified semantic pairs until individual variants are tested. Color suggestions do not imply that women have an age-defined taste.
+These are decoration palettes. They are not pre-approved text/button combinations. Each chapter also has a **cover** in `tokens.json`: a cover colour, the only colour that may be written on it, a deeper pair for dark mode, and a `mark` for ribbons and milestones that stands out from that cover. All 22 cover pairs are in `contrastPairs` and in the phone app's own theme test. `plain` is the cover for someone who has not chosen a chapter.
+
+Standard controls use verified semantic pairs until individual variants are tested. Color suggestions do not imply that women have an age-defined taste.
 
 ## 4. Layout and typography
 
-Use a modern system sans-serif initially, with platform fonts and verified Telugu glyph fallback. Font licensing must be documented before bundling third-party typefaces. Base body target 16–18 logical pixels, at least comfortable line height, with responsive scaling. Do not use tiny type to make a dense dashboard fit.
+Anek Latin (Ek Type) and Tiro Telugu (Tiro Typeworks) are bundled under the SIL Open Font License 1.1; origin and changes are recorded in [OWNERSHIP_AND_LICENSING.md](../07-reference/OWNERSHIP_AND_LICENSING.md). Anek Latin has no Telugu letters, so Telugu in the app's own text falls back to the phone's font until Anek Telugu joins it with the reviewed translation. Each weight is its own family name, because Android draws a false bold otherwise. Large lettering grows at half the rate of reading text when someone asks for larger text. Base body target 16–18 logical pixels, at least comfortable line height, with responsive scaling. Do not use tiny type to make a dense dashboard fit.
 
-An 8-unit spacing rhythm with 4-unit exceptions keeps layouts coherent. Default cards use 20-unit radius; playful illustration cards may use 28, adult utility cards 16. These are style suggestions, not age-enforced accessibility constraints. Never automatically shrink controls or text as a user grows up.
+An 8-unit spacing rhythm with 4-unit exceptions keeps layouts coherent. Paper has a radius of 3 and controls are fully round. Never automatically shrink controls or text as a user grows up.
 
 Suggested mobile tabs: **Today, My Pages, Discover, Help, You**. Community is a separately gated entry, not an empty tab for children. Guardian context visibly states whose collection is open. Do not expose a child's name on the locked screen.
 

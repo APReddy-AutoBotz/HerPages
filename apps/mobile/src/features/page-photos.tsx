@@ -34,8 +34,8 @@ function Photo({ media }: { media: Media }) {
     };
   }, [photos, media]);
   if (state === "failed") return <Notice tone="danger">{copy.photos.unreadable}</Notice>;
-  if (!state) return <View style={{ height: 180, borderRadius: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: line }} />;
-  return <Image source={{ uri: state.uri }} alt={media.altText || copy.photos.unnamed} accessibilityLabel={media.altText || copy.photos.unnamed} style={{ width: "100%", aspectRatio: state.ratio, borderRadius: 6 }} />;
+  if (!state) return <View style={{ height: 180, borderRadius: 3, backgroundColor: colors.surface, borderWidth: 1, borderColor: line }} />;
+  return <Image source={{ uri: state.uri }} alt={media.altText || copy.photos.unnamed} accessibilityLabel={media.altText || copy.photos.unnamed} style={{ width: "100%", aspectRatio: state.ratio, borderRadius: 3 }} />;
 }
 
 export function PagePhotos({ pageId }: { pageId: string }) {

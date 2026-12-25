@@ -140,7 +140,9 @@ const helper = createServer(async (request, response) => {
     }
     if (url.pathname === "/stored") return void response.end(Buffer.concat([...files.files.values()]));
     if (url.pathname === "/erase") {
-      const { rows } = await db.admin.query("select request_id from hp.deletion_jobs");
+      // Hers only: tests run side by side, and another one may be waiting for its own to be unfinished.
+      const { rows } = await db.admin.query(
+        "select j.request_id from hp.deletion_jobs j join hp.principals p on p.id = j.actor_id where p.auth_user_id = $1", [signIn.userFor(email).id]);
       for (const { request_id } of rows) await db.worker.asWorker((q) => q.rows("select hp.process_deletion($1)", [request_id]));
       return void response.end();
     }
