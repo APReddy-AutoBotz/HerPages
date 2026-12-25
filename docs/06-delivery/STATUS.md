@@ -1,6 +1,6 @@
 # Implementation status
 
-**As of:** 2026-09-17. **Baseline:** 1.0. **Repository:** APReddy-AutoBotz/HerPages.
+**As of:** 2026-12-25. **Baseline:** 1.0. **Repository:** APReddy-AutoBotz/HerPages.
 
 | Area | Specified | Implemented application | Verified evidence | Specialist approved | Released |
 |---|---|---|---|---|---|
@@ -8,10 +8,17 @@
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
 | Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; native device tests NOT RUN | No | No |
 | Cloud account/consent/backup | Yes | No | No | No | No |
+| Lifecycle/capability engine (HP-004) | Yes | Yes — portable policy + state machines | Vitest golden-policy cases; docs validator | No | No |
 | Catalog/growth/partner workflows | Yes | No | No | No | No |
 | Community/mentorship | Gated future scope | No | No | No | No |
 | Cloud AI | Gated future scope | No | No | No | No |
 | Live safety sessions | Gated future scope | No | No | No | No |
+
+## Repository repair, 2026-12-25
+
+Transfers after the HP-003 review left four nested copies of the project on `main` and replaced the pnpm lockfile, so CI had been failing since 2026-09-17. The copies were compared by content hash and removed, HP-004 was recovered from them, and the last working lockfile was restored. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+
+HP-004 review found and fixed two defects: a minor could enter the personal vault when only the adult gate was open, and a 17-year-old marked `adult` could act as a guardian. Portable policy tests: 19.
 
 ## HP-002
 
@@ -70,7 +77,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-HP-004 can proceed independently from HP-002. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
+HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; it does not provision Supabase, wire server enforcement, or enable any restricted capability. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
 
 ## Important unresolved decisions
 

@@ -30,3 +30,7 @@ recovery-material/
 artifacts/
 /hp-*-transfer/
 /hp-*-transfer.zip
+# Tool transfers must never land as nested project copies or a second lockfile
+/herpages-*/
+/project/
+/package-lock.json

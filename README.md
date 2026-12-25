@@ -6,7 +6,7 @@
 
 HerPages is a proposed privacy-first growth, personal-journey and opportunity platform for girls and women. A parent can begin a daughter's story; she gains an age-appropriate voice and, at adulthood, independent control. Women can also join at any age, including 50+, 65+ and beyond, without needing a childhood history.
 
-> **Repository status:** HP-002 foundation implemented; native encryption/recovery (HP-003) is not yet implemented. No production service, emergency integration, legal certification or customer validation is represented as complete.
+> **Repository status:** under active build; see the [implementation plan](docs/06-delivery/IMPLEMENTATION_PLAN.md) and [status](docs/06-delivery/STATUS.md). No production service, emergency integration, legal certification or customer validation is represented as complete.
 
 **Owner:** Parameswar Reddy / APReddy-AutoBotz  
 **Architecture baseline:** 1.0 — 16 September 2026  
