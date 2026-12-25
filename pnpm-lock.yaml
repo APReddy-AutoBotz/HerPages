@@ -10,6 +10,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@herpages/assistance':
+        specifier: workspace:*
+        version: link:../../packages/assistance
       '@herpages/catalog':
         specifier: workspace:*
         version: link:../../packages/catalog

@@ -69,7 +69,7 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
   app.get("/v1/programs", (request) => {
     guard.requireFlag("partner_applications");
     return guard.read(request, async (q) => ({
-      items: await q.rows(`select ${PROGRAM} from hp.programs order by title, id limit 200`),
+      items: await q.rows(`select ${PROGRAM}, (hp.program_label(id)).organizer from hp.programs order by title, id limit 200`),
     }));
   });
 
@@ -136,7 +136,8 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
   app.get("/v1/applications", (request) =>
     guard.read(request, async (q) => ({
       items: await q.rows(
-        `select a.id, a.program_id, a.applicant_ref as applicant_id, a.state, a.submitted_at, a.retention_until from hp.applications a
+        `select a.id, a.program_id, l.title as program_title, l.organizer, a.applicant_ref as applicant_id, a.state, a.submitted_at, a.retention_until
+         from hp.applications a, hp.program_label(a.program_id) l
          where a.applicant_ref = hp.own_subject() or hp.is_guardian_of(a.applicant_ref)
          order by a.submitted_at desc, a.id limit 200`),
     })));

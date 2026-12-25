@@ -57,7 +57,7 @@ function SignedIn({ account, email, onSignIn }: { account: Account; email: strin
 
   const load = useCallback(async () => {
     const next = await account.overview();
-    setNoticeOk(next.backupNotice?.text_sha256 === (await noticeFingerprint()));
+    setNoticeOk(next.backupNotice?.text_sha256 === (await noticeFingerprint(t.notice)));
     setOverview(next);
   }, [account]);
 

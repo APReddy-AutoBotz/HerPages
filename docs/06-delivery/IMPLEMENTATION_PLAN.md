@@ -36,6 +36,8 @@
 | 7 Web | HP-011, HP-016 | Public site and catalog, editorial console, organization workspace | Playwright journeys, cross-tenant tests |
 | 8 Gated, off by default | HP-017, HP-018, HP-019, HP-021, HP-022 | AI gateway, adult groups with moderation, mentor programs, safety sessions, entitlements | Abuse and denial suites; flags remain off |
 | 9 Handover | HP-023, HP-026 | Runbooks, redacted logging, release manifest, clean-room setup check | Fresh-clone run |
+| 10 The phone meets the service | HP-007, HP-008 | Sign-in, account and backup screens, hidden without a service address | Journeys with two phones against the real API and PostgreSQL |
+| 11 The other phone screens | HP-016 to HP-019, HP-021 | Programs, published listings, AI helper, check-ins, circles and mentoring on the phone, hidden in the same way | The same, with two people at once |
 
 HP-025 (customer research) needs real conversations with people and cannot be completed by code.
 

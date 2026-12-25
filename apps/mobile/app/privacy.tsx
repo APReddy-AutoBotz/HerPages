@@ -18,8 +18,8 @@ export default function Privacy() {
   const facts = [
     [t.where, storageKind === "encrypted_device" ? t.device(count) : t.demo(count)],
     [t.backup, account ? t.backupChoice : t.backupOff],
-    [t.sharing, t.sharingOff],
-    [t.ai, t.aiOff],
+    [t.sharing, account ? t.sharingChoice : t.sharingOff],
+    [t.ai, account ? t.aiChoice : t.aiOff],
     [t.analytics, t.analyticsOff],
   ] as const;
   return (

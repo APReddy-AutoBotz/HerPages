@@ -19,7 +19,12 @@ export default function You() {
         <RowLink label={t.profile} onPress={() => router.push("/profile")} />
         <RowLink label={t.appearance} onPress={() => router.push("/appearance")} />
         <RowLink label={t.privacy} onPress={() => router.push("/privacy")} />
-        {canHaveAccount(persona !== null, age) ? <RowLink label={copy.account.link} onPress={() => router.push("/account")} /> : null}
+        {canHaveAccount(persona !== null, age) ? (
+          <>
+            <RowLink label={copy.online.link} onPress={() => router.push("/online")} />
+            <RowLink label={copy.account.link} onPress={() => router.push("/account")} />
+          </>
+        ) : null}
       </View>
       {persona ? <Button label={t.leaveSample} onPress={() => void leaveSample()} /> : <Button kind="secondary" icon="lock" label={t.lock} onPress={() => void lock()} />}
     </Screen>

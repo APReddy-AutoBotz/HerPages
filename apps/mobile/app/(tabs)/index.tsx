@@ -1,4 +1,4 @@
-import { demoListings, DEMO_ACTIVITIES, listingState, suggestActivities } from "@herpages/catalog";
+import { DEMO_ACTIVITIES, listingState, suggestActivities } from "@herpages/catalog";
 import { addDays, civilDateOf, occurrences, type QuietHours } from "@herpages/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { copy, deadlineText, longDate } from "@/copy";
 import { chapterLabel, suggestedChapter } from "@/features/personas";
 import { NO_QUIET_HOURS } from "@/features/quiet-hours";
+import { useListings } from "@/online/listings";
 import { Button, Card, CheckRow, Loading, RowLink, Screen, Txt } from "@/ui/kit";
 import { PageCard, RuledSheet } from "@/ui/page-sheet";
 import { useTheme } from "@/theme/theme";
@@ -20,6 +21,7 @@ export default function Today() {
   const [now] = useState(() => new Date());
   const today = civilDateOf(now);
   const yesterday = addDays(today, -1);
+  const { listings } = useListings();
 
   const data = useVaultData(async (store) => {
     const quiet = (await store.getSetting<QuietHours>("quiet_hours")) ?? NO_QUIET_HOURS;
@@ -33,7 +35,7 @@ export default function Today() {
         .flatMap((routine) => occurrences(routine.rule, quiet, yesterday, 2).filter((o) => o.date === today).map((occurrence) => ({ routine, occurrence })))
         .sort((a, b) => a.occurrence.time.localeCompare(b.occurrence.time)),
       activity: suggestActivities(DEMO_ACTIVITIES, { interests: await store.getInterests(), age }, await store.getActivityChoices())[0] ?? null,
-      closing: demoListings(now).filter((l) => saved.has(l.id) && listingState(l, now) === "closing_soon"),
+      saved,
       latest: (await store.listPages({ limit: 1 }))[0] ?? null,
       answered: await store.getSetting<string>("chapter_offer_answered"),
     };
@@ -41,6 +43,7 @@ export default function Today() {
 
   if (!data) return <Screen tab><Loading /></Screen>;
 
+  const closing = (listings ?? []).filter((l) => data.saved.has(l.id) && listingState(l, now) === "closing_soon");
   const suggestion = suggestedChapter(age);
   const offer = !persona && suggestion && suggestion !== preferences.chapter && data.answered !== suggestion ? suggestion : null;
   const answerOffer = (accept: boolean) =>
@@ -125,10 +128,10 @@ export default function Today() {
         ) : <Txt tone="mutedText">{t.activityNone}</Txt>}
       </View>
 
-      {data.closing.length > 0 ? (
+      {closing.length > 0 ? (
         <View style={{ gap: 4 }}>
           <Txt variant="heading">{t.deadlines}</Txt>
-          {data.closing.map((l) => <RowLink key={l.id} label={l.title} detail={l.deadline ? deadlineText(l.deadline, l.timezone) : undefined} onPress={() => router.push(`/opportunity/${l.id}`)} />)}
+          {closing.map((l) => <RowLink key={l.id} label={l.title} detail={l.deadline ? deadlineText(l.deadline, l.timezone) : undefined} onPress={() => router.push(`/opportunity/${l.id}`)} />)}
         </View>
       ) : null}
 

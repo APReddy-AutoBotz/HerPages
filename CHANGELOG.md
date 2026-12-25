@@ -8,6 +8,7 @@
 - Added adult circles with moderation and appeals, mentoring programs, check-ins with trusted people, plans with paid seats, and an AI gateway with no supplier connected (stage 8). All are switched off. `POST /v1/ai/requests` changed: it no longer accepts free text of up to 12,000 characters, and it needs the approval that the new `POST /v1/ai/previews` returns.
 - Added the operations page, the owner's account lock, backup and restore scripts with an automated rehearsal, concrete runbook steps, a release manifest and routine reminders on the phone (stage 9).
 - Added the account and backup screens on the phone, hidden until there is a service address (stage 10). In the API contract, `GET /v1/me` now returns `assurance_reference` and `POST /v1/vaults` accepts `key_epoch`. The capabilities gained `vault_backup`.
+- Added the phone screens for programs, the AI helper, check-ins, circles, mentoring and the published list, hidden in the same way (stage 11). A missed last check-in now tells the people she chose; until now it told nobody. In the API contract, programs, applications and mentorships name the organization, and `check_in_due` is null after the last answer.
 
 ## 1.0 documentation baseline — 2026-09-16
 
