@@ -1,6 +1,7 @@
 import type { VaultEnvelope } from "@herpages/contracts";
 import { bytesToHex, hexToBytes, KEY_LENGTH, RecoveryProviderImpl, type AeadProvider } from "@herpages/vault-native/crypto";
 import type { VaultStore } from "@herpages/vault-core";
+import { recoveryKeyOf } from "./recovery-proof.js";
 import { secretToWords } from "./recovery-words.js";
 
 const META_KEY = "recovery";
@@ -12,6 +13,8 @@ export interface RecoveryRecord {
   rootKeyHex: string;
   /** The root key locked with the recovery words. Travels with every archive. */
   package: VaultEnvelope;
+  /** Public half of the key that proves someone has the words. Safe to share. */
+  recoveryKey: string;
   /** When the person last proved they have the words. */
   provedAt: string;
 }
@@ -36,7 +39,7 @@ export async function beginRecovery(store: VaultStore, aead: AeadProvider, newId
   try {
     const { envelope } = await new RecoveryProviderImpl(aead, vaultId).createPackage(rootKey, secret, epoch, newId());
     const words = secretToWords(secret);
-    return { words, ask: await pickPositions(aead, words.length, 3), record: { vaultId, epoch, rootKeyHex: bytesToHex(rootKey), package: envelope } };
+    return { words, ask: await pickPositions(aead, words.length, 3), record: { vaultId, epoch, rootKeyHex: bytesToHex(rootKey), package: envelope, recoveryKey: recoveryKeyOf(secret) } };
   } finally {
     secret.fill(0);
     rootKey.fill(0);

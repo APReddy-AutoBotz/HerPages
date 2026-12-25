@@ -10,13 +10,22 @@ export interface PushTransport {
   send(token: string, message: { title: string; body: string }): Promise<void>;
 }
 
+/** Private storage for encrypted backups. Removing something already gone has to be harmless. */
+export interface FileStore {
+  remove(key: string): Promise<void>;
+}
+
 export interface WorkerServices {
   db: ServiceDatabase;
   signIns: SignInDirectory;
   /** Without one, notifications stay queued until they lapse. Nothing pretends to send. */
   push: { transport: PushTransport; openToken: (sealed: Buffer) => string } | null;
+  /** Without storage there is nothing to erase; requests stay listed until there is. */
+  files: FileStore | null;
   log: (line: { event: string; [detail: string]: string | number }) => void;
 }
+
+const TIDY_EVERY_MS = 10 * 60_000;
 
 /** The only words that can appear on a locked screen. */
 export const NOTIFICATION = { title: "HerPages", body: "There is an update for you. Open the app to see it." } as const;
@@ -39,6 +48,7 @@ class HandlerError extends Error {
 
 export class Worker {
   readonly #services: WorkerServices;
+  #tidiedAt = 0;
 
   constructor(services: WorkerServices) {
     this.#services = services;
@@ -52,7 +62,12 @@ export class Worker {
       q.rows<ClaimedEvent>("select * from hp.claim_events(20, 120)"));
     for (const event of events) await this.#handle(event);
     const sent = await this.#sendNotifications();
-    return events.length + sent;
+    await db.asWorker((q) => q.rows("select hp.begin_due_transitions()"));
+    if (Date.now() - this.#tidiedAt > TIDY_EVERY_MS) {
+      this.#tidiedAt = Date.now();
+      await db.asWorker((q) => q.rows("select hp.tidy_backups()"));
+    }
+    return events.length + sent + (await this.#eraseFiles());
   }
 
   async #handle(event: ClaimedEvent): Promise<void> {
@@ -96,6 +111,26 @@ export class Worker {
       q.rows<{ outcome: string }>("select hp.process_deletion($1) as outcome", [requestId]));
     // "held" is a finished state for this event: lifting the hold queues a new one.
     if (result?.outcome === "failed") throw new HandlerError("UNSUPPORTED_SCOPE");
+  }
+
+  /** The list forgets a file only after storage confirmed it is gone. */
+  async #eraseFiles(): Promise<number> {
+    const { db, files, log } = this.#services;
+    if (!files) return 0;
+    const next = await db.asWorker((q) => q.rows<{ storage_key: string }>("select * from hp.next_erasures(100)"));
+    let erased = 0;
+    for (const { storage_key } of next) {
+      try {
+        await files.remove(storage_key);
+      } catch {
+        // Storage is probably down for all of them. They are tried again on the next pass.
+        log({ event: "erase_failed", waiting: next.length - erased });
+        break;
+      }
+      await db.asWorker((q) => q.rows("select hp.erased($1)", [storage_key]));
+      erased += 1;
+    }
+    return erased;
   }
 
   async #sendNotifications(): Promise<number> {

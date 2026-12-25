@@ -4,6 +4,10 @@
 
 The first connected vault feature is **single-writer versioned encrypted backup**, not automatic real-time multi-device editing. Live synchronization and family collaboration require later protocol design. Public catalogs can be cached independently because they do not contain private vault state.
 
+**Implemented so far (2026-12-25):** the service side, and the phone's part as a tested package (`packages/vault-backup`). It is switched off, there are no screens for it yet, and no storage is connected. The choices are in ADR-018.
+
+What a person will meet: a second phone is added by reading a code on its screen, or with the recovery words. If two phones changed things, both versions are kept and the person chooses which continues; there is no automatic merge. After new recovery words, older backups open only with the older words. Unfinished uploads are given up after two days. The three newest backups, and everything from the last 30 days, are kept; those numbers wait for the owner's and a lawyer's decision.
+
 ## Snapshot state machine
 
 `local_dirty → preparing → encrypted → uploading → awaiting_finalize → finalized`, with `failed`, `conflict` and `abandoned` states.

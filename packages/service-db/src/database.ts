@@ -81,9 +81,12 @@ export class ServiceDatabase {
     return this.#run("hp_public", null, work);
   }
 
-  /** `principalId` must come from a verified token, never from a request body. */
-  asUser<T>(principalId: string, work: (q: Query) => Promise<T>): Promise<T> {
-    return this.#run("hp_user", principalId, work);
+  /**
+   * `principalId` must come from a verified token and `deviceId` from a verified device
+   * signature, never from a request body.
+   */
+  asUser<T>(principalId: string, work: (q: Query) => Promise<T>, deviceId?: string): Promise<T> {
+    return this.#run("hp_user", principalId, work, deviceId);
   }
 
   asWorker<T>(work: (q: Query) => Promise<T>): Promise<T> {
@@ -102,7 +105,7 @@ export class ServiceDatabase {
     await this.#pool.end();
   }
 
-  async #run<T>(role: Role, principalId: string | null, work: (q: Query) => Promise<T>): Promise<T> {
+  async #run<T>(role: Role, principalId: string | null, work: (q: Query) => Promise<T>, deviceId?: string): Promise<T> {
     let client: pg.PoolClient;
     try {
       client = await this.#pool.connect();
@@ -114,8 +117,9 @@ export class ServiceDatabase {
       await client.query("begin");
       await client.query(`set local role ${role}`);
       await client.query(
-        "select set_config('hp.principal_id', $1, true), set_config('statement_timeout', '10000', true)",
-        [principalId ?? ""],
+        `select set_config('hp.principal_id', $1, true), set_config('hp.device_id', $2, true),
+           set_config('statement_timeout', '10000', true)`,
+        [principalId ?? "", deviceId ?? ""],
       );
       const rows = async <R extends object>(sql: string, values: readonly unknown[] = []) =>
         (await client.query<R>(sql, [...values])).rows;

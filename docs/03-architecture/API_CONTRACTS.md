@@ -1,6 +1,6 @@
 # API contracts and trust boundaries
 
-`openapi.json` is the machine-readable baseline for core connected routes. It is a design contract with a reserved `.invalid` server, not a reachable API. Automated tests check every answer of the implemented routes against it. Backup, AI and community routes are not implemented yet. Connected-community, billing and safety APIs are intentionally withheld from public enablement until their gates and later contracts pass.
+`openapi.json` is the machine-readable baseline for core connected routes. It is a design contract with a reserved `.invalid` server, not a reachable API. Automated tests check every answer of the implemented routes against it. AI and community routes are not implemented yet. Connected-community, billing and safety APIs are intentionally withheld from public enablement until their gates and later contracts pass.
 
 ## Protocol conventions
 
@@ -10,7 +10,7 @@ Use UTC RFC3339 timestamps and explicit deadline time zones. Opaque cursor pagin
 
 ## Error contract
 
-Return `code`, human-safe `message`, `request_id`, optional `retry_after_seconds` and allowlisted field errors. Never echo a key, diary excerpt, identity document or provider prompt. Standard codes include UNAUTHENTICATED, FORBIDDEN, ASSURANCE_REQUIRED, CONSENT_REQUIRED, FEATURE_DISABLED, VALIDATION_ERROR, CONFLICT, RATE_LIMITED, DEPENDENCY_UNAVAILABLE and INTEGRITY_FAILURE. Avoid revealing whether a forbidden resource belongs to another user; use consistent not-found/denial behavior.
+Return `code`, human-safe `message`, `request_id`, optional `retry_after_seconds` and allowlisted field errors. Never echo a key, diary excerpt, identity document or provider prompt. Standard codes include UNAUTHENTICATED, FORBIDDEN, ASSURANCE_REQUIRED, CONSENT_REQUIRED, FEATURE_DISABLED, VALIDATION_ERROR, CONFLICT, RATE_LIMITED, SECOND_STEP_REQUIRED, DEPENDENCY_UNAVAILABLE and INTEGRITY_FAILURE. Avoid revealing whether a forbidden resource belongs to another user; use consistent not-found/denial behavior.
 
 A refusal for a missing record and for someone else's record is the same `FORBIDDEN` answer. Ending things (withdrawing consent, suspending a relationship, revoking a phone, exporting, deleting, taking a listing down) never depends on a feature switch.
 
@@ -20,7 +20,7 @@ A refusal for a missing record and for someone else's record is the same `FORBID
 
 `POST /v1/consents`: records a purpose-specific receipt after approved assurance and correct actor-subject authority. It is not a bypass for creating a guardian relationship. `POST /v1/consents/{id}/withdraw`: reevaluates dependent grants and queued disclosures, without deleting evidence needed for lawful audit.
 
-`POST /v1/vaults/{id}/snapshots`: establishes a draft against expected parent sequence and actor device. `POST /v1/vaults/{id}/snapshots/{snapshotId}/upload-grants`: issues bounded object-path/content-type/size grants; stores no plaintext content. `POST .../finalize`: validates object existence, ciphertext digest and expected head atomically. `GET .../snapshots`: authorized metadata only. Download grants require current device authority.
+`POST /v1/vaults/{id}/snapshots`: establishes a draft against expected parent sequence and actor device. `POST /v1/vaults/{id}/snapshots/{snapshotId}/upload-grants`: issues bounded object-path/content-type/size grants; stores no plaintext content. `POST .../finalize`: validates object existence, ciphertext digest and expected head atomically. `GET .../snapshots`: authorized metadata only. Download grants require current device authority. All of these need the phone's own signature (`DPoP` and `X-Device-Id`), checked against its approval, the current key number and, for writing, a consent that still stands. Links are never logged.
 
 `POST /v1/devices/{id}/revoke`: fresh-auth operation; invalidates future grants and refresh/session routes as designed. It cannot erase an offline device or recipient copy. `POST /v1/privacy/deletions`: purpose-aware workflow with separate receipt, state and hold information.
 

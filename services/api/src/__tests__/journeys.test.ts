@@ -1,6 +1,6 @@
 import { listing } from "@herpages/service-db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startWorld, type Visitor, type World } from "./world.js";
+import { WEBSITE_KEY, startWorld, type Visitor, type World } from "./world.js";
 
 let w: World;
 let editor: Visitor;
@@ -50,6 +50,46 @@ describe("an opportunity, from an organization's draft to the public catalog", (
     const history = (await get(owner, `${url}/history`)).body;
     expect(history.revisions).toHaveLength(2);
     expect(history.decisions.map((d: { decision: string }) => d.decision)).toEqual(["published", "published", "suspended"]);
+  });
+
+  it("goes to the top of the editors' queue when someone reports an unsafe request, until an editor answers", async () => {
+    const make = async (title: string) => {
+      const { body } = await post(owner, `/v1/organizations/${org}/opportunities`, listing({ title }));
+      await post(owner, `/v1/opportunities/${body.id}/submit`, { expected_revision: 1 });
+      return body.id as string;
+    };
+    const [id, waiting] = [await make("Reported"), await make("Waiting")];
+    const report = (reason: string, from = "10.9.0.1", listingId = id) =>
+      w.call("POST", `/v1/catalog/opportunities/${listingId}/reports`, { body: { reason }, from });
+    expect((await report("unsafe_request")).status).toBe(403);
+    await post(editor, `/v1/opportunities/${id}/publish`, { expected_revision: 1, reason: "Checked" });
+    expect((await report("unsafe_request")).status).toBe(204);
+    expect((await report("because I say so")).status).toBe(400);
+    await report("expired");
+    const [first] = (await get(editor, "/v1/editorial/queue")).body.items;
+    expect(first).toMatchObject({ id, reports: { unsafe_request: 1, expired: 1 } });
+    expect((await get(editor, `/v1/opportunities/${id}`)).body.reports).toEqual({ unsafe_request: 1, expired: 1 });
+    // An organization is not told, and a report takes nothing down by itself.
+    const own = (await get(owner, `/v1/organizations/${org}/opportunities`)).body.items.find((o: { id: string }) => o.id === id);
+    expect(own).toMatchObject({ status: "published" });
+    expect(own.reports).toBeUndefined();
+    const read = await get(owner, `/v1/opportunities/${id}`);
+    expect(read.body).toMatchObject({ id, revision: 1, status: "published" });
+    expect(read.body.reports).toBeUndefined();
+    expect((await get(await w.visitor(), `/v1/opportunities/${waiting}`)).status).toBe(403);
+    expect((await post(owner, `/v1/opportunities/${id}/recheck`, { expected_revision: 1, reason: "All fine" })).status).toBe(403);
+    expect((await post(editor, `/v1/opportunities/${id}/recheck`, { expected_revision: 1, reason: "Asked the organizer; it is right" })).body.status).toBe("published");
+    const queue = (await get(editor, "/v1/editorial/queue")).body.items;
+    expect(queue.find((o: { id: string }) => o.id === id).reports).toEqual({});
+    expect(queue.findIndex((o: { id: string }) => o.id === waiting)).toBeLessThan(queue.findIndex((o: { id: string }) => o.id === id));
+    for (let i = 0; i < 5; i++) await report("other", "10.9.0.2");
+    expect((await report("other", "10.9.0.2")).status).toBe(429);
+    // The website speaks for many visitors from one address. Nobody else can claim to.
+    const through = (headers: Record<string, string>) =>
+      w.call("POST", `/v1/catalog/opportunities/${id}/reports`, { body: { reason: "other" }, from: "10.9.0.2", headers });
+    expect((await through({ "x-website-key": WEBSITE_KEY, "x-visitor": "10.9.0.3" })).status).toBe(204);
+    expect((await through({ "x-website-key": "guess", "x-visitor": "10.9.0.4" })).status).toBe(429);
+    expect((await through({ "x-visitor": "10.9.0.4", "x-forwarded-for": "10.9.0.4" })).status).toBe(429);
   });
 
   it("is refused when the client tries to set its own status", async () => {
@@ -151,5 +191,19 @@ describe("a guardian", () => {
     expect((await post(guardian, `/v1/relationships/${id}/suspend`, {})).status).toBe(202);
     expect((await post(guardian, "/v1/consents", consent)).status).toBe(403);
     expect((await get(guardian, "/v1/consents")).body.items[0].state).toBe("withdrawn");
+  });
+});
+
+describe("work done for other people", () => {
+  it("needs a second sign-in step, for organizations and for staff", async () => {
+    const weak = async (who: Visitor) => ({ ...who, token: await w.sign(who.authId, { claims: { aal: "aal1" } }) });
+    const [o, e] = [await weak(owner), await weak(editor)];
+    for (const url of [`/v1/organizations/${org}/opportunities`, `/v1/organizations/${org}/members`]) {
+      expect((await get(o, url)).body.code, url).toBe("SECOND_STEP_REQUIRED");
+    }
+    expect((await post(o, `/v1/organizations/${org}/opportunities`, listing())).body.code).toBe("SECOND_STEP_REQUIRED");
+    expect((await get(e, "/v1/editorial/queue")).body.code).toBe("SECOND_STEP_REQUIRED");
+    // Their own account still works.
+    expect((await get(o, "/v1/me")).status).toBe(200);
   });
 });

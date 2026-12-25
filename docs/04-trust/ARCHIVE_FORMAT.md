@@ -31,6 +31,10 @@ Lines 2 onwards follow [`vault-envelope.schema.json`](../../contracts/vault-enve
 
 A record batch decrypts to `{"table": "...", "rows": [{...}]}` in UTF-8. A photo object decrypts to a file with a 12-byte nonce, a 16-byte tag and the ciphertext, using the `data_key` from its media record, the `personal` collection ID as vault ID, epoch 1 and purpose `vault_photo_v1`.
 
+## Cloud backup
+
+An encrypted cloud backup is the same text cut into pieces, with one difference: photos are listed in the manifest as `photo_file`, with the SHA-256 of the encrypted file, and stored next to it. A separate small JSON file holds the recovery package and an index sealed with the vault key (purpose `backup_index_v1`): backup number, time, public recovery key and the pieces in order. A file a person saves themselves never uses `photo_file`, and one that does is refused as incomplete.
+
 ## Rules for reading
 
 - Refuse a newer `version` or `schema_version`.

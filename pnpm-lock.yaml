@@ -134,12 +134,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@herpages/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@herpages/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@herpages/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@herpages/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       next:
         specifier: 16.3.5
         version: 16.3.5(@babel/core@7.29.7(supports-color@8.1.1))(@playwright/test@1.63.0)(@types/node@22.20.3)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -150,12 +156,36 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
     devDependencies:
+      '@axe-core/playwright':
+        specifier: ^4.14.1
+        version: 4.14.1(playwright-core@1.63.0)
+      '@herpages/api':
+        specifier: workspace:*
+        version: link:../../services/api
+      '@herpages/service-db':
+        specifier: workspace:*
+        version: link:../../packages/service-db
+      '@playwright/test':
+        specifier: 1.63.0
+        version: 1.63.0
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.3
       '@types/react':
         specifier: ~19.3.0
         version: 19.3.0
       '@types/react-dom':
         specifier: ~19.3.0
         version: 19.3.0(@types/react@19.3.0)
+      jose:
+        specifier: 6.3.1
+        version: 6.3.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      tsx:
+        specifier: ~4.19.0
+        version: 4.19.4
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -260,9 +290,55 @@ importers:
       '@herpages/vault-port':
         specifier: workspace:*
         version: link:../vault-port
+      '@noble/curves':
+        specifier: 2.5.2
+        version: 2.5.2
+      '@noble/hashes':
+        specifier: 2.5.1
+        version: 2.5.1
       '@scure/bip39':
         specifier: 2.5.0
         version: 2.5.0
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.3
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.0.1
+        version: 5.0.1(@types/node@22.20.3)(vite@8.3.0(@types/node@22.20.3)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.19.4)(yaml@2.9.1))
+
+  packages/vault-backup:
+    dependencies:
+      '@herpages/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@herpages/vault-archive':
+        specifier: workspace:*
+        version: link:../vault-archive
+      '@herpages/vault-core':
+        specifier: workspace:*
+        version: link:../vault-core
+      '@herpages/vault-native':
+        specifier: workspace:*
+        version: link:../vault-native
+      '@herpages/vault-port':
+        specifier: workspace:*
+        version: link:../vault-port
+      '@noble/curves':
+        specifier: 2.5.2
+        version: 2.5.2
+      '@noble/hashes':
+        specifier: 2.5.1
+        version: 2.5.1
+      '@panva/hpke-noble':
+        specifier: 1.1.9
+        version: 1.1.9(hpke@1.1.10)
+      hpke:
+        specifier: 1.1.10
+        version: 1.1.10
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
@@ -345,6 +421,9 @@ importers:
       '@herpages/service-db':
         specifier: workspace:*
         version: link:../../packages/service-db
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
       fastify:
         specifier: 5.12.5
         version: 5.12.5
@@ -358,6 +437,18 @@ importers:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
+      '@herpages/vault-archive':
+        specifier: workspace:*
+        version: link:../../packages/vault-archive
+      '@herpages/vault-backup':
+        specifier: workspace:*
+        version: link:../../packages/vault-backup
+      '@herpages/vault-core':
+        specifier: workspace:*
+        version: link:../../packages/vault-core
+      '@herpages/vault-native':
+        specifier: workspace:*
+        version: link:../../packages/vault-native
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.3
@@ -388,6 +479,9 @@ importers:
       '@herpages/service-db':
         specifier: workspace:*
         version: link:../../packages/service-db
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -1583,12 +1677,45 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@noble/ciphers@2.4.0':
+    resolution: {integrity: sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/ciphers@2.5.0':
+    resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/curves@2.4.0':
+    resolution: {integrity: sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/curves@2.5.2':
+    resolution: {integrity: sha512-3bU/EFdhd0MOqZOtnbY3LleUMT4ZFoGJxSWo8vZkmDnsxcQ3iUPHJ0F9PV6nQHo3RAaAG9VGy/OJYQUCk93meQ==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/hashes@2.4.0':
+    resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
+    engines: {node: '>= 20.19.0'}
+
   '@noble/hashes@2.5.0':
     resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
     engines: {node: '>= 20.19.0'}
 
+  '@noble/hashes@2.5.1':
+    resolution: {integrity: sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/post-quantum@0.7.1':
+    resolution: {integrity: sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==}
+    engines: {node: '>= 20.19.0'}
+
   '@oxc-project/types@0.149.0':
     resolution: {integrity: sha512-Efcc+iF0j3Bf67YjEqIqWXbX5XddXoK/Mw4K1/JuXwRCZ8N16VR7iT23nlCc9XrveFVh/E5Rqs2StT0V8v9LdA==}
+
+  '@panva/hpke-noble@1.1.9':
+    resolution: {integrity: sha512-vTMUasUY5oN6UAtkbfEYH8FTBrPsmkYNrpyFpuaqA/SQmFQPc8+uDFNQJzNKDw9nTdbAIHrIEiKmde7j6BlBQA==}
+    peerDependencies:
+      hpke: ^1.0.0
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
@@ -2312,6 +2439,9 @@ packages:
 
   await-lock@2.2.2:
     resolution: {integrity: sha512-aDczADvlvTGajTDjcjpJMqRkOF6Qdz3YbPZm/PyW6tKPkx2hlYBzxMhEywM/tU72HrVZjgl5VCdRuMlA7pZ8Gw==}
+
+  aws4fetch@1.0.20:
+    resolution: {integrity: sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g==}
 
   axe-core@4.14.1:
     resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
@@ -3065,6 +3195,9 @@ packages:
   hosted-git-info@7.0.2:
     resolution: {integrity: sha512-puUZAUKT5m8Zzvs72XWy3HtvVbTWljRE66cP60bxJzAqf2DgICo7lYTY2IHUmLnNpjYvw5bvmoHvPc0QO2a62w==}
     engines: {node: ^16.14.0 || >=18.0.0}
+
+  hpke@1.1.10:
+    resolution: {integrity: sha512-7jncBw+ZrgPtUt9CTe70sghBMggZQ1EwcIY32pwBuvRG7FMmBwmFzRUEfDEAOHnCVMafLKnW0D383USoTo5ukA==}
 
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
@@ -6076,9 +6209,39 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.3.5':
     optional: true
 
+  '@noble/ciphers@2.4.0': {}
+
+  '@noble/ciphers@2.5.0': {}
+
+  '@noble/curves@2.4.0':
+    dependencies:
+      '@noble/hashes': 2.4.0
+
+  '@noble/curves@2.5.2':
+    dependencies:
+      '@noble/hashes': 2.5.1
+
+  '@noble/hashes@2.4.0': {}
+
   '@noble/hashes@2.5.0': {}
 
+  '@noble/hashes@2.5.1': {}
+
+  '@noble/post-quantum@0.7.1':
+    dependencies:
+      '@noble/ciphers': 2.4.0
+      '@noble/curves': 2.4.0
+      '@noble/hashes': 2.4.0
+
   '@oxc-project/types@0.149.0': {}
+
+  '@panva/hpke-noble@1.1.9(hpke@1.1.10)':
+    dependencies:
+      '@noble/ciphers': 2.5.0
+      '@noble/curves': 2.5.2
+      '@noble/hashes': 2.5.0
+      '@noble/post-quantum': 0.7.1
+      hpke: 1.1.10
 
   '@pinojs/redact@0.4.0': {}
 
@@ -6947,6 +7110,8 @@ snapshots:
       fastq: 1.20.3
 
   await-lock@2.2.2: {}
+
+  aws4fetch@1.0.20: {}
 
   axe-core@4.14.1: {}
 
@@ -8009,6 +8174,8 @@ snapshots:
   hosted-git-info@7.0.2:
     dependencies:
       lru-cache: 10.4.3
+
+  hpke@1.1.10: {}
 
   http-errors@2.0.1:
     dependencies:

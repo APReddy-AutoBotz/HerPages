@@ -12,6 +12,18 @@
     "./field-crypto": {
       "types": "./src/field-crypto.ts",
       "default": "./src/field-crypto.ts"
+    },
+    "./object-store": {
+      "types": "./src/object-store.ts",
+      "default": "./src/object-store.ts"
+    },
+    "./app": {
+      "types": "./src/app.ts",
+      "default": "./src/app.ts"
+    },
+    "./auth": {
+      "types": "./src/auth.ts",
+      "default": "./src/auth.ts"
     }
   },
   "scripts": {
@@ -26,12 +38,17 @@
     "@herpages/contracts": "workspace:*",
     "@herpages/policy": "workspace:*",
     "@herpages/service-db": "workspace:*",
+    "aws4fetch": "1.0.20",
     "fastify": "5.12.5",
     "jose": "6.3.1",
     "pg": "8.23.1",
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@herpages/vault-archive": "workspace:*",
+    "@herpages/vault-backup": "workspace:*",
+    "@herpages/vault-core": "workspace:*",
+    "@herpages/vault-native": "workspace:*",
     "@types/node": "^22.0.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",

@@ -5,8 +5,10 @@ import { buildApp } from "../app.js";
 import { createTokenVerifier } from "../auth.js";
 import { FieldCrypto } from "../field-crypto.js";
 import type { Flags } from "../http.js";
+import type { ObjectStore } from "../object-store.js";
 import { contractCheck } from "./contract.js";
 
+export const WEBSITE_KEY = "website-key-made-up-for-the-tests-only";
 const ISSUER = "https://sign-in.example/auth/v1";
 
 const GATED = ["real_personal_vault", "cloud_vault_backup", "real_child_processing", "minor_participation",
@@ -21,18 +23,21 @@ export interface Visitor {
   authId: string;
 }
 
-export interface Call { token?: string | undefined; body?: object | undefined; key?: string | null; headers?: Record<string, string> }
+export interface Call { token?: string | undefined; body?: object | undefined; key?: string | null; headers?: Record<string, string>; from?: string }
 
 /** The real API on a real PostgreSQL. Only the sign-in provider is a stand-in. */
-export async function startWorld(flags: Flags = ON) {
+export async function startWorld(flags: Flags = ON, objects?: ObjectStore) {
   const db: LocalPostgres = await startLocalPostgres();
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test", alg: "ES256" }] });
   const logs: string[] = [];
+  let people = 0;
   const app = buildApp(
     {
       db: db.api,
       flags,
+      ...(objects ? { objects } : {}),
+      websiteKey: WEBSITE_KEY,
       fields: new FieldCrypto(new Map([[1, Buffer.alloc(32, 9)]])),
       verifyToken: createTokenVerifier({ issuer: ISSUER, audience: "authenticated", keys }),
     },
@@ -43,7 +48,7 @@ export async function startWorld(flags: Flags = ON) {
   async function sign(authId: string, change: { claims?: object; ageSeconds?: number; issuer?: string; audience?: string; expires?: number; key?: CryptoKey } = {}) {
     const now = Math.floor(Date.now() / 1000);
     return new SignJWT({
-      role: "authenticated", is_anonymous: false, session_id: randomUUID(),
+      role: "authenticated", aal: "aal2", is_anonymous: false, session_id: randomUUID(),
       amr: [{ method: "otp", timestamp: now - (change.ageSeconds ?? 0) }], ...change.claims,
     })
       .setProtectedHeader({ alg: "ES256", kid: "test" })
@@ -53,7 +58,7 @@ export async function startWorld(flags: Flags = ON) {
 
   async function call(method: "GET" | "POST" | "PUT", url: string, options: Call = {}) {
     const response = await app.inject({
-      method, url,
+      method, url, ...(options.from ? { remoteAddress: options.from } : {}),
       headers: {
         ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
         ...(method !== "GET" && options.key !== null ? { "idempotency-key": options.key ?? randomUUID() } : {}),
@@ -70,7 +75,8 @@ export async function startWorld(flags: Flags = ON) {
   async function visitor(age: "adult" | "minor" | "unknown" = "adult"): Promise<Visitor> {
     const authId = randomUUID();
     const token = await sign(authId);
-    await call("POST", "/v1/me", { token });
+    // Everyone signs up from their own network, as opening accounts is limited per address.
+    await call("POST", "/v1/me", { token, from: `10.0.${Math.floor(++people / 250)}.${people % 250}` });
     const me = (await call("GET", "/v1/me", { token })).body;
     const assurance = `synthetic-${randomUUID()}`;
     if (age !== "unknown") {

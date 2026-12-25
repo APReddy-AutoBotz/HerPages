@@ -28,7 +28,7 @@ const RECEIPT = `id as receipt_id, actor_id, subject_id, purpose, notice_version
 
 export function consentRoutes(app: FastifyInstance, guard: Guard) {
   app.get("/v1/notices", async (request) => {
-    await guard.limit("public", request.ip, 120);
+    await guard.limit("public", guard.visitor(request), 120);
     const items = await guard.services.db.asPublic((q) =>
       q.rows("select purpose, version, text_sha256 from hp.notices order by purpose"));
     return { items };

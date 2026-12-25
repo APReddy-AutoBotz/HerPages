@@ -38,6 +38,9 @@ jobs:
       - name: User journeys in the browser demo
         working-directory: apps/mobile
         run: pnpm test:journeys
+      - name: User journeys on the website, with the real API and database
+        working-directory: apps/web
+        run: pnpm test:journeys
       - name: Expo native configuration and dependency compatibility
         working-directory: apps/mobile
         run: |

@@ -10,7 +10,7 @@ export function accountRoutes(app: FastifyInstance, guard: Guard) {
   // Repeating this is harmless: the same sign-in always opens the same account.
   app.post("/v1/me", async (request, reply) => {
     guard.requireFlag("real_personal_vault");
-    await guard.limit("open", request.ip, 20);
+    await guard.limit("open", guard.visitor(request), 20);
     const signIn = await guard.verified(request);
     await guard.services.db.asPublic((q) => q.one("select hp.open_account($1)", [signIn.authUserId]));
     return reply.status(204).send();
