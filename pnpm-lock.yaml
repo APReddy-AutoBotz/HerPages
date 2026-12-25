@@ -190,6 +190,25 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  packages/assistance:
+    dependencies:
+      '@herpages/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.3
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.0.1
+        version: 5.0.1(@types/node@22.20.3)(vite@8.3.0(@types/node@22.20.3)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.19.4)(yaml@2.9.1))
+
   packages/catalog:
     dependencies:
       '@herpages/contracts':
@@ -412,6 +431,9 @@ importers:
 
   services/api:
     dependencies:
+      '@herpages/assistance':
+        specifier: workspace:*
+        version: link:../../packages/assistance
       '@herpages/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

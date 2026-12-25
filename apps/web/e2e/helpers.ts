@@ -8,8 +8,16 @@ let made = 0;
 /** Accounts are never shared between tests, so tests can run side by side. */
 export const someone = (name: string) => `${name}-${process.pid}-${++made}@example.com`;
 
-const ask = async (path: string) => (await fetch(`${HELPER}${path}`)).text();
+async function ask(path: string) {
+  const answer = await fetch(`${HELPER}${path}`);
+  const text = await answer.text();
+  if (!answer.ok) throw new Error(`${path} was refused: ${text}`);
+  return text;
+}
 export const applyTo = (program: string) => ask(`/apply?program=${program}`);
+
+/** What members do on their phones. The website has no pages for it. */
+export const onPhone = (what: "report" | "offer" | "appeal", details: Record<string, string>) => ask(`/${what}?${new URLSearchParams(details)}`);
 
 export async function enterEmailCode(page: Page, email: string) {
   await page.goto("/work");

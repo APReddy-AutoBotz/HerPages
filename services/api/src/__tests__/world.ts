@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AssistantProvider } from "@herpages/assistance";
 import { startLocalPostgres, type LocalPostgres } from "@herpages/service-db/testing";
 import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet, type CryptoKey } from "jose";
 import { buildApp } from "../app.js";
@@ -12,7 +13,8 @@ export const WEBSITE_KEY = "website-key-made-up-for-the-tests-only";
 const ISSUER = "https://sign-in.example/auth/v1";
 
 const GATED = ["real_personal_vault", "cloud_vault_backup", "real_child_processing", "minor_participation",
-  "published_catalog", "partner_applications", "adult_community", "cloud_ai_adult_selected"] as const;
+  "published_catalog", "partner_applications", "adult_community", "mentor_programs", "cloud_ai_adult_selected",
+  "adult_safety_sessions", "subscriptions"] as const;
 const ON: Flags = Object.fromEntries(GATED.map((name) => [name, { enabled: true, gate: "test" }]));
 
 export interface Visitor {
@@ -26,7 +28,7 @@ export interface Visitor {
 export interface Call { token?: string | undefined; body?: object | undefined; key?: string | null; headers?: Record<string, string>; from?: string }
 
 /** The real API on a real PostgreSQL. Only the sign-in provider is a stand-in. */
-export async function startWorld(flags: Flags = ON, objects?: ObjectStore) {
+export async function startWorld(flags: Flags = ON, objects?: ObjectStore, assistant?: AssistantProvider) {
   const db: LocalPostgres = await startLocalPostgres();
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test", alg: "ES256" }] });
@@ -37,6 +39,7 @@ export async function startWorld(flags: Flags = ON, objects?: ObjectStore) {
       db: db.api,
       flags,
       ...(objects ? { objects } : {}),
+      ...(assistant ? { assistant } : {}),
       websiteKey: WEBSITE_KEY,
       fields: new FieldCrypto(new Map([[1, Buffer.alloc(32, 9)]])),
       verifyToken: createTokenVerifier({ issuer: ISSUER, audience: "authenticated", keys }),

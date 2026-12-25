@@ -33,8 +33,10 @@ export function privacyRoutes(app: FastifyInstance, guard: Guard) {
         "select hp.export_account() as body, hp.own_subject() as mine");
       const programs = new Map((await q.rows<{ id: string; program_id: string }>(
         "select id, program_id from hp.applications where applicant_ref = $1", [mine])).map((a) => [a.id, a.program_id]));
+      const { connected, plan, safety } = await q.one<{ connected: object; plan: object; safety: object | null }>(
+        "select hp.export_connected() as connected, hp.my_plan() as plan, hp.my_safety_session() as safety");
       return {
-        ...body,
+        ...body, ...connected, plan, safety_session: safety,
         applications: body.applications.map((a) => ({
           ...a,
           answers: Object.fromEntries(Object.entries(a.answers).map(([name, value]) =>

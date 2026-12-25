@@ -35,6 +35,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@herpages/assistance": "workspace:*",
     "@herpages/contracts": "workspace:*",
     "@herpages/policy": "workspace:*",
     "@herpages/service-db": "workspace:*",

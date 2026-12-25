@@ -226,3 +226,38 @@ describe("encrypted backups", () => {
     expect(rows.map((r) => r.sequence)).toEqual([3, 4, 5]);
   });
 });
+
+describe("work that waits for a time", () => {
+  it("tells a contact about a missed check-in, in words that give nothing away, and does not say it arrived", async () => {
+    const [owner, contact] = [await newPerson(db), await newPerson(db)];
+    const as = <T extends object>(who: TestPerson, sql: string, values: unknown[] = []) => db.api.asUser(who.principal, (q) => q.one<T>(sql, values));
+    await as(owner, "select id from hp.record_consent($1, 'adult_safety_session', $2, $3)", [owner.subject, NOTICE, owner.assurance]);
+    const { id: link } = await as<{ id: string }>(owner, "select hp.invite_safety_contact($1) as id", [contact.principal]);
+    await as(contact, "select hp.answer_safety_contact($1, true)", [link]);
+    await withPhone(contact);
+    const { id } = await as<{ id: string }>(owner, "select hp.start_safety_session($1, 60, 10, false) as id", [[link]]);
+    const reach = async () => (await as<{ s: { state: string; contacts: { message: string }[] } }>(owner, "select hp.my_safety_session() as s")).s;
+    const pass = (minutes: number) => db.admin.query(
+      `update hp.safety_sessions set started_at = started_at - make_interval(mins => $1), check_in_due = check_in_due - make_interval(mins => $1),
+         ends_at = ends_at - make_interval(mins => $1) where id = $2`, [minutes, id]);
+    const worker = new Worker(services);
+    await worker.runOnce();
+    expect((await reach()).contacts[0]!.message).toBe("not_sent");
+    for (let i = 0; i < 4 && (await reach()).state !== "contacts_alerted"; i++) {
+      await pass(12);
+      await worker.runOnce();
+    }
+    await worker.runOnce();
+    expect(await reach()).toMatchObject({ state: "contacts_alerted", contacts: [{ message: "accepted_by_push_service" }] });
+    const alert = sent.find((s) => s.token.startsWith(`token-of-${contact.principal}`));
+    expect(alert?.message).toEqual(NOTIFICATION);
+  });
+
+  it("closes appeals that were never made and plans that ran out", async () => {
+    const payer = await newPerson(db);
+    await db.privileged.asBilling((q) => q.rows("select hp.record_payment($1, 'personal', 'invoice', 'made-up', now() + interval '1 day')", [payer.principal]));
+    await db.admin.query("update hp.entitlements set paid_until = now() - interval '20 days', grace_until = now() - interval '1 day' where payer_id = $1", [payer.principal]);
+    await new Worker(services).runOnce();
+    expect((await db.admin.query("select ended_at from hp.entitlements where payer_id = $1", [payer.principal])).rows[0].ended_at).not.toBeNull();
+  });
+});

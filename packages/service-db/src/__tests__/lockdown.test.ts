@@ -68,6 +68,7 @@ describe("the database is closed unless something was opened on purpose", () => 
   it("does not let the API's login act as the assurance provider, an operator or the worker", async () => {
     await expect(db.api.asAssuranceAdapter((q) => q.rows("select 1"))).rejects.toMatchObject(denied);
     await expect(db.api.asOperator((q) => q.rows("select 1"))).rejects.toMatchObject(denied);
+    await expect(db.api.asBilling((q) => q.rows("select 1"))).rejects.toMatchObject(denied);
     await expect(db.api.asWorker((q) => q.rows("select 1"))).rejects.toMatchObject(denied);
     await expect(db.worker.asUser(randomUUID(), (q) => q.rows("select 1"))).rejects.toMatchObject(denied);
   });

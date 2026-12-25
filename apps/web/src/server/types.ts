@@ -47,3 +47,59 @@ export interface History {
   revisions: { revision: number; content: Partial<Listing>; created_at: string }[];
   decisions: { revision: number; decision: string; reason: string; decided_at: string }[];
 }
+export interface CaseLine {
+  id: string;
+  category: string;
+  urgent: boolean;
+  state: string;
+  opened_at: string;
+  reports: number;
+  yours: boolean;
+  escalated: boolean;
+}
+export interface CaseFile {
+  id: string;
+  category: string;
+  urgent: boolean;
+  state: string;
+  opened_at: string;
+  evidence: string | null;
+  circle: string;
+  circle_kind: "circle" | "mentoring";
+  rules: string;
+  alias: string;
+  post_state: string;
+  reports: Record<string, number>;
+  earlier_actions: number;
+  action: string | null;
+  reason: string | null;
+  appeal: string | null;
+  escalated: boolean;
+}
+export interface Circle {
+  id: string;
+  kind: "circle" | "mentoring";
+  name: string;
+  about: string;
+  rules: string;
+  state: "draft" | "open" | "paused" | "closed";
+}
+export interface MentorProgram {
+  id: string;
+  org_id: string;
+  title: string;
+  scope: string;
+  boundaries: string;
+  weeks: number;
+  state: "draft" | "open" | "closed";
+}
+export interface MentorOffer {
+  id: string;
+  program_id: string;
+  alias: string;
+  offers: string;
+  places: number;
+  checks: { what: string; on: string }[] | null;
+  state: "proposed" | "active" | "ended";
+  yours: boolean;
+}

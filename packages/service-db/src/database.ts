@@ -56,7 +56,7 @@ export interface Query {
   one<T extends object>(sql: string, values?: readonly unknown[]): Promise<T>;
 }
 
-type Role = "hp_public" | "hp_user" | "hp_worker" | "hp_assurance" | "hp_operator";
+type Role = "hp_public" | "hp_user" | "hp_worker" | "hp_assurance" | "hp_operator" | "hp_billing";
 
 /**
  * Every piece of work runs in one transaction, as one narrow database role. The login
@@ -99,6 +99,11 @@ export class ServiceDatabase {
 
   asOperator<T>(work: (q: Query) => Promise<T>): Promise<T> {
     return this.#run("hp_operator", null, work);
+  }
+
+  /** For an approved store or payment adapter. The API's login cannot use it. */
+  asBilling<T>(work: (q: Query) => Promise<T>): Promise<T> {
+    return this.#run("hp_billing", null, work);
   }
 
   async close(): Promise<void> {

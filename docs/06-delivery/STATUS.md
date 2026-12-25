@@ -13,9 +13,10 @@
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
 | Lifecycle/capability engine (HP-004) | Yes | Yes — portable policy + state machines | Vitest golden-policy cases; docs validator | No | No |
 | Editorial catalog and partner workflows (HP-011, HP-016) | Yes | Yes — service, organization workspace, editors' desk and public list; not hosted, applications switched off | Service checks above and 10 browser journeys against the real API and PostgreSQL, with automated accessibility checks | No | No |
-| Community/mentorship | Gated future scope | No | No | No | No |
-| Cloud AI | Gated future scope | No | No | No | No |
-| Live safety sessions | Gated future scope | No | No | No | No |
+| Adult circles, moderation, mentoring (HP-018, HP-019) | Yes | Service, moderators' desk and mentoring pages; no phone screens; switched off | Database, API and worker tests plus 3 browser journeys; no real moderators, no child-safety review | No | No |
+| Cloud AI for adults (HP-017) | Yes | Gateway, screening, answer checks and an evaluation set; **no supplier chosen**, no phone screens; switched off | 48 tests with a stand-in model; NOT RUN against any real model | No | No |
+| Plans and paid seats (HP-022) | Yes | Limits, seats, grace period and refunds in the service; no store or payment provider; switched off | Database and API tests | No | No |
+| Check-ins with trusted people (HP-021) | Yes | Service only; no phone screens, no push service; switched off | Database, API and worker tests; no phone run; safety review NOT DONE | No | No |
 
 ## Repository repair, 2026-12-25
 
@@ -101,6 +102,27 @@ Limits that must stay visible:
 - An editor has to compare a listing with the organizer's page personally. No link is fetched automatically (FR-031 is met by re-check dates and reports).
 - Someone who loses their authenticator app needs an administrator, and there is no screen for that yet.
 - Nobody with a screen reader has tried the pages.
+
+## Stage 8, 2026-12-25
+
+**Requirements:** FR-036 to FR-040, FR-043, FR-044, FR-046 to FR-048, FR-057, FR-063. Everything here is behind switches that stay off (gates G4 to G7). The choices are in ADR-020.
+
+- **Circles.** Confirmed adults who agreed can join under a chosen name. Nobody sees an account, age, place or photo, and there are no private messages. A post that seems to hold contact details waits for a moderator. Blocking works both ways at once and in every circle. Writing stops by itself when fewer than two moderators are on duty.
+- **Moderation.** The website has a moderators' desk. Nobody reads a reported post before taking the case, reporters are never named, the person concerned reads the reason, and a different moderator decides an appeal. Marking a case for the safeguarding lead keeps its evidence and contacts nobody.
+- **Mentoring.** An organization's owner checks people who offer and opens a program. A mentorship is a closed conversation of two, for a fixed number of weeks, under the same reporting and blocking.
+- **Check-ins.** A missed check-in reminds her first and then tells the people she chose. The app says how far each message got ("waiting", "accepted by the push service", "opened", "acknowledged") and never more. A position is locked on her phone for each contact's phone and erased when the session ends.
+- **AI helper.** Two bounded uses: explain one published listing, and plan steps for one short adult goal. She reads the exact text, the supplier and what it keeps before anything is sent, and her approval works for that text only. Neither the text nor the answer is stored. The monthly budget starts at zero.
+- **Plans.** Private Pages, the encrypted copy, export, deletion and official help are part of every plan. A payer never sees what the other person does with a seat.
+- **After a restored backup,** taken-back posts, blocks, suspensions, ended contacts and refunds stay as they were.
+
+Checks: 127 database tests, 60 API tests, 18 worker tests, 48 AI helper tests and 13 browser journeys. Ten deliberate breaks of the new API and worker rules were all noticed by the tests.
+
+Limits that must stay visible:
+
+- No phone screens exist for any of this. They need a connected service first.
+- The contact-detail and danger word lists miss things. They cover English and a few Telugu and Hindi phrases.
+- No AI supplier, push service, payment provider or age-check provider has been chosen. No real moderator has been trained.
+- The evaluation set has 156 invented cases. The plan asks for people to judge the answers as well, and nobody has.
 
 ## HP-002
 

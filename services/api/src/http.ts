@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { AssistantProvider } from "@herpages/assistance";
 import type { FeatureFlagName } from "@herpages/contracts";
 import type { FeatureGate } from "@herpages/policy";
 import type { Query, ServiceDatabase } from "@herpages/service-db";
@@ -19,6 +20,8 @@ export interface Services {
   fields: FieldCrypto;
   /** Not set until private storage is connected. */
   objects?: ObjectStore;
+  /** Not set until the owner has approved a supplier. */
+  assistant?: AssistantProvider;
   /** Lets the website say which visitor it is asking for. Without it, its own address counts. */
   websiteKey?: string;
 }
