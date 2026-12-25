@@ -351,6 +351,18 @@ export function RowLink({ label, detail, onPress, icon, lead }: { lead?: ReactNo
   );
 }
 
+/** A short link printed on the cover, for what must never need scrolling. */
+export function CoverLink({ label, icon, onPress }: { label: string; icon: IconName; onPress: () => void }) {
+  const { cover } = useTheme();
+  const { ring, handlers } = useFocusRing(true);
+  return (
+    <Pressable role="link" onPress={onPress} {...handlers} style={({ pressed }) => [styles.coverLink, { opacity: pressed ? 0.7 : 1 }, ring]}>
+      <Icon name={icon} color={cover.ink} size={20} />
+      <Txt variant="strong" tone="onCover" style={{ textDecorationLine: "underline" }}>{label}</Txt>
+    </Pressable>
+  );
+}
+
 export function Notice({ tone, children, action }: { tone: "info" | "success" | "warning" | "danger"; children: ReactNode; action?: ReactNode }) {
   const { colors } = useTheme();
   const look = {
@@ -563,6 +575,7 @@ export const styles = StyleSheet.create({
   notice: { borderLeftWidth: 4, borderRadius: 3, padding: 16, gap: 12 },
   banner: { paddingHorizontal: 20, paddingVertical: 7 },
   bannerInner: { flexDirection: "row", alignItems: "center", gap: 8 },
+  coverLink: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 48 },
   cover: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 },
   coverAbove: { position: "absolute", left: 0, right: 0, bottom: "100%", height: 600 },
   paperTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 12 },

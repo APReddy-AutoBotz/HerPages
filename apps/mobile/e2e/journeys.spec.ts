@@ -165,7 +165,9 @@ test("an activity can be done and written about", async ({ page }) => {
 });
 
 test("help is reachable before signing up and only hands over to the dialler", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
+  await expect(link(page, "I need help now")).toBeInViewport({ ratio: 1 });
   await link(page, "I need help now").click();
   await button(page, "Call 112, Emergency").click();
   await expect(page.getByText(/doesn't contact anyone for you/)).toBeVisible();
