@@ -1,0 +1,28 @@
+{
+  "name": "@herpages/worker",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/main.js",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:@herpages/service-db=../../packages/service-db/src/index.ts --alias:@herpages/api/config=../api/src/config.ts --alias:@herpages/api/field-crypto=../api/src/field-crypto.ts --outfile=dist/main.js",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@herpages/api": "workspace:*",
+    "@herpages/service-db": "workspace:*",
+    "pg": "8.23.1",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "0.28.2",
+    "tsx": "~4.19.0",
+    "typescript": "7.0.2",
+    "vitest": "5.0.1"
+  }
+}
