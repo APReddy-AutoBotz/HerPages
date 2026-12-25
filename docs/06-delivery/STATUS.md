@@ -5,13 +5,14 @@
 | Area | Specified | Implemented application | Verified evidence | Specialist approved | Released |
 |---|---|---|---|---|---|
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
-| Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; native device tests NOT RUN | No | No |
-| Cloud account/consent/backup | Yes | No | No | No | No |
-| Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks; phone run NOT DONE | No | No |
-| Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys; phone run NOT DONE; cryptography review NOT DONE | No | No |
+| Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; Android 14 emulator run; physical phone and iPhone NOT RUN; cryptography review NOT DONE | No | No |
+| Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 113 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
+| Encrypted cloud backup, device enrolment (HP-008, HP-009) | Yes | No | No | No | No |
+| Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks, Android 14 emulator run; physical phone NOT RUN | No | No |
+| Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
 | Lifecycle/capability engine (HP-004) | Yes | Yes — portable policy + state machines | Vitest golden-policy cases; docs validator | No | No |
-| Editorial catalog and partner workflows (HP-011, HP-016) | Yes | No | No | No | No |
+| Editorial catalog and partner workflows (HP-011, HP-016) | Yes | Service side only; the web screens are not built | Included in the service checks above | No | No |
 | Community/mentorship | Gated future scope | No | No | No | No |
 | Cloud AI | Gated future scope | No | No | No | No |
 | Live safety sessions | Gated future scope | No | No | No | No |
@@ -30,7 +31,7 @@ Implemented: onboarding with an under-18 refusal, a guardian explanation without
 
 Limits that must stay visible:
 
-- The phone build has not been run on a device or emulator yet (stage 4).
+- The phone build has run on an emulator only (stage 4 below), not on a physical phone, and never on an iPhone.
 - Listings are invented. Activities have no editorial review. Help numbers were read on government pages on 2026-12-25, but nobody has placed a test call.
 - Text is English only. Telugu needs a person to review it (FR-060).
 - Routines appear in the app only; there are no phone notifications.
@@ -43,6 +44,30 @@ Limits that must stay visible:
 A person can write down 24 recovery words, prove it, save one encrypted file with everything in it, check that file, and open it on a clean install. Photos are redrawn as new JPEGs, which removes the place and camera details, then encrypted with a key of their own. Temporary picker files are deleted after use and again at the next start. The format is documented in [ARCHIVE_FORMAT.md](../04-trust/ARCHIVE_FORMAT.md).
 
 Run it: `pnpm --filter @herpages/mobile build`, then `pnpm --filter @herpages/mobile test:journeys`.
+
+## Stage 4, 2026-12-25
+
+The Android app was built by GitHub and used on an Android 14 emulator, offline, by a script that finds words on the screen and taps them. All eleven steps passed on 17a7a19 ([run 51786885435](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51786885435), which also keeps the installable file for 30 days):
+
+setting up; writing a Page and finding it by a word; adding a photo; keeping a draft when Android ends the app; showing and checking the 24 words; saving an encrypted copy to a folder; restoring on a clean install from the file and the words alone; asking for the phone's own lock; deleting everything with its key; opening help and handing a number to the dialler. After use and again while locked, every file in the app's private folder and the device log were searched for the text that had been typed, in two encodings. Nothing readable was found, the database had no readable header and no temporary file was left.
+
+Limits that must stay visible: this was an emulator, so nothing is known about hardware key storage, fingerprint prompts, speed or battery on a real phone. Text was entered as from a plugged-in keyboard, so whether the on-screen keyboard leaves room for the buttons was not checked. The file is signed with a public test key and must never go to a store. Nothing has run on an iPhone.
+
+## Stage 5, 2026-12-25
+
+**Requirements:** FR-016 to FR-018, FR-028, FR-029, FR-031, FR-033 to FR-035, FR-050 to FR-056 (service side).
+
+`supabase/migrations` holds the service database, `services/api` the API and `services/worker` the background jobs. The set-up steps are in [supabase/README.md](../../supabase/README.md).
+
+What the tests prove on a real PostgreSQL: nobody can mark themselves an adult, a guardian or staff; a listing cannot be approved by its author or their organization; one organization cannot read another's applications; withdrawing consent erases the answers and stops queued messages in the same step; a deleted account stays deleted after an old backup is restored; a token from before "sign out everywhere" is refused even after a refresh; logs contain no person, record or typed text. Five rules were broken on purpose to confirm the tests notice.
+
+Limits that must stay visible:
+
+- No Supabase project is connected and nothing is hosted. The sign-in provider is a stand-in in tests.
+- No assurance provider is chosen, so in practice no account can become an adult's or a guardian's yet.
+- Consent notices have not been written by a lawyer. The database accepts no consent until one is entered.
+- No push provider is approved. Messages are queued and never sent.
+- Retention periods are placeholders waiting for legal review.
 
 ## HP-002
 
@@ -101,7 +126,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-Stage 4 of the [implementation plan](IMPLEMENTATION_PLAN.md): the Android build, journeys on an emulator, and inspection of the files it leaves on disk. HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; it does not provision Supabase, wire server enforcement, or enable any restricted capability. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
+Stage 6 of the [implementation plan](IMPLEMENTATION_PLAN.md): encrypted backup and independence at 18. HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; it does not provision Supabase, wire server enforcement, or enable any restricted capability. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
 
 ## Important unresolved decisions
 

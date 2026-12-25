@@ -119,6 +119,19 @@ export function evaluateCapability(
   return { allowed: false, reason: "unknown_capability" };
 }
 
+/**
+ * The service stores an assurance outcome and never an age. This turns the outcome into
+ * the smallest age that means the same thing, so both sides use one set of rules.
+ */
+export function subjectFromAttestation(
+  assurance: AssuranceLevel,
+  jurisdiction: string,
+  adultAge: number,
+): PolicySubject {
+  const age = assurance === "adult" ? adultAge : assurance === "minor" ? adultAge - 1 : null;
+  return { age, assurance, jurisdiction };
+}
+
 function denyIfAuthorityClaimed(subject: PolicySubject): PolicyDecision | null {
   const claimed = (subject as unknown as Record<string, unknown>);
   for (const field of NEVER_AUTHORITY_FIELDS) {

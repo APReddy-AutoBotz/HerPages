@@ -3,24 +3,39 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "main": "./dist/index.js",
+  "main": "./dist/main.js",
+  "exports": {
+    "./config": {
+      "types": "./src/config.ts",
+      "default": "./src/config.ts"
+    },
+    "./field-crypto": {
+      "types": "./src/field-crypto.ts",
+      "default": "./src/field-crypto.ts"
+    }
+  },
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc",
-    "start": "node dist/index.js",
+    "dev": "tsx watch src/main.ts",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:@herpages/policy=../../packages/policy/src/index.ts --alias:@herpages/service-db=../../packages/service-db/src/index.ts --alias:@herpages/contracts=../../packages/contracts/src/index.ts --outfile=dist/main.js",
+    "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist"
   },
   "dependencies": {
     "@herpages/contracts": "workspace:*",
-    "@herpages/design-tokens": "workspace:*",
-    "@herpages/domain": "workspace:*",
     "@herpages/policy": "workspace:*",
+    "@herpages/service-db": "workspace:*",
     "fastify": "5.12.5",
+    "jose": "6.3.1",
+    "pg": "8.23.1",
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@types/node": "^22.0.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "esbuild": "0.28.2",
     "tsx": "~4.19.0",
     "typescript": "7.0.2",
     "vitest": "5.0.1"

@@ -1,6 +1,8 @@
 # Logical data model and authorization design
 
-This is a logical schema specification, not an applied migration. Physical migrations are created only after the storage/crypto spikes and are reviewed with the access tests. Use UUIDs/opaque IDs, UTC timestamps for events, civil dates for birthdays, explicit status enums and schema versions.
+**Applied so far (2026-12-25):** sections 2, 3 and 6 except vaults, grants, snapshots, entitlements and content items are implemented in `supabase/migrations/` and tested on PostgreSQL 16. No hosted database exists. The rest of this page is the logical specification.
+
+This is a logical schema specification. Physical migrations are created only after the storage/crypto spikes and are reviewed with the access tests. Use UUIDs/opaque IDs, UTC timestamps for events, civil dates for birthdays, explicit status enums and schema versions.
 
 ## 1. Local encrypted model
 

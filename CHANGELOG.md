@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Repaired the repository, recovered HP-004 and built Pages, goals, routines, activities, Discover, Help, the encrypted copy and recovery words (stages 0 to 3).
+- Added the service database, API and worker, all switched off and not hosted (stage 5). The API contract gained the routes for accounts, relationships, organizations, programs, applications, export and phones.
+
 ## 1.0 documentation baseline — 2026-09-16
 
 Added HerPages product charter/PRD, lifelong visual chapters and independent authority model, modern accessible design tokens, screen/user journeys, architecture and stack decisions, local/service data model, API and JSON contracts, privacy/encryption/recovery/consent/safeguarding specifications, AI boundaries, source research, commercial validation plan, delivery backlog, test specifications, operations/cost/risk registers, Bolt-to-Codex handover and repository validation tooling.
