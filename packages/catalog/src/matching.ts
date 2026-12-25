@@ -117,20 +117,26 @@ export type Handoff =
   | { allowed: true; host: string; url: string }
   | { allowed: false; why: "not_actionable" | "demo" | "unsafe_address" };
 
+/**
+ * The address of a public site: https, a name with a dot in it, no sign-in details and no
+ * unusual port. The service database holds listings to the same rule.
+ */
+export function publicSite(address: string): URL | null {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return null;
+  }
+  const named = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0-9-]*[a-z0-9])$/i.test(url.hostname);
+  return url.protocol === "https:" && named && !url.username && !url.password && !url.port ? url : null;
+}
+
 /** Decides whether an application site may be opened, and names the exact host shown to the person. */
 export function handoffFor(listing: Listing, now: Date): Handoff {
   if (!isActionable(listingState(listing, now))) return { allowed: false, why: "not_actionable" };
-  let url: URL;
-  try {
-    url = new URL(listing.application_url);
-  } catch {
-    return { allowed: false, why: "unsafe_address" };
-  }
-  const host = url.hostname;
-  if (listing.is_demo || host.endsWith(".invalid")) return { allowed: false, why: "demo" };
-  const isIp = /^[\d.]+$/.test(host) || host.startsWith("[");
-  if (url.protocol !== "https:" || url.username || url.password || isIp || !host.includes(".")) {
-    return { allowed: false, why: "unsafe_address" };
-  }
-  return { allowed: true, host, url: url.href };
+  const url = publicSite(listing.application_url);
+  if (listing.is_demo || url?.hostname.endsWith(".invalid")) return { allowed: false, why: "demo" };
+  if (!url) return { allowed: false, why: "unsafe_address" };
+  return { allowed: true, host: url.hostname, url: url.href };
 }

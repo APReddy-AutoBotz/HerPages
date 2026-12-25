@@ -69,6 +69,10 @@ describe("listings", () => {
   it.each([
     ["a non-https source", { source_url: "http://example.com" }],
     ["credentials in the address", { source_url: "https://user:pass@example.com/" }],
+    ["a bare number", { application_url: "https://127.0.0.1/apply" }],
+    ["a number in disguise", { application_url: "https://2130706433/apply" }],
+    ["a machine without a public name", { application_url: "https://intranet/apply" }],
+    ["another port", { application_url: "https://example.com:8443/apply" }],
     ["a script address", { application_url: "javascript:alert(1)" }],
     ["an unknown time zone", { timezone: "Mars/Base" }],
     ["a bad country", { countries: ["India"] }],

@@ -76,6 +76,21 @@ test("a listing goes from an organization's draft to the public list only throug
   await owner.getByRole("button", { name: "Send to an editor" }).click();
   await expect(owner.getByRole("alert")).toBeVisible();
 
+  // A mistake is named, and nothing typed is lost.
+  await owner.getByText("Change this listing").click();
+  const mistakes = [
+    ["Page where people apply", "https://127.0.0.1/apply", "https://club.example/apply", /page where people apply needs the full address/],
+    ["Oldest age", "9", "", /youngest age is higher/],
+    ["Countries", "India", "IN", /two letters, such as IN/],
+  ] as const;
+  for (const [field, wrong, right, words] of mistakes) {
+    await owner.getByLabel(field).fill(wrong);
+    await owner.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(owner.getByRole("alert").filter({ hasText: words })).toBeVisible();
+    await expect(owner.getByLabel(field)).toHaveValue(wrong);
+    await owner.getByLabel(field).fill(right);
+  }
+
   const editor = await signIn(browser, someone("editor"), ["editor", "org_verifier"]);
   await verified(editor, name);
   await expectUsable(editor);

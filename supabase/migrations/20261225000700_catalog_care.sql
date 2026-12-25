@@ -30,6 +30,13 @@ language sql stable security definer set search_path = '' as $$
     group by r.reason) x
 $$;
 
+-- People press these links. A public site has a name with a dot in it: not a bare number,
+-- a machine on somebody's own network, or a side door on another port. The phone app
+-- refuses to open such addresses as well (handoffFor in packages/catalog).
+alter table hp.opportunities
+  add constraint opportunities_source_host check (source_url ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0-9-]*[a-z0-9])(/\S*)?$'),
+  add constraint opportunities_application_host check (application_url ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0-9-]*[a-z0-9])(/\S*)?$');
+
 alter table hp.opportunity_reviews drop constraint opportunity_reviews_decision_check;
 alter table hp.opportunity_reviews add constraint opportunity_reviews_decision_check
   check (decision in ('published','changes_requested','suspended','archived','rechecked'));

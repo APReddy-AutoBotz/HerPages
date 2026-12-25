@@ -1,4 +1,5 @@
 "use server";
+import { publicSite } from "@herpages/catalog";
 import { instantOf } from "@herpages/domain";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -48,7 +49,7 @@ export async function decideOrganization(org: string, _: FormState, form: FormDa
 }
 
 // ---------------------------------------------------------------- listings
-function readListing(form: FormData): { listing: object } | { refused: FormState } {
+function readListing(form: FormData): { listing: object; deadline: string | null } | { refused: FormState } {
   const timezone = text(form, "timezone");
   let deadline: string | null = null;
   if (form.get("has_deadline") === "yes") {
@@ -56,12 +57,26 @@ function readListing(form: FormData): { listing: object } | { refused: FormState
     if (!instant) return { refused: { problem: "The deadline is not a real date and time.", fields: ["deadline"] } };
     deadline = instant.toISOString();
   }
+  // The service checks all of this again. Here it is so that the answer can name the field.
+  for (const name of ["source_url", "application_url"]) {
+    if (!publicSite(text(form, name))) {
+      return { refused: { problem: `${name === "source_url" ? "The page with the rules" : "The page where people apply"} needs the full address of a public website, starting with https://.` } };
+    }
+  }
   const countries = text(form, "countries").toUpperCase().split(/[\s,]+/).filter(Boolean);
+  if (countries.length === 0 || countries.some((code) => !/^[A-Z]{2}$/.test(code))) {
+    return { refused: { problem: "Write each country as two letters, such as IN for India." } };
+  }
+  const [youngest, oldest] = [number(form, "min_age"), number(form, "max_age")];
+  if (youngest !== null && oldest !== null && youngest > oldest) {
+    return { refused: { problem: "The youngest age is higher than the oldest age." } };
+  }
   return {
+    deadline,
     listing: {
       title: text(form, "title"), organizer: text(form, "organizer"), source_url: text(form, "source_url"),
       application_url: text(form, "application_url"), category: text(form, "category"), countries, mode: text(form, "mode"),
-      eligibility: { min_age: number(form, "min_age"), max_age: number(form, "max_age"), description: text(form, "eligibility") },
+      eligibility: { min_age: youngest, max_age: oldest, description: text(form, "eligibility") },
       cost_status: text(form, "cost_status"), deadline, timezone, is_demo: form.get("is_demo") === "yes",
     },
   };
@@ -70,6 +85,7 @@ function readListing(form: FormData): { listing: object } | { refused: FormState
 export async function createListing(org: string | null, _: FormState, form: FormData): Promise<FormState> {
   const read = readListing(form);
   if ("refused" in read) return read.refused;
+  if (read.deadline && Date.parse(read.deadline) <= Date.now()) return { problem: "That deadline has already passed." };
   const result = await send<{ id: string }>(org ? `/v1/organizations/${at(org)}/opportunities` : "/v1/editorial/opportunities", form, read.listing);
   if ("refused" in result) return result.refused;
   redirect(`/work/listings/${result.answer.id}`);
