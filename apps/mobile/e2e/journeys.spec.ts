@@ -18,8 +18,11 @@ test("a new person sets up, writes a Page and finds it again", async ({ page }) 
   await button(page, "Save Page").click();
   await expect(page.getByRole("heading", { name: "Second-hand sari" })).toBeVisible();
   await expect(page.getByTestId("storage-label")).toHaveText("Demo, not kept");
+  // Her words are in her lettering, served from here and not by a font service.
+  expect(await page.evaluate(() => document.fonts.check("20px TiroHers") && document.fonts.check("20px AnekText"))).toBe(true);
 
   await button(page, "Back").click();
+  await expect(page.getByRole("img", { name: "Your book, 1 Page thick" }).filter({ visible: true })).toBeVisible();
   await tab(page, "My Pages").click();
   await page.getByLabel("Search your Pages").fill("mend");
   await expect(link(page, /Second-hand sari/)).toBeVisible();

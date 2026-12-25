@@ -34,6 +34,9 @@ export const day = (iso: string) => moment(iso, "Asia/Kolkata", false);
 
 export const deadline = (l: Pick<Listing, "deadline" | "timezone">) =>
   l.deadline ? `${moment(l.deadline, l.timezone)} (${l.timezone.split("/").at(-1)!.replaceAll("_", " ")} time)` : "No deadline stated";
+/** The day or the month of a deadline, on its own, to stand beside a listing. */
+export const inCorner = (l: Pick<Listing, "deadline" | "timezone">, part: "day" | "month") =>
+  l.deadline ? new Intl.DateTimeFormat("en-IN", { timeZone: l.timezone, ...(part === "day" ? { day: "numeric" } : { month: "short" }) }).format(new Date(l.deadline)) : "";
 export const CONCERN: Record<string, string> = {
   harassment: "Harassment", threat: "A threat", sexual: "Sexual content", minor_at_risk: "A child may be at risk", self_harm: "Someone may hurt themselves",
   personal_information: "Someone's private details", impersonation: "Pretending to be someone", scam: "A scam", other: "Something else", contact_details: "Held because it seems to have contact details" };

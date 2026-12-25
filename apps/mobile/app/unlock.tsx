@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
+import { View } from "react-native";
 import { copy } from "@/copy";
 import { Button, Notice, RowLink, Screen, Txt } from "@/ui/kit";
-import { RuledSheet } from "@/ui/page-sheet";
+import { LifeEdges } from "@/ui/book";
 import { useVault } from "@/vault/vault-provider";
 
 export default function Unlock() {
@@ -14,12 +15,16 @@ export default function Unlock() {
     if (!(await unlock())) setState("failed");
   };
   return (
-    <Screen>
-      <RuledSheet lines={3}>
-        <Txt variant="title" style={{ paddingRight: 48 }}>{copy.unlock.title}</Txt>
-      </RuledSheet>
+    <Screen
+      cover={
+        <View style={{ gap: 18, paddingTop: 64 }}>
+          <Txt variant="hersGreeting" tone="onCover" style={{ maxWidth: 300 }}>{copy.unlock.title}</Txt>
+          <Button onCover label={copy.unlock.action} icon="lock" busy={state === "busy"} onPress={() => void tryUnlock()} />
+        </View>
+      }
+      underCover={<LifeEdges thickness={3} />}
+    >
       {state === "failed" ? <Notice tone="info">{copy.unlock.failed}</Notice> : null}
-      <Button label={copy.unlock.action} icon="lock" busy={state === "busy"} onPress={() => void tryUnlock()} />
       <RowLink icon="phone" label={copy.welcome.help} onPress={() => router.push("/help-now")} />
     </Screen>
   );

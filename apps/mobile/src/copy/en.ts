@@ -10,8 +10,8 @@ export const en = {
     somethingFailed: "That didn't work. Nothing you had saved was changed.",
   },
   banner: {
-    demoBrowser: "Demo in a browser. Everything disappears when you close or reload this tab.",
-    demoPersona: (label: string) => `Sample data: ${label}. Nothing here is about a real person.`,
+    demoBrowser: "Demo. Closing this tab clears everything.",
+    demoPersona: (label: string) => `Invented sample: ${label}`,
     preview: "Preview build. Use made-up information only.",
   },
   tabs: { today: "Today", pages: "My Pages", discover: "Discover", help: "Help", you: "You" },
@@ -31,6 +31,7 @@ export const en = {
   },
   sample: { title: "Choose a sample person", body: "Each one is invented. You can leave at any time from the You tab.", age: (n: number) => `Aged ${n}` },
   setup: {
+    step: (n: number, of: number) => `Step ${n} of ${of}`,
     storageTitle: "Where your Pages live",
     storage: [
       { title: "On this device", body: "Your Pages are kept in an encrypted store on this phone. HerPages has no copy." },
@@ -60,6 +61,10 @@ export const en = {
     startOver: "Delete them and start again",
     startOverConfirm: "This permanently deletes the locked Pages on this phone.",
   },
+  book: {
+    edges: (n: number) => (n === 0 ? "Your book, still blank" : n === 1 ? "Your book, 1 Page thick" : `Your book, ${n} Pages thick`),
+    life: "The edge of a thick book, painted in the colours of ten chapters",
+  },
   today: {
     hello: (name: string) => (name ? `Hello, ${name}` : "Hello"),
     prompt: "What would you like to remember?", write: "Write a Page",
@@ -79,6 +84,7 @@ export const en = {
     count: (n: number) => (n === 1 ? "1 Page" : `${n} Pages`), more: "Show more", untitled: "Untitled Page", milestone: "Milestone",
   },
   editor: {
+    titleSpace: "Title, if any", bodySpace: "Write here. One line is enough.",
     newTitle: "New Page", editTitle: "Edit Page", title: "Title", body: "Write here", date: "When did this happen?",
     today: "Today", yesterday: "Yesterday", otherDate: "Another date", dateHint: "For example 2 3 1984. A rough date is fine.",
     tags: "Tags", tagsHint: "Separate with commas", milestone: "Mark as a milestone",
@@ -124,6 +130,7 @@ export const en = {
     weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], weekdaysLong: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   },
   activity: {
+    min: "min",
     minutes: (n: number) => `About ${n} minutes`, ages: (min: number, max: number | null) => (max === null ? `Ages ${min} and over` : `Ages ${min} to ${max}`),
     need: "What you need", steps: "How it goes", adapt: "Another way to do it", safety: "Take care",
     source: "Source", unreviewed: "Demo content. No editor has reviewed it yet.",
@@ -158,6 +165,7 @@ export const en = {
     emergency: "In immediate danger, call 112.",
   },
   you: {
+    groups: { story: "Your story", app: "This app and your data" },
     title: "You", profile: "About you", appearance: "Appearance and reading", interests: "Interests", goals: "Goals", routines: "Routines",
     privacy: "Privacy and storage", lock: "Lock my Pages", leaveSample: "Leave sample data", noName: "No name added", context: "You are viewing",
     ownPages: "Your own Pages", childContext: "Sample child profile, viewed as a guardian",

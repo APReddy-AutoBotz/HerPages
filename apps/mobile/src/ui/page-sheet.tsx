@@ -1,58 +1,34 @@
-import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { Page } from "@herpages/vault-core";
-import { copy, longDate } from "@/copy";
+import { copy, dayAndShortMonth } from "@/copy";
 import { useTheme } from "@/theme/theme";
 import { useVault } from "@/vault/vault-provider";
 import { Icon, type IconName } from "./icon";
-import { Txt } from "./kit";
+import { MarginRow, styles, Txt, useFocusRing } from "./kit";
 
-/** The ribbon marks milestones and today's open sheet, in the chosen chapter's colour. */
-export function Ribbon({ color, height = 44 }: { color: string; height?: number }) {
-  return (
-    <View aria-hidden style={{ position: "absolute", top: -1, right: 22, width: 20 }}>
-      <View style={{ height, backgroundColor: color }} />
-      <View style={{ width: 0, height: 0, borderTopWidth: 9, borderTopColor: color, borderLeftWidth: 10, borderRightWidth: 10, borderLeftColor: color, borderRightColor: color, borderBottomWidth: 9, borderBottomColor: "transparent", marginTop: -9 }} />
-    </View>
-  );
-}
-
-/** A ruled sheet of paper: the one decorated surface in the app. */
-export function RuledSheet({ children, lines = 3, ribbon = true }: { children: ReactNode; lines?: number; ribbon?: boolean }) {
-  const { colors, chapter, line } = useTheme();
-  return (
-    <View>
-      <View aria-hidden style={[sheet.under, { backgroundColor: chapter.accent2, right: -5, bottom: -8, left: 12 }]} />
-      <View aria-hidden style={[sheet.under, { backgroundColor: chapter.accent1, right: -2, bottom: -4, left: 6 }]} />
-      <View style={[sheet.top, { backgroundColor: colors.surface, borderColor: line }]}>
-        {ribbon ? <Ribbon color={chapter.warm} height={56} /> : null}
-        {children}
-        <View aria-hidden style={{ gap: 27, paddingTop: 6 }}>
-          {Array.from({ length: lines }, (_, i) => (
-            <View key={i} style={{ height: 1, backgroundColor: line }} />
-          ))}
-        </View>
-      </View>
-    </View>
-  );
-}
-
-export function PageCard({ page, onPress }: { page: Page; onPress: () => void }) {
-  const { colors, chapter, line } = useTheme();
-  const title = page.title || copy.pages.untitled;
+/** One line in the contents of her book, under its month unless it stands `alone`: the day stands in the margin, her words carry the weight. */
+export function PageEntry({ page, onPress, alone }: { page: Page; onPress: () => void; alone?: boolean }) {
+  const { line, cover } = useTheme();
+  const { ring, handlers } = useFocusRing();
+  const { day, month } = dayAndShortMonth(page.occurredOn);
+  const notes = [...(page.isMilestone ? [copy.pages.milestone] : []), ...page.tags];
   return (
     <Pressable
       role="link"
       onPress={onPress}
-      style={({ pressed }) => [sheet.card, { backgroundColor: colors.surface, borderColor: line, opacity: pressed ? 0.75 : 1 }]}
+      {...handlers}
+      style={({ pressed }) => [styles.margin, { borderColor: line, opacity: pressed ? 0.7 : 1 }, ring]}
     >
-      {page.isMilestone ? <Ribbon color={chapter.warm} height={26} /> : null}
-      <Txt variant="small" tone="mutedText">{longDate(page.occurredOn)}</Txt>
-      <Txt variant="strong" style={{ paddingRight: page.isMilestone ? 40 : 0 }}>{title}</Txt>
-      {page.body ? <Txt numberOfLines={2} tone="mutedText">{page.body}</Txt> : null}
-      {page.isMilestone || page.tags.length > 0 ? (
-        <Txt variant="small" tone="mutedText">{[...(page.isMilestone ? [copy.pages.milestone] : []), ...page.tags].join(", ")}</Txt>
-      ) : null}
+      <MarginRow hers big={day} small={alone ? `${month} ${page.occurredOn.slice(0, 4)}` : month}>
+        <Txt variant="hersHeading">{page.title || copy.pages.untitled}</Txt>
+        {page.body ? <Txt numberOfLines={2} variant="hersSmall" tone="mutedText">{page.body}</Txt> : null}
+        {notes.length > 0 ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {page.isMilestone ? <Icon name="ribbon" size={15} color={cover.mark} filled /> : null}
+            <Txt variant="small" tone="mutedText" style={{ flexShrink: 1 }}>{notes.join(", ")}</Txt>
+          </View>
+        ) : null}
+      </MarginRow>
     </Pressable>
   );
 }
@@ -65,16 +41,13 @@ export function StorageChip({ label }: { label: keyof typeof copy.labels }) {
   const icon: IconName = failed ? "alert" : "device";
   const text = label === "on_this_device" && storageKind === "demo_memory" ? copy.labelDemo : copy.labels[label];
   return (
-    <View style={[sheet.chip, { borderColor: failed ? colors.danger : colors.border }]}>
-      <Icon name={icon} size={16} color={failed ? colors.danger : colors.mutedText} />
+    <View style={entry.storage}>
+      <Icon name={icon} size={17} color={failed ? colors.danger : colors.mutedText} />
       <Txt variant="small" tone={failed ? "danger" : "mutedText"} live testID="storage-label">{text}</Txt>
     </View>
   );
 }
 
-const sheet = StyleSheet.create({
-  under: { position: "absolute", top: 8, borderRadius: 6 },
-  top: { borderRadius: 6, borderWidth: 1, padding: 22, paddingBottom: 26, gap: 16, overflow: "hidden" },
-  card: { borderRadius: 6, borderWidth: 1, padding: 18, gap: 6, overflow: "hidden" },
-  chip: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
+const entry = StyleSheet.create({
+  storage: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 7 },
 });

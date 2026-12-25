@@ -9,7 +9,8 @@ import { ChapterPicker } from "@/ui/chapter-picker";
 import { Button, CheckRow, DateField, Field, Notice, readDate, Screen, Txt } from "@/ui/kit";
 import { useVault } from "@/vault/vault-provider";
 
-type Step = "storage" | "about" | "look";
+const STEPS = ["storage", "about", "look"] as const;
+type Step = (typeof STEPS)[number];
 
 export default function Setup() {
   const t = copy.setup;
@@ -48,7 +49,12 @@ export default function Setup() {
   return (
     <Screen
       key={step}
-      title={{ storage: t.storageTitle, about: t.aboutTitle, look: t.lookTitle }[step]}
+      cover={
+        <>
+          <Txt tone="onCover">{t.step(STEPS.indexOf(step) + 1, STEPS.length)}</Txt>
+          <Txt variant="title" tone="onCover">{{ storage: t.storageTitle, about: t.aboutTitle, look: t.lookTitle }[step]}</Txt>
+        </>
+      }
       onBack={back}
       footer={
         step === "look" ? (

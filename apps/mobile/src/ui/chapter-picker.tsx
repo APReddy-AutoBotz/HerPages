@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "@/copy";
 import { CHAPTERS } from "@/features/personas";
-import { chapterPalette, useTheme, type ChapterId } from "@/theme/theme";
+import { useTheme, type ChapterId } from "@/theme/theme";
+import { BookSwatch } from "./book";
 import { Icon } from "./icon";
 import { Txt } from "./kit";
 
@@ -12,7 +13,6 @@ export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId
   return (
     <View role="radiogroup" aria-label={copy.appearance.chapter} style={grid.wrap}>
       {options.map(({ id, label }) => {
-        const palette = chapterPalette(id);
         const selected = id === value;
         const hint = id !== null && id === suggested ? copy.setup.suggested : null;
         return (
@@ -23,11 +23,7 @@ export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId
             onPress={() => onChange(id)}
             style={[grid.option, { borderColor: selected ? colors.action : line, borderWidth: selected ? 2 : 1, margin: selected ? 0 : 1, backgroundColor: colors.surface }]}
           >
-            <View aria-hidden style={grid.swatch}>
-              <View style={{ flex: 3, backgroundColor: palette.accent1 }} />
-              <View style={{ flex: 2, backgroundColor: palette.accent2 }} />
-              <View style={{ flex: 1, backgroundColor: palette.warm }} />
-            </View>
+            <BookSwatch chapter={id} />
             <View style={{ flex: 1 }}>
               <Txt variant="strong">{label}</Txt>
               {hint ? <Txt variant="small" tone="mutedText">{hint}</Txt> : null}
@@ -42,6 +38,5 @@ export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId
 
 const grid = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  option: { flexGrow: 1, flexBasis: 150, minHeight: 64, borderRadius: 12, padding: 10, flexDirection: "row", alignItems: "center", gap: 10 },
-  swatch: { width: 28, height: 40, borderRadius: 3, overflow: "hidden" },
+  option: { flexGrow: 1, flexBasis: 150, minHeight: 76, borderRadius: 3, padding: 10, flexDirection: "row", alignItems: "center", gap: 10 },
 });

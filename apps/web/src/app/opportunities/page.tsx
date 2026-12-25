@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { callApi, Refusal } from "@/server/api";
 import type { Listing } from "@/server/types";
-import { ages, CATEGORY, COST, countries, deadline, MODE } from "@/ui/words";
+import { ages, CATEGORY, COST, countries, deadline, inCorner, MODE } from "@/ui/words";
 
 export const metadata: Metadata = { title: "Opportunities" };
 
@@ -29,14 +29,17 @@ export default async function Opportunities({ searchParams }: { searchParams: Pr
       ) : page.items.length === 0 ? (
         <p className="notice plain">Nothing is open at the moment.</p>
       ) : (
-        <ul className="listings">
+        <ul className="listings dated">
           {page.items.map((item) => (
             <li key={item.id}>
-              {item.is_demo ? <strong className="demo">DEMO: not a real opportunity</strong> : null}
-              <h2><Link href={`/opportunities/${item.id}`}>{item.title}</Link></h2>
-              <p>{item.organizer}</p>
-              <p className="quiet">{CATEGORY[item.category]}. {ages(item.eligibility)}. {COST[item.cost_status]}. {MODE[item.mode]}, {countries(item.countries)}.</p>
-              <p><strong>{item.deadline ? "Apply by" : "Deadline"}</strong> {item.deadline ? deadline(item) : "not stated"}</p>
+              <p className="margin" aria-hidden>{item.deadline ? <><b>{inCorner(item, "day")}</b>{inCorner(item, "month")}</> : null}</p>
+              <div>
+                {item.is_demo ? <strong className="demo">DEMO: not a real opportunity</strong> : null}
+                <h2><Link href={`/opportunities/${item.id}`}>{item.title}</Link></h2>
+                <p>{item.organizer}</p>
+                <p className="quiet">{CATEGORY[item.category]}. {ages(item.eligibility)}. {COST[item.cost_status]}. {MODE[item.mode]}, {countries(item.countries)}.</p>
+                <p><strong>{item.deadline ? "Apply by" : "Deadline"}</strong> {item.deadline ? deadline(item) : "not stated"}</p>
+              </div>
             </li>
           ))}
         </ul>

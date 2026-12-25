@@ -1,10 +1,10 @@
 import { Stack } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DailyBackup } from "@/account/daily-backup";
 import { copy } from "@/copy";
 import { ReminderSync } from "@/features/reminder-sync";
+import { useLettering } from "@/theme/fonts";
 import { useTheme } from "@/theme/theme";
 import { Loading } from "@/ui/kit";
 import { useVault, VaultProvider } from "@/vault/vault-provider";
@@ -24,13 +24,12 @@ export default function RootLayout() {
 /** Private screens exist only while a vault is open, so a deep link can never reach one. */
 function Navigator() {
   const { status } = useVault();
-  const { colors, dark, reduceMotion } = useTheme();
-  if (status === "loading") {
+  const { colors, reduceMotion } = useTheme();
+  const lettering = useLettering();
+  if (status === "loading" || !lettering) {
     return <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.background }}><Loading /></View>;
   }
   return (
-    <>
-      <StatusBar style={dark ? "light" : "dark"} />
       <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? "none" : "default", contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Protected guard={status === "open"}>
           <Stack.Screen name="(tabs)" options={{ title: "HerPages" }} />
@@ -78,6 +77,5 @@ function Navigator() {
           <Stack.Screen name="help-now" options={{ title: copy.help.title }} />
         </Stack.Protected>
       </Stack>
-    </>
   );
 }

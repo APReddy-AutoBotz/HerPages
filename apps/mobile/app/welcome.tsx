@@ -4,22 +4,24 @@ import { brand } from "@herpages/design-tokens";
 import { serviceSettings } from "@/account/settings";
 import { copy } from "@/copy";
 import { Button, RowLink, Screen, Txt } from "@/ui/kit";
-import { RuledSheet } from "@/ui/page-sheet";
+import { LifeEdges } from "@/ui/book";
 
 export default function Welcome() {
   const router = useRouter();
   const t = copy.welcome;
   return (
-    <Screen>
-      <Txt variant="strong" tone="mutedText">{brand.name}</Txt>
-      <RuledSheet lines={1}>
-        <Txt variant="display" style={{ paddingRight: 48 }}>{t.title}</Txt>
-        <Txt>{t.intro}</Txt>
-      </RuledSheet>
-      <View style={{ gap: 8, marginTop: 16 }}>
-        <Button label={t.start} onPress={() => router.push("/setup")} />
-        <Txt variant="small" tone="mutedText" style={{ textAlign: "center" }}>{t.startHint}</Txt>
-      </View>
+    <Screen
+      cover={
+        <View style={{ gap: 14 }}>
+          <Txt variant="heading" plain tone="onCover">{brand.name}</Txt>
+          <Txt variant="hersGreeting" tone="onCover" style={{ marginTop: 28, maxWidth: 300 }}>{t.title}</Txt>
+          <Txt tone="onCover">{t.intro}</Txt>
+          <Button onCover label={t.start} onPress={() => router.push("/setup")} style={{ marginTop: 14 }} />
+          <Txt variant="small" tone="onCover">{t.startHint}</Txt>
+        </View>
+      }
+      underCover={<LifeEdges />}
+    >
       <View>
         <RowLink label={t.guardian} detail={t.guardianHint} onPress={() => router.push("/guardian")} />
         <RowLink label={copy.openCopy.link} detail={copy.openCopy.linkHint} onPress={() => router.push("/open-copy")} />

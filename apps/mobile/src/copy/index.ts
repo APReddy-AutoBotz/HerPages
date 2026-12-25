@@ -12,6 +12,18 @@ export function longDate(civil: string): string {
   return `${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
 }
 
+/** `14 August`, for today, when the year goes without saying. */
+export function dayAndMonth(civil: string): string {
+  const [, month, day] = civil.split("-").map(Number);
+  return `${day} ${MONTHS[(month ?? 1) - 1]}`;
+}
+
+/** The two short pieces that stand beside a Page or a deadline: `14` and `Aug`. */
+export function dayAndShortMonth(civil: string): { day: string; month: string } {
+  const [, month, day] = civil.slice(0, 10).split("-").map(Number);
+  return { day: String(day), month: MONTHS[(month ?? 1) - 1]!.slice(0, 3) };
+}
+
 export function monthAndYear(civil: string): string {
   const [year, month] = civil.split("-").map(Number);
   return `${MONTHS[(month ?? 1) - 1]} ${year}`;

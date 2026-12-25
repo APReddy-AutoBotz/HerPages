@@ -20,7 +20,7 @@ describe("TST-015 / TST-059: every chapter stays readable", () => {
   for (const chapter of [null, ...(Object.keys(stages) as (keyof typeof stages)[])]) {
     for (const mode of ["light", "dark"] as const) {
       it(`${chapter ?? "plain"} in ${mode}`, () => {
-        const { colors } = buildTheme({ ...DEFAULT_PREFERENCES, chapter, mode }, false, false);
+        const { colors, cover } = buildTheme({ ...DEFAULT_PREFERENCES, chapter, mode }, false, false);
         for (const background of [colors.background, colors.surface]) {
           for (const text of [colors.text, colors.mutedText, colors.action, colors.danger, colors.success, colors.warning]) {
             expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
@@ -28,6 +28,8 @@ describe("TST-015 / TST-059: every chapter stays readable", () => {
           expect(contrast(colors.border, background)).toBeGreaterThanOrEqual(3);
         }
         expect(contrast(colors.onAction, colors.action)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(cover.ink, cover.fill)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colors.focus, colors.background)).toBeGreaterThanOrEqual(3);
       });
     }
   }

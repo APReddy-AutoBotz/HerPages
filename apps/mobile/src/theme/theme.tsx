@@ -1,5 +1,5 @@
 import type { LifecycleStageId } from "@herpages/contracts";
-import { semantic, stages } from "@herpages/design-tokens";
+import { covers, semantic, stages } from "@herpages/design-tokens";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AccessibilityInfo, useColorScheme } from "react-native";
 
@@ -23,8 +23,12 @@ export interface Theme {
   colors: SemanticColors;
   /** Decoration only. Never use these behind text or as the sole meaning of a control. */
   chapter: { accent1: string; accent2: string; warm: string };
+  /** The front of her book. Only `ink` may be written on `fill`; `mark` is for ribbons and milestones. */
+  cover: { fill: string; ink: string; mark: string };
   /** Quiet card edges and paper rules. Decoration, so it carries no contrast duty. */
   line: string;
+  /** The shadowed side of a sheet, seen where Pages are stacked. */
+  edge: string;
   scale: number;
   dark: boolean;
   reduceMotion: boolean;
@@ -35,13 +39,20 @@ export function chapterPalette(id: ChapterId | null) {
   return id ? stages[id] : PLAIN;
 }
 
+export function coverOf(id: ChapterId | null, dark: boolean) {
+  const { cover, onCover, nightCover, onNightCover, mark } = covers[id ?? "plain"];
+  return dark ? { fill: nightCover, ink: onNightCover, mark } : { fill: cover, ink: onCover, mark };
+}
+
 export function buildTheme(prefs: Preferences, systemDark: boolean, systemReduceMotion: boolean): Theme {
   const dark = prefs.mode === "dark" || (prefs.mode === "system" && systemDark);
   const palette = chapterPalette(prefs.chapter);
   return {
     colors: dark ? { ...semantic.dark } : { ...semantic.light, background: palette.surface },
     chapter: palette,
+    cover: coverOf(prefs.chapter, dark),
     line: dark ? "#3A3446" : "#E6E0EB",
+    edge: dark ? "#5A5168" : "#C9C0D2",
     scale: { normal: 1, large: 1.2, larger: 1.45 }[prefs.textSize],
     dark,
     reduceMotion: prefs.reduceMotion || systemReduceMotion,

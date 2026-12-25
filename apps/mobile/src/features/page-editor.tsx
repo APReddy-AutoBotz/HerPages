@@ -153,13 +153,14 @@ export function PageEditor({ page, start }: { page: Page | null; start?: Partial
   return (
     <Screen
       back
+      paper
       title={page ? t.editTitle : t.newTitle}
       footer={<Button label={save === "failed" ? copy.common.retry : t.save} busy={save === "saving"} onPress={() => void submit()} />}
     >
       {restored ? <Notice tone="info" action={<Button kind="secondary" label={t.draftDiscard} onPress={() => void discard()} />}>{t.draftFound}</Notice> : null}
       {errors.form ? <Notice tone="danger">{errors.form}</Notice> : null}
-      <Field label={t.title} optional value={form.title} onChangeText={(title) => change({ title })} error={errors.title} autoCapitalize="sentences" />
-      <Field label={t.body} value={form.body} onChangeText={(body) => change({ body })} error={errors.body} multiline minHeight={200} />
+      <Field hers="title" label={t.title} placeholder={t.titleSpace} value={form.title} onChangeText={(title) => change({ title })} error={errors.title} autoCapitalize="sentences" />
+      <Field hers="body" label={t.body} placeholder={t.bodySpace} value={form.body} onChangeText={(body) => change({ body })} error={errors.body} multiline minHeight={240} />
       <View style={{ gap: 8 }}>
         <Txt variant="strong">{t.date}</Txt>
         <ChipRow radio label={t.date}>

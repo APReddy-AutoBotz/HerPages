@@ -3,20 +3,25 @@ import { addDays, civilDateOf, occurrences, type QuietHours } from "@herpages/do
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { copy, deadlineText, longDate } from "@/copy";
+import { copy, dayAndMonth, deadlineText } from "@/copy";
 import { chapterLabel, suggestedChapter } from "@/features/personas";
 import { NO_QUIET_HOURS } from "@/features/quiet-hours";
+import { ActivityRow } from "@/features/activity-row";
 import { useListings } from "@/online/listings";
-import { Button, Card, CheckRow, Loading, RowLink, Screen, Txt } from "@/ui/kit";
-import { PageCard, RuledSheet } from "@/ui/page-sheet";
 import { useTheme } from "@/theme/theme";
+import { Button, Card, CheckRow, Loading, RowLink, Screen, Txt } from "@/ui/kit";
+import { PageEdges, Paper, RuledLines } from "@/ui/book";
+import { PageEntry } from "@/ui/page-sheet";
 import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
+
+/** Enough to draw the thickness of the book; the exact count is asked for separately. */
+const BOOK_LIMIT = 200;
 
 export default function Today() {
   const t = copy.today;
   const router = useRouter();
   const { run } = useStore();
-  const { simpleNavigation } = useTheme();
+  const { simpleNavigation, line } = useTheme();
   const { profile, age, preferences, setPreferences, persona } = useVault();
   const [now] = useState(() => new Date());
   const today = civilDateOf(now);
@@ -36,12 +41,20 @@ export default function Today() {
         .sort((a, b) => a.occurrence.time.localeCompare(b.occurrence.time)),
       activity: suggestActivities(DEMO_ACTIVITIES, { interests: await store.getInterests(), age }, await store.getActivityChoices())[0] ?? null,
       saved,
-      latest: (await store.listPages({ limit: 1 }))[0] ?? null,
+      pages: await store.listPages({ limit: BOOK_LIMIT }),
+      total: await store.countPages(),
       answered: await store.getSetting<string>("chapter_offer_answered"),
     };
   }, `${today}:${age}`);
 
-  if (!data) return <Screen tab><Loading /></Screen>;
+  const cover = (
+    <>
+      <Txt tone="onCover">{`${copy.routines.weekdaysLong[now.getDay()]}, ${dayAndMonth(today)}`}</Txt>
+      <Txt variant="hersGreeting" tone="onCover">{t.hello(profile.name)}</Txt>
+    </>
+  );
+  if (!data) return <Screen tab cover={cover}><Loading /></Screen>;
+  const latest = data.pages[0];
 
   const closing = (listings ?? []).filter((l) => data.saved.has(l.id) && listingState(l, now) === "closing_soon");
   const suggestion = suggestedChapter(age);
@@ -54,19 +67,15 @@ export default function Today() {
   const step = data.goal?.steps.find((s) => !s.doneAt);
 
   return (
-    <Screen tab>
-      <View>
-        <Txt variant="title">{t.hello(profile.name)}</Txt>
-        <Txt tone="mutedText">{`${copy.routines.weekdaysLong[now.getDay()]}, ${longDate(today)}`}</Txt>
-      </View>
-
-      <RuledSheet lines={2}>
-        <Txt variant="heading" style={{ paddingRight: 44 }}>{data.draft ? t.draft : t.prompt}</Txt>
-        <Button label={data.draft ? t.draftAction : t.write} onPress={() => router.push("/page/new")} style={{ alignSelf: "flex-start" }} />
-      </RuledSheet>
+    <Screen tab cover={cover} underCover={<PageEdges pages={[...data.pages].reverse()} total={data.total} />}>
+      <Paper>
+        <Txt variant="hersTitle">{data.draft ? t.draft : t.prompt}</Txt>
+        <RuledLines count={2} />
+        <Button icon="pen" label={data.draft ? t.draftAction : t.write} onPress={() => router.push("/page/new")} style={{ alignSelf: "flex-start", marginTop: 6 }} />
+      </Paper>
 
       {offer ? (
-        <Card style={{ marginTop: 8 }}>
+        <Card>
           <Txt variant="heading">{t.chapterOffer(chapterLabel(offer))}</Txt>
           <Txt>{t.chapterBody}</Txt>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -77,7 +86,7 @@ export default function Today() {
         </Card>
       ) : null}
 
-      <View style={{ gap: 8, marginTop: 8 }}>
+      <View style={{ gap: 6, marginTop: 12 }}>
         <Txt variant="heading">{t.goal}</Txt>
         {data.goal ? (
           <>
@@ -93,14 +102,17 @@ export default function Today() {
       </View>
 
       {data.due.length > 0 ? (
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: 2, marginTop: 12 }}>
           <Txt variant="heading">{t.routines}</Txt>
           {data.due.map(({ routine, occurrence }) => {
             const answer = routine.answers[occurrence.key];
             const respond = (value: "done" | "skipped" | null) => void run((s) => s.answerRoutine(routine.id, occurrence.key, value));
             return (
-              <Card key={`${routine.id}:${occurrence.key}`}>
-                <Txt variant="strong">{`${occurrence.time}  ${routine.title}`}</Txt>
+              <View key={`${routine.id}:${occurrence.key}`} style={{ gap: 10, paddingVertical: 14, borderBottomWidth: 1, borderColor: line }}>
+                <View style={{ flexDirection: "row", gap: 14 }}>
+                  <Txt variant="heading" plain>{occurrence.time}</Txt>
+                  <Txt variant="strong" style={{ flex: 1, paddingTop: 2 }}>{routine.title}</Txt>
+                </View>
                 {occurrence.movedFrom ? <Txt variant="small" tone="mutedText">{copy.routines.moved(occurrence.time)}</Txt> : null}
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
                   {answer ? (
@@ -115,30 +127,30 @@ export default function Today() {
                     </>
                   )}
                 </View>
-              </Card>
+              </View>
             );
           })}
         </View>
       ) : null}
 
-      <View style={{ gap: 4 }}>
+      <View style={{ gap: 2, marginTop: 12 }}>
         <Txt variant="heading">{t.activity}</Txt>
         {data.activity ? (
-          <RowLink label={data.activity.activity.title} detail={[copy.activity.minutes(data.activity.activity.minutes), data.activity.reason].filter(Boolean).join(". ")} onPress={() => router.push(`/activity/${data.activity?.activity.id}`)} />
+          <ActivityRow activity={data.activity.activity} reason={data.activity.reason} onPress={() => router.push(`/activity/${data.activity?.activity.id}`)} />
         ) : <Txt tone="mutedText">{t.activityNone}</Txt>}
       </View>
 
       {closing.length > 0 ? (
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 2, marginTop: 12 }}>
           <Txt variant="heading">{t.deadlines}</Txt>
           {closing.map((l) => <RowLink key={l.id} label={l.title} detail={l.deadline ? deadlineText(l.deadline, l.timezone) : undefined} onPress={() => router.push(`/opportunity/${l.id}`)} />)}
         </View>
       ) : null}
 
-      {data.latest ? (
-        <View style={{ gap: 10 }}>
+      {latest ? (
+        <View style={{ marginTop: 12 }}>
           <Txt variant="heading">{t.recent}</Txt>
-          <PageCard page={data.latest} onPress={() => router.push(`/page/${data.latest?.id}`)} />
+          <PageEntry alone page={latest} onPress={() => router.push(`/page/${latest.id}`)} />
         </View>
       ) : null}
 

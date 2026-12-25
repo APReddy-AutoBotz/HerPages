@@ -4,7 +4,16 @@ HerPages is an owner-led commercial product concept. The repository being public
 
 The brand name and tagline reflect the user's selection, not a completed trademark/domain clearance. Conduct clearance in intended markets before material brand spend. Do not treat a GitHub repository name as a registered trademark.
 
-Third-party libraries, fonts, icons, photographs, illustrations, training data and content need an inventory and compatible licenses. Record origin, version, license, permitted use, attribution and restrictions. Never bundle font files from a development environment without verified distribution rights. Use system fonts initially.
+Third-party libraries, fonts, icons, photographs, illustrations, training data and content need an inventory and compatible licenses. Record origin, version, license, permitted use, attribution and restrictions. Never bundle font files from a development environment without verified distribution rights.
+
+### Bundled fonts
+
+| Font | Origin | License | What was changed |
+|---|---|---|---|
+| Anek Latin | Ek Type, from the `google/fonts` repository | SIL Open Font License 1.1, no reserved font name | Fixed weights and widths taken from the variable font, unused letters removed, files renamed `AnekText`, `AnekTextBold` and `AnekDisplay` |
+| Tiro Telugu, regular and italic | Tiro Typeworks, from the `google/fonts` repository | SIL Open Font License 1.1, no reserved font name | Unused letters removed, files renamed `TiroHers` and `TiroHersItalic` |
+
+The license texts are beside the files in `apps/mobile/assets/fonts` and `apps/web/src/fonts`. The license allows bundling in a sold product, but not selling the fonts by themselves.
 
 Competitor materials and public opportunity pages are sources, not a license to copy a database or interface. Respect source terms and use official APIs/manual curation until rights are established. No employer/client confidential data, user identities, child records or private conversation exports belong in this public repo.
 
