@@ -66,8 +66,8 @@ export function Plant({ kind, leaves, label, width, height, motion = "hers", num
     };
   }, [growing, grown]);
 
-  const { base, leaves: places } = plantShape(kind);
-  // The name of a leaf stands above it, so it has room even over the highest one.
+  const { base, tops, leaves: places } = plantShape(kind);
+  // The name of a leaf stands above the whole plant, so it never covers another number.
   const above = named !== null && leaves.length > 0 ? ABOVE : 0;
   const ground = placePlant(kind, leaves.length, { width, height: height - above });
   const placed = { ...ground, top: ground.top + above };
@@ -96,13 +96,13 @@ export function Plant({ kind, leaves, label, width, height, motion = "hers", num
         {numbered ? (
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: growing ? ready : 1 }]}>
             {leaves.map(({ item, number }, i) => {
-              const [x, y] = places[i]!.tag;
-              return <Tag key={item.id} number={number} chosen={number === named} x={placed.left + x * placed.width} y={placed.top + y * placed.height} />;
-            })}
-            {leaves.map(({ item, number }, i) => {
               if (number !== named) return null;
               const [x, y] = places[i]!.tag;
-              return <Name key={item.id} name={nameOf(item)} x={placed.left + x * placed.width} y={placed.top + y * placed.height - (item.remarkable ? 20 : TAG / 2)} width={width} />;
+              return <Name key={item.id} name={nameOf(item)} x={placed.left + x * placed.width} y={placed.top + y * placed.height} top={placed.top + tops[leaves.length]! * placed.height - above + 2} width={width} />;
+            })}
+            {leaves.map(({ item, number }, i) => {
+              const [x, y] = places[i]!.tag;
+              return <Tag key={item.id} number={number} chosen={number === named} x={placed.left + x * placed.width} y={placed.top + y * placed.height} />;
             })}
           </Animated.View>
         ) : null}
@@ -124,17 +124,17 @@ function Tag({ number, chosen, x, y }: { number: number; chosen: boolean; x: num
   );
 }
 
-/** The name of one leaf, on a small sign above it. */
-function Name({ name, x, y, width }: { name: string; x: number; y: number; width: number }) {
+/** The name of one leaf, on a sign above the plant with a thin stick down to the leaf, as gardeners do it. */
+function Name({ name, x, y, top, width }: { name: string; x: number; y: number; top: number; width: number }) {
   const { colors } = useTheme();
   const [wide, setWide] = useState(0);
   const left = Math.max(2, Math.min(width - wide - 2, x - wide / 2));
   return (
-    <View style={{ position: "absolute", left: 0, top: y - ABOVE + 2, opacity: wide ? 1 : 0 }}>
+    <View style={{ position: "absolute", left: 0, top, opacity: wide ? 1 : 0 }}>
+      <View style={[styles.stick, { left: x - 1, height: Math.max(0, y - top), backgroundColor: colors.action }]} />
       <View onLayout={({ nativeEvent }) => setWide(nativeEvent.layout.width)} style={[styles.name, { left, backgroundColor: colors.action }]}>
         <Text allowFontScaling={false} numberOfLines={1} style={[styles.number, { color: colors.onAction }]}>{name}</Text>
       </View>
-      <View style={[styles.point, { left: x - 5, backgroundColor: colors.action }]} />
     </View>
   );
 }
@@ -187,7 +187,7 @@ export function SmallPlant({ kind, count, flower = false, size }: { kind: PlantK
 const styles = StyleSheet.create({
   layer: { position: "absolute" },
   name: { alignSelf: "flex-start", maxWidth: NAME, height: 26, borderRadius: 13, paddingHorizontal: 12, justifyContent: "center", boxShadow: "0 2px 6px rgba(16,32,20,0.4)" },
-  point: { position: "absolute", top: 20, width: 10, height: 10, borderRadius: 2, transform: [{ rotate: "45deg" }], zIndex: -1 },
+  stick: { position: "absolute", top: 0, width: 2 },
   tag: { position: "absolute", borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.55)" },
   number: { fontFamily: "AnekDisplay", fontSize: 14, lineHeight: 18 },
 });
