@@ -12,6 +12,7 @@ export default function You() {
   return (
     <Screen
       tab
+      marble={{ space: 120 }}
       cover={
         <>
           <Txt variant={profile.name ? "hersGreeting" : "display"} tone="onCover">{profile.name || t.title}</Txt>

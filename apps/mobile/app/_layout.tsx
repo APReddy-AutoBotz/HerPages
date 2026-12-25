@@ -7,6 +7,7 @@ import { ReminderSync } from "@/features/reminder-sync";
 import { useLettering } from "@/theme/fonts";
 import { useTheme } from "@/theme/theme";
 import { Loading } from "@/ui/kit";
+import { Board } from "@/ui/opening";
 import { useVault, VaultProvider } from "@/vault/vault-provider";
 
 export default function RootLayout() {
@@ -30,6 +31,7 @@ function Navigator() {
     return <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.background }}><Loading /></View>;
   }
   return (
+    <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? "none" : "default", contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Protected guard={status === "open"}>
           <Stack.Screen name="(tabs)" options={{ title: "HerPages" }} />
@@ -77,5 +79,7 @@ function Navigator() {
           <Stack.Screen name="help-now" options={{ title: copy.help.title }} />
         </Stack.Protected>
       </Stack>
+      <Board open={status === "open"} />
+    </View>
   );
 }

@@ -1,8 +1,9 @@
 import type { Tabs } from "expo-router";
-import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/theme";
+import { Frost } from "./frost";
 import { Icon, type IconName } from "./icon";
 import { Txt, useFocusRing } from "./kit";
 
@@ -11,33 +12,59 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 const ICONS: Record<string, IconName> = { index: "today", pages: "pages", discover: "discover", help: "help", you: "you" };
 const SIMPLE = ["index", "pages", "help"];
 
-/** Index tabs along the bottom of the book. The open one is cut from the same cloth as the cover. */
+/** A bar of frosted glass that floats over the page. The mark of the open tab runs along it like a drop of ink. */
 export function TabBar({ state, descriptors, navigation }: TabBarProps) {
-  const { colors, line, simpleNavigation } = useTheme();
+  const { colors, cover, line, simpleNavigation } = useTheme();
   const { bottom } = useSafeAreaInsets();
+  const [width, setWidth] = useState(0);
+  const tabs = state.routes.flatMap((route, index) => (ICONS[route.name] && (!simpleNavigation || SIMPLE.includes(route.name)) ? [{ route, index, icon: ICONS[route.name]! }] : []));
   return (
-    <View style={[bar.outer, { backgroundColor: colors.surface, borderColor: line, paddingBottom: bottom }]}>
-      <View role="tablist" style={bar.inner}>
-        {state.routes.map((route, index) => {
-          const icon = ICONS[route.name];
-          if (!icon || (simpleNavigation && !SIMPLE.includes(route.name))) return null;
-          const selected = state.index === index;
-          return (
+    <View pointerEvents="box-none" style={[bar.outer, { bottom: bottom + 10 }]}>
+      <View testID="tab-bar" style={[bar.float, { borderColor: line }]}>
+        <View style={bar.glass}><Frost /></View>
+        <View role="tablist" onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} style={bar.inner}>
+          <Drop at={tabs.findIndex(({ index }) => index === state.index)} size={width / tabs.length} color={cover.fill} />
+          {tabs.map(({ route, index, icon }) => (
             <IndexTab
               key={route.key}
               icon={icon}
-              selected={selected}
+              selected={state.index === index}
               label={descriptors[route.key]?.options.title ?? route.name}
               onPress={() => {
                 const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-                if (!selected && !event.defaultPrevented) navigation.navigate(route.name);
+                if (state.index !== index && !event.defaultPrevented) navigation.navigate(route.name);
               }}
             />
-          );
-        })}
+          ))}
+        </View>
+        {/* Light on the upper edge of the glass. */}
+        <View pointerEvents="none" style={[bar.shine, { borderColor: colors.surface }]} />
       </View>
     </View>
   );
+}
+
+/** Its front edge leaves first and its back edge follows, so it stretches on the way. */
+function Drop({ at, size, color }: { at: number; size: number; color: string }) {
+  const { reduceMotion } = useTheme();
+  const [left] = useState(() => new Animated.Value(at));
+  const [right] = useState(() => new Animated.Value(at));
+  const last = useRef(at);
+  useEffect(() => {
+    const forward = at > last.current;
+    last.current = at;
+    if (reduceMotion) {
+      left.setValue(at);
+      right.setValue(at);
+      return;
+    }
+    const go = (value: Animated.Value, first: boolean) => Animated.spring(value, { toValue: at, stiffness: first ? 420 : 210, damping: first ? 34 : 24, mass: 1, useNativeDriver: false });
+    const motion = Animated.parallel([go(right, forward), go(left, !forward)]);
+    motion.start();
+    return () => motion.stop();
+  }, [at, left, right, reduceMotion]);
+  if (at < 0 || !size) return null;
+  return <Animated.View aria-hidden style={[bar.drop, { backgroundColor: color, left: Animated.multiply(left, size), width: Animated.add(Animated.multiply(Animated.subtract(right, left), size), size) }]} />;
 }
 
 function IndexTab({ icon, label, selected, onPress }: { icon: IconName; label: string; selected: boolean; onPress: () => void }) {
@@ -46,15 +73,19 @@ function IndexTab({ icon, label, selected, onPress }: { icon: IconName; label: s
   // Five labels share one row, so growth is capped here and nowhere else.
   const grow = Math.min(scale, 1.15);
   return (
-    <Pressable role="tab" aria-selected={selected} aria-label={label} onPress={onPress} {...handlers} style={[bar.tab, selected && { backgroundColor: cover.fill }, ring]}>
+    <Pressable role="tab" aria-selected={selected} aria-label={label} onPress={onPress} {...handlers} style={[bar.tab, ring]}>
       <Icon name={icon} color={selected ? cover.ink : colors.mutedText} />
-      <Txt variant={selected ? "tab" : "small"} tone={selected ? "onCover" : "mutedText"} numberOfLines={1} style={{ fontSize: (selected ? 14 : 13) * grow, lineHeight: 17 * grow }}>{label}</Txt>
+      <Txt variant="tab" tone={selected ? "onCover" : "mutedText"} numberOfLines={1} style={{ fontSize: 13.5 * grow, lineHeight: 17 * grow }}>{label}</Txt>
     </Pressable>
   );
 }
 
 const bar = StyleSheet.create({
-  outer: { borderTopWidth: 1 },
-  inner: { flexDirection: "row", width: "100%", maxWidth: 640, alignSelf: "center", paddingHorizontal: 4, paddingBottom: 6 },
-  tab: { flex: 1, minHeight: 58, alignItems: "center", justifyContent: "center", gap: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  outer: { position: "absolute", left: 12, right: 12, alignItems: "center" },
+  float: { width: "100%", maxWidth: 520, borderRadius: 34, borderWidth: 1, padding: 5, boxShadow: "0 2px 6px rgba(29,21,40,0.12), 0 18px 40px -10px rgba(29,21,40,0.45)" },
+  glass: { ...StyleSheet.absoluteFill, borderRadius: 33, overflow: "hidden" },
+  shine: { ...StyleSheet.absoluteFill, borderRadius: 33, borderTopWidth: 1, opacity: 0.7 },
+  inner: { flexDirection: "row" },
+  drop: { position: "absolute", top: 0, bottom: 0, borderRadius: 28 },
+  tab: { flex: 1, minHeight: 58, alignItems: "center", justifyContent: "center", gap: 3, borderRadius: 28 },
 });

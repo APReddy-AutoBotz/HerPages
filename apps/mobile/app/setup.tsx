@@ -4,7 +4,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { copy } from "@/copy";
 import { suggestedChapter } from "@/features/personas";
-import { DEFAULT_PREFERENCES, type ChapterId } from "@/theme/theme";
+import { DEFAULT_PREFERENCES, ThemeProvider, type ChapterId } from "@/theme/theme";
 import { ChapterPicker } from "@/ui/chapter-picker";
 import { Button, CheckRow, DateField, Field, Notice, readDate, Screen, Txt } from "@/ui/kit";
 import { useVault } from "@/vault/vault-provider";
@@ -47,8 +47,10 @@ export default function Setup() {
   const back = () => (step === "look" ? setStep("about") : step === "about" ? setStep("storage") : router.canGoBack() ? router.back() : router.replace("/welcome"));
 
   return (
+    <ThemeProvider preferences={{ ...DEFAULT_PREFERENCES, chapter }}>
     <Screen
       key={step}
+      marble={{ space: 70 }}
       cover={
         <>
           <Txt tone="onCover">{t.step(STEPS.indexOf(step) + 1, STEPS.length)}</Txt>
@@ -93,5 +95,6 @@ export default function Setup() {
         </>
       ) : null}
     </Screen>
+    </ThemeProvider>
   );
 }

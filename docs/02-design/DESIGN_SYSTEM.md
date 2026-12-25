@@ -6,9 +6,11 @@ Brand: **HerPages**. Tagline: **An app that grows with her.** Supporting line: *
 
 ### The idea: her app is a book she is writing
 
-A chapter is not a tint on a form, it is the front of her book. Every main screen opens with a full-width cover in the chapter's colour, and under it lie the edges of her Pages.
+A chapter is not a tint on a form, it is the front of her book. Every main screen opens with a full-width cover of marbled paper in the chapter's inks, and under it lie the edges of her Pages. Help alone keeps a plain, quiet cover.
 
-- **Page edges** are the one thing to remember HerPages by. There is one sheet for each Page, a coloured one for a milestone, and three blank ones waiting. The stack only gets thicker. It never shows gaps, days, streaks or a target. A new sheet slides in once, when she comes back from writing it. With reduced motion it is simply there. The welcome screen, the lock screen and the website show the same edge for a whole life, painted in the colours of all ten chapters.
+- **Marbled paper** is what HerPages is remembered by. Bookbinders have made it for four hundred years by floating ink on water and combing it. Each of the ten chapters has one traditional pattern and six inks (`packages/marble`), and the paper is painted live, so it is ink and not a picture of ink. Every Page she writes falls onto it as a drop and the pattern makes room, so no two books look alike. Only the number of a Page in the book and whether it is a milestone decide where its drop falls and how it looks. Nothing about the words can be read from it. The newest twelve are shown.
+- **Glass** is used for one thing: to let words stand on moving ink. It bends the ink at its rim and melts it in the middle, and a sheet of the cover's colour over it is as thin as that chapter's inks allow while every word keeps at least 4.5:1. The thickness is worked out by `glassOver`, not chosen by eye, and tested for every ink of every chapter in light and dark. The tab bar is frosted for the same reason, because pages pass under it. Glass is not used for cards, lists or forms. Those are paper.
+- **Page edges** are the part she can touch. to remember HerPages by. There is one sheet for each Page, a coloured one for a milestone, and three blank ones waiting. The stack only gets thicker. It never shows gaps, days, streaks or a target. A new sheet slides in once, when she comes back from writing it. With reduced motion it is simply there. On Today and in My Pages a finger run along the edges makes the sheets stand out and names the Page under it, and a press opens that Page. The welcome screen, the lock screen and the website show the edge of a whole life, ten bundles each marbled in its own chapter's paper.
 - **Two voices.** The app speaks in Anek Latin. Her name, her Pages and the space she writes in are set in Tiro Telugu, which carries both Latin and Telugu. Nothing the app says is set in her lettering except the question that invites her to write and the lines that speak for her on the welcome, lock and website covers.
 - **Paper is square, controls are round.** Anything with corners is something to read or write on. Anything round can be pressed. A place to type is a line on paper, not a frame.
 - **Her margin.** A day, a time or a number of minutes stands in one narrow column on the left, and words stand on the right. Today, My Pages and Discover share that column.
@@ -17,6 +19,22 @@ A chapter is not a tint on a form, it is the front of her book. Every main scree
 Core palette preserves the agreed direction: Midnight Plum `#2C2138`, Aurora Violet `#806BF2`, Coral Glow `#FF7F86`, Pearl `#FAF8FC`, Soft Graphite `#45414B`. A violet-to-coral gradient is decorative branding, not the default text background.
 
 **Accessibility correction:** white text on the original Aurora Violet is approximately 3.96:1, insufficient for ordinary small text under the normal-text WCAG AA criterion. Controls are Midnight Plum with white text, approximately 15.2:1 (Pearl-tinted `#F3EFF7` with plum text in dark mode), because one ink suits all ten covers and a violet button did not. Violet `#6852C7` (`#B59BFF` in dark mode) marks keyboard focus. Keep the original violet for accents/illustrations or use verified contrasting text. Source for criteria: [S11]. Ratios are calculated, not visually guessed.
+
+### Motion
+
+Movement shows what happened. It never asks for attention, never loops and never delays her.
+
+| What happens | What she sees | With reduced motion |
+|---|---|---|
+| A cover comes into view | The ink drifts and comes to rest within five seconds | Still |
+| She draws a finger over the ink | It is combed along and slowly lets go | Nothing |
+| She comes back from writing a Page | Its drop lands on the cover and its sheet slides into the stack | Both are there |
+| She picks a chapter | The new paper spreads from where the choice was made and pushes the old one off | It changes at once |
+| The book is opened or locked | The front board swings on its spine, 1.1 seconds to open and half a second to close. It takes no touches | No board |
+| She starts or opens a Page | A sheet comes up and lies flat | It is there |
+| She changes tab | The mark runs along the bar like a drop | It moves at once |
+
+Ink that moved by itself for longer than five seconds would need a pause button (WCAG 2.2.2) and would cost battery, so nothing is drawn once it rests. A device that needs more than 100 milliseconds for one picture, or cannot paint at all, gets still paper made by the same shader. Everything works the same there.
 
 ## 2. Tokens and components
 

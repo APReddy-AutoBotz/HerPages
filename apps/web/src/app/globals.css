@@ -3,6 +3,31 @@
 @font-face { font-family: "Anek Display"; font-display: swap; src: url("../fonts/AnekDisplay.woff2") format("woff2"); }
 @font-face { font-family: Tiro; font-display: swap; src: url("../fonts/TiroHers.woff2") format("woff2"); }
 
+/* Still marbled papers, drawn by the same shader as the moving one (packages/marble). */
+:root {
+  --paper-plain: url("../marble/plain.webp");
+  --paper-first-pages: url("../marble/first_pages.webp");
+  --paper-wonder: url("../marble/wonder.webp");
+  --paper-bloom: url("../marble/bloom.webp");
+  --paper-aura: url("../marble/aura.webp");
+  --paper-horizon: url("../marble/horizon.webp");
+  --paper-rise: url("../marble/rise.webp");
+  --paper-momentum: url("../marble/momentum.webp");
+  --paper-rooted: url("../marble/rooted.webp");
+  --paper-flourish: url("../marble/flourish.webp");
+  --paper-evergreen: url("../marble/evergreen.webp");
+  --edge-first-pages: url("../marble/small/first_pages.webp");
+  --edge-wonder: url("../marble/small/wonder.webp");
+  --edge-bloom: url("../marble/small/bloom.webp");
+  --edge-aura: url("../marble/small/aura.webp");
+  --edge-horizon: url("../marble/small/horizon.webp");
+  --edge-rise: url("../marble/small/rise.webp");
+  --edge-momentum: url("../marble/small/momentum.webp");
+  --edge-rooted: url("../marble/small/rooted.webp");
+  --edge-flourish: url("../marble/small/flourish.webp");
+  --edge-evergreen: url("../marble/small/evergreen.webp");
+}
+
 /* The site speaks in Anek. Her words, and the line that speaks for her, are in Tiro. Paper is square, controls are round. */
 *, *::before, *::after { box-sizing: border-box; }
 html { font: 400 106.25%/1.55 Anek, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Telugu", sans-serif; -webkit-text-size-adjust: 100%; }
@@ -25,8 +50,8 @@ header.site nav, footer.site nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem
 header.site nav a, footer.site nav a { color: inherit; padding: 0.7rem 0; }
 header.site, header.site .brand { color: var(--on-cover); }
 .brand { font: 400 1.7rem/1.2 "Anek Display", Anek, system-ui, sans-serif; text-decoration: none; padding: 0.5rem 0; }
-/* The coloured edge of the book, under every page's cover. */
-main::before { content: ""; display: block; height: 20px; margin: 0 calc(50% - 50vw); background: linear-gradient(90deg, transparent calc(100% - 14px), var(--background) 0), var(--life-bands); }
+/* A strip of the marbled paper, under every page's cover. */
+main::before { content: ""; display: block; height: 20px; margin: 0 calc(50% - 50vw); background: var(--paper) center / 430px; }
 main:has(.opening)::before { display: none; }
 footer.site { margin-top: 5rem; border-top: 6px solid var(--cover); color: var(--muted-text); }
 footer.site p { margin: 0; }
@@ -42,17 +67,23 @@ main > :not(.opening):first-child { margin-top: 3rem; }
 .plain-list li { margin-bottom: 0.6rem; padding-left: 0.25rem; }
 
 /* The opening is the front of a book. Turning to a chapter changes the cover, the paper and the index together. */
-.opening { position: relative; margin: 0 calc(50% - 50vw) clamp(3.5rem, 8vw, 6.5rem); padding: clamp(1.5rem, 4vw, 3.5rem) max(clamp(1rem, 4vw, 2.5rem), calc(50vw - 35.5rem)) clamp(2.5rem, 5vw, 4.5rem); background: var(--cover); color: var(--on-cover); display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
-.opening::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 156px; border-bottom: 6px solid var(--cover); background: linear-gradient(90deg, transparent calc(100% - 14px), var(--background) 0), repeating-linear-gradient(#fff0 0 2px, #fff5 0 3px), var(--life-edges); }
-.opening + * { margin-top: calc(156px + clamp(3.5rem, 8vw, 6.5rem)); }
+.opening { position: relative; margin: 0 calc(50% - 50vw) clamp(3.5rem, 8vw, 6.5rem); padding: clamp(1.5rem, 4vw, 3.5rem) max(clamp(1rem, 4vw, 2.5rem), calc(50vw - 35.5rem)) clamp(2.5rem, 5vw, 4.5rem); background: var(--cover) var(--paper) 0 0 / 430px; color: var(--on-cover); display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
+.opening::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 200px; border-bottom: 6px solid var(--cover); background: linear-gradient(90deg, transparent calc(100% - 14px), var(--background) 0), repeating-linear-gradient(#fff8 0 1px, #fff0 0 17px, #1d152866 0 20px), var(--life-edges); }
+.opening + * { margin-top: calc(200px + clamp(3.5rem, 8vw, 6.5rem)); }
 .opening h1 { font: 400 clamp(3.2rem, 7.4vw, 6rem)/0.98 Tiro, Georgia, serif; letter-spacing: -0.025em; margin-bottom: 0.4em; }
 .opening .lead { color: inherit; }
+.ink { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; touch-action: pan-y; }
+[data-ink] > .ink { opacity: 1; }
+.opening > :not(.ink) { position: relative; }
+/* Glass: the shader bends and melts the ink under it; this sheet of cover colour is what makes the words readable. */
+.glass { border-radius: 2.25rem; padding: clamp(1.4rem, 3vw, 2.6rem); background: color-mix(in srgb, var(--cover) var(--glass-still), transparent); }
+[data-ink] .glass { background: color-mix(in srgb, var(--cover) var(--glass), transparent); }
 .opening .aside { font-size: 0.94rem; max-width: 34rem; border-top: 1px solid currentColor; padding-top: 0.9rem; margin: 0; }
 .opening :focus-visible { outline-color: var(--on-cover); }
 .notebook { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; }
-.notebook legend { float: left; width: 100%; font-size: 0.94rem; margin-bottom: 0.6rem; padding: 0; }
+.notebook legend { float: left; width: fit-content; font-size: 0.94rem; margin-bottom: 0.7rem; padding: 0.45rem 1.1rem; border-radius: 2rem; background: color-mix(in srgb, var(--cover) 94%, transparent); }
 .leaves { grid-column: 1; grid-row: 2; display: grid; min-width: 0; }
-.leaf { position: relative; grid-area: 1 / 1; visibility: hidden; padding: 2.2rem clamp(1.3rem, 3.4vw, 2.6rem) 1.5rem; color: var(--text); background: var(--surface); min-height: 30rem; display: flex; flex-direction: column; }
+.leaf { position: relative; grid-area: 1 / 1; visibility: hidden; border-radius: 4px 0 0 4px; box-shadow: 0 2px 6px #1d152833, 0 40px 70px -30px #1d1528aa; padding: 2.2rem clamp(1.3rem, 3.4vw, 2.6rem) 1.5rem; color: var(--text); background: var(--surface); min-height: 30rem; display: flex; flex-direction: column; }
 .leaf .date { margin-bottom: 0.7rem; color: var(--muted-text); }
 .leaf h2 { font: 400 clamp(1.9rem, 3.4vw, 2.7rem)/1.12 Tiro, Georgia, serif; letter-spacing: -0.012em; margin-bottom: 0.5em; }
 .leaf .entry { font: 400 clamp(1.15rem, 1.7vw, 1.35rem)/1.7 Tiro, Georgia, serif; }
@@ -69,6 +100,7 @@ main > :not(.opening):first-child { margin-top: 3rem; }
 @media (prefers-reduced-motion: no-preference) {
   .opening, header.site { transition: background-color 380ms ease-out; }
   .tabs label { transition: margin-right 160ms ease-out; }
+  .ink { transition: opacity 400ms ease-out; }
 }
 @media (min-width: 60rem) {
   .opening ~ .reading { max-width: none; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 0 clamp(2rem, 5vw, 5rem); margin-bottom: 6rem; }

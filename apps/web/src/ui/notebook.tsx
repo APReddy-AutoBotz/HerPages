@@ -8,7 +8,7 @@ export function Notebook() {
       <div className="tabs">
         {CHAPTERS.map((chapter) => (
           <label key={chapter.id} data-chapter={chapter.id}>
-            <input type="radio" name="chapter" value={chapter.id} defaultChecked={chapter.id === "momentum"} />
+            <input type="radio" name="chapter" value={chapter.id} defaultChecked={chapter.id === "rise"} />
             <span>{chapter.label}</span>
           </label>
         ))}

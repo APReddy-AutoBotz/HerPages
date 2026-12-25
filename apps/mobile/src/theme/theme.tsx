@@ -21,6 +21,7 @@ const PLAIN = { accent1: "#806BF2", accent2: "#B9AEEF", warm: "#FF7F86", surface
 
 export interface Theme {
   colors: SemanticColors;
+  chapterId: ChapterId | null;
   /** Decoration only. Never use these behind text or as the sole meaning of a control. */
   chapter: { accent1: string; accent2: string; warm: string };
   /** The front of her book. Only `ink` may be written on `fill`; `mark` is for ribbons and milestones. */
@@ -49,6 +50,7 @@ export function buildTheme(prefs: Preferences, systemDark: boolean, systemReduce
   const palette = chapterPalette(prefs.chapter);
   return {
     colors: dark ? { ...semantic.dark } : { ...semantic.light, background: palette.surface },
+    chapterId: prefs.chapter,
     chapter: palette,
     cover: coverOf(prefs.chapter, dark),
     line: dark ? "#3A3446" : "#E6E0EB",

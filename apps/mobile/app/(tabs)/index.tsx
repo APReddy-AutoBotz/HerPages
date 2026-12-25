@@ -16,6 +16,8 @@ import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
 
 /** Enough to draw the thickness of the book; the exact count is asked for separately. */
 const BOOK_LIMIT = 200;
+/** Open ink above the greeting, where her Pages fall as drops. */
+const INK = 170;
 
 export default function Today() {
   const t = copy.today;
@@ -53,8 +55,9 @@ export default function Today() {
       <Txt variant="hersGreeting" tone="onCover">{t.hello(profile.name)}</Txt>
     </>
   );
-  if (!data) return <Screen tab cover={cover}><Loading /></Screen>;
+  if (!data) return <Screen tab marble={{ space: INK }} cover={cover}><Loading /></Screen>;
   const latest = data.pages[0];
+  const book = [...data.pages].reverse();
 
   const closing = (listings ?? []).filter((l) => data.saved.has(l.id) && listingState(l, now) === "closing_soon");
   const suggestion = suggestedChapter(age);
@@ -67,7 +70,7 @@ export default function Today() {
   const step = data.goal?.steps.find((s) => !s.doneAt);
 
   return (
-    <Screen tab cover={cover} underCover={<PageEdges pages={[...data.pages].reverse()} total={data.total} />}>
+    <Screen tab marble={{ space: INK, pages: book, total: data.total }} cover={cover} underCover={<PageEdges pages={book} total={data.total} onOpen={(id) => router.push(`/page/${id}`)} />}>
       <Paper>
         <Txt variant="hersTitle">{data.draft ? t.draft : t.prompt}</Txt>
         <RuledLines count={2} />

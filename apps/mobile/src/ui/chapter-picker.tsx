@@ -38,5 +38,5 @@ export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId
 
 const grid = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  option: { flexGrow: 1, flexBasis: 150, minHeight: 76, borderRadius: 3, padding: 10, flexDirection: "row", alignItems: "center", gap: 10 },
+  option: { flexGrow: 1, flexBasis: 150, minHeight: 84, borderRadius: 4, padding: 10, flexDirection: "row", alignItems: "center", gap: 10 },
 });

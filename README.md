@@ -36,7 +36,7 @@ services/api/           Fastify API
 services/worker/        Background jobs: deletion, expiry, notifications, check-ins
 supabase/               Service database migrations, backup and restore scripts, set-up notes
 packages/vault-*        The encrypted store on the phone, the encrypted copy, cloud backup
-packages/policy, domain, catalog, contracts, design-tokens, service-db, assistance
+packages/policy, domain, catalog, contracts, design-tokens, marble, service-db, assistance
 ```
 
 Try it (Node 22 or newer and pnpm; the website also needs PostgreSQL 16 installed, which it starts and throws away by itself):

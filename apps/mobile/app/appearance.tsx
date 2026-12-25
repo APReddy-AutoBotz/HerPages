@@ -11,7 +11,7 @@ export default function Appearance() {
   const { preferences, setPreferences, age } = useVault();
   const set = (change: Partial<Preferences>) => void setPreferences(change);
   return (
-    <Screen back title={t.title}>
+    <Screen back marble={{ space: 70 }} cover={<Txt variant="title" tone="onCover">{t.title}</Txt>}>
       <View style={{ gap: 10 }}>
         <Txt variant="heading">{t.text}</Txt>
         <ChipRow radio label={t.text}>

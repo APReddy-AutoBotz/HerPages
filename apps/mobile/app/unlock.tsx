@@ -16,13 +16,14 @@ export default function Unlock() {
   };
   return (
     <Screen
+      marble={{ space: 230, play: true }}
       cover={
-        <View style={{ gap: 18, paddingTop: 64 }}>
+        <View style={{ gap: 18, paddingVertical: 4 }}>
           <Txt variant="hersGreeting" tone="onCover" style={{ maxWidth: 300 }}>{copy.unlock.title}</Txt>
           <Button onCover label={copy.unlock.action} icon="lock" busy={state === "busy"} onPress={() => void tryUnlock()} />
         </View>
       }
-      underCover={<LifeEdges thickness={3} />}
+      underCover={<LifeEdges thickness={10} />}
     >
       {state === "failed" ? <Notice tone="info">{copy.unlock.failed}</Notice> : null}
       <RowLink icon="phone" label={copy.welcome.help} onPress={() => router.push("/help-now")} />

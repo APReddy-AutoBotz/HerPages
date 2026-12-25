@@ -56,7 +56,7 @@ export default function Discover() {
       <Switcher label={t.title} value={view} onChange={setView} options={VIEWS.map((id) => ({ id, label: t[id] }))} />
     </>
   );
-  if (!data || !listings) return <Screen tab cover={cover}><Loading /></Screen>;
+  if (!data || !listings) return <Screen tab marble={{ space: 70 }} cover={cover}><Loading /></Screen>;
 
   const prefs = { interests: data.interests, age };
   const filters = view === "saved" ? {} : { query, remoteOnly, freeOnly, ...(category ? { category } : {}) };
@@ -65,7 +65,7 @@ export default function Discover() {
   const activities = suggestActivities(DEMO_ACTIVITIES, prefs, data.choices);
 
   return (
-    <Screen tab cover={cover}>
+    <Screen tab marble={{ space: 70 }} cover={cover}>
       {data.interests.length === 0 ? <Notice tone="info" action={<Button kind="secondary" label={t.choose} onPress={() => router.push("/interests")} />}>{t.chooseBody}</Notice> : null}
 
       {view !== "activities" && state === "offline" ? <Notice tone="warning">{at ? copy.online.list.offline(dayOf(at)) : copy.online.list.offlineEmpty}</Notice> : null}

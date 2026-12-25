@@ -5,21 +5,28 @@ import { serviceSettings } from "@/account/settings";
 import { copy } from "@/copy";
 import { Button, CoverLink, RowLink, Screen, Txt } from "@/ui/kit";
 import { LifeEdges } from "@/ui/book";
+import { Glass } from "@/ui/marble";
 
 export default function Welcome() {
   const router = useRouter();
   const t = copy.welcome;
   return (
     <Screen
-      cover={
-        <View style={{ gap: 14 }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 16 }}>
-            <Txt variant="heading" plain tone="onCover">{brand.name}</Txt>
+      marble={{
+        space: 230,
+        play: true,
+        top: (
+          <>
+            <Glass radius={24} style={{ minHeight: 50, justifyContent: "center", paddingHorizontal: 18 }}><Txt variant="heading" plain tone="onCover">{brand.name}</Txt></Glass>
             <CoverLink icon="phone" label={t.help} onPress={() => router.push("/help-now")} />
-          </View>
-          <Txt variant="hersGreeting" tone="onCover" style={{ marginTop: 18, maxWidth: 300 }}>{t.title}</Txt>
+          </>
+        ),
+      }}
+      cover={
+        <View style={{ gap: 12, paddingVertical: 4 }}>
+          <Txt variant="hersGreeting" tone="onCover" style={{ maxWidth: 300 }}>{t.title}</Txt>
           <Txt tone="onCover">{t.intro}</Txt>
-          <Button onCover label={t.start} onPress={() => router.push("/setup")} style={{ marginTop: 14 }} />
+          <Button onCover label={t.start} onPress={() => router.push("/setup")} style={{ marginTop: 6 }} />
           <Txt variant="small" tone="onCover">{t.startHint}</Txt>
         </View>
       }

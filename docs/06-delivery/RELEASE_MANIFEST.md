@@ -53,7 +53,7 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 
 | Check | Result |
 |---|---|
-| Unit and database tests | 432: policy 20, domain 23, phone app 25, design 6, contracts 7, catalog 12, AI helper 48, vault 63 (native 33, core 14, copy 12, backup 4), database 144, API 66, worker 18, documents validator separately |
+| Unit and database tests | 459: policy 20, domain 23, phone app 25, design 6, marbling 27, contracts 7, catalog 12, AI helper 48, vault 63 (native 33, core 14, copy 12, backup 4), database 144, API 66, worker 18, documents validator separately |
 | Browser journeys | 20 on the phone demo, 13 on the phone app with the real API and PostgreSQL, 14 on the website with the real API and PostgreSQL |
 | Android | Twelve steps on an Android 14 emulator, offline, reminders included, on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598), which keeps the installable file for 30 days) |
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |

@@ -46,13 +46,14 @@ export default function MyPages() {
   return (
     <Screen
       tab
+      marble={{ space: 70 }}
       cover={
         <>
           <Txt variant="display" tone="onCover">{t.title}</Txt>
           <Txt tone="onCover" live>{shown && shown.everything > 0 ? t.count(shown.total) : " "}</Txt>
         </>
       }
-      underCover={shown ? <PageEdges pages={[...shown.book].reverse()} total={shown.everything} /> : undefined}
+      underCover={shown ? <PageEdges pages={[...shown.book].reverse()} total={shown.everything} onOpen={(id) => router.push(`/page/${id}`)} /> : undefined}
       footer={shown && shown.everything > 0 ? <Button icon="pen" label={t.add} onPress={() => router.push("/page/new")} /> : undefined}
     >
       {!shown ? <Loading /> : shown.everything === 0 ? (

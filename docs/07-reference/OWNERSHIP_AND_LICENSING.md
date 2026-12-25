@@ -12,6 +12,7 @@ Third-party libraries, fonts, icons, photographs, illustrations, training data a
 |---|---|---|---|
 | Anek Latin | Ek Type, from the `google/fonts` repository | SIL Open Font License 1.1, no reserved font name | Fixed weights and widths taken from the variable font, unused letters removed, files renamed `AnekText`, `AnekTextBold` and `AnekDisplay` |
 | Tiro Telugu, regular and italic | Tiro Typeworks, from the `google/fonts` repository | SIL Open Font License 1.1, no reserved font name | Unused letters removed, files renamed `TiroHers` and `TiroHersItalic` |
+| Marbled papers | Drawn for HerPages by its own shader in `packages/marble`, from the published mathematics of marbling (Lu, Jaffer, Jin, Zhao and Mao, 2012) | HerPages | No artwork, photograph or code of others was used |
 
 The license texts are beside the files in `apps/mobile/assets/fonts` and `apps/web/src/fonts`. The license allows bundling in a sold product, but not selling the fonts by themselves.
 
