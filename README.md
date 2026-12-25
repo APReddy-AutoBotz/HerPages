@@ -27,23 +27,26 @@ The [documentation index](docs/README.md) lists the full pack. [STATUS.md](docs/
 
 ## Current implementation state
 
-HP-002 establishes a pnpm monorepo with:
+The planned stages are built and tested with made-up content. Nothing is hosted, every feature that needs a specialist's approval is switched off, and no real personal data may be used yet. [STATUS.md](docs/06-delivery/STATUS.md) says what was proved and what was not; the [release manifest](docs/06-delivery/RELEASE_MANIFEST.md) lists it in one place.
 
 ```text
-apps/mobile/          React Native + Expo SDK 57 shell
-apps/web/             Website: public opportunities, organization workspace, editors' desk
-packages/vault-backup/  Encrypted cloud backup and adding phones, the phone part
-services/api/         Fastify API: identity, consent, catalog, applications, privacy
-services/worker/      Background jobs: deletion, expiry, notifications
-supabase/             Service database migrations and set-up notes
-packages/contracts/   typed/validated contracts
-packages/design-tokens/
-packages/domain/
-packages/policy/
-packages/vault-port/  interfaces only; no crypto implementation yet
+apps/mobile/            The phone app (React Native + Expo): private Pages, goals, Discover, Help
+apps/web/               Website: public opportunities, organization workspace, editors, moderators, operations
+services/api/           Fastify API
+services/worker/        Background jobs: deletion, expiry, notifications, check-ins
+supabase/               Service database migrations, backup and restore scripts, set-up notes
+packages/vault-*        The encrypted store on the phone, the encrypted copy, cloud backup
+packages/policy, domain, catalog, contracts, design-tokens, service-db, assistance
 ```
 
-The HP-002 workspace was manually transferred once and accidentally nested under `/project/`; the repair branch flattens the source tree back to repository root and removes transfer-only artifacts. See [repository repair note](docs/06-delivery/REPOSITORY_REPAIR.md). Fresh GitHub/fresh-checkout verification is required before HP-003 starts.
+Try it (Node 22 or newer and pnpm; the website also needs PostgreSQL 16 installed, which it starts and throws away by itself):
+
+```sh
+pnpm install --frozen-lockfile
+pnpm typecheck && pnpm test && pnpm build
+pnpm --filter @herpages/mobile web     # the phone app's demo in a browser
+pnpm --filter @herpages/web demo       # the website with invented organizations and listings
+```
 
 ## Product promise
 
@@ -109,7 +112,7 @@ The same database is not copied indiscriminately into the cloud. Local vault con
 
 **Bolt is temporary acceleration; GitHub is ownership; Codex is continuity.** The promotional period does not define product scope or justify bypassing security. Use synthetic data in builder environments. Prove the native vault and clean-room handover before depending on generated UI.
 
-The next engineering step after fresh HP-002 verification is **HP-003 — native encryption/key/recovery feasibility spike**. Do not start HP-003 from a loose file copy or a web-only environment pretending to prove native security.
+What has to happen before anyone real can use it is in [STATUS.md](docs/06-delivery/STATUS.md#next-implementation-work).
 
 ## Validate documentation
 
@@ -118,7 +121,7 @@ python3 scripts/validate_docs.py
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
 ```
 
-Application checks, when dependencies are installed, are defined by the root workspace scripts. The documentation validator is **not** an application test suite, native security audit or legal review.
+The documentation validator is **not** an application test suite, native security audit or legal review.
 
 ## Collaboration and security
 

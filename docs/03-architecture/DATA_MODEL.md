@@ -39,6 +39,7 @@ SQLite foreign keys, transactions and parameterized queries are required. Local 
 | deletion_jobs | request_id, actor_id, class, status, hold_reason, completed_at | Authorization and legal holds rechecked; retries idempotent |
 | entitlements | id, payer_principal_id, beneficiary_ref, provider, receipt_ref, state, expiry | Billing beneficiary is not vault ownership |
 | notification_tokens | id, principal_id, device_id, encrypted_token, purpose, revoked_at | Private; delete/revoke on signout and account deletion as appropriate |
+| staff_roles | principal_id, role, expires_at, revoked_at | `editor`, `org_verifier`, `moderator`, `privacy`, `operations`; given by the owner for at most 180 days |
 | audit_events | event_id, actor_ref, action_code, resource_ref, result, policy_version, occurred_at | Redacted metadata; no vault content or full request bodies |
 
 Birth-date proof, guardian verification and identity evidence are high-risk. Prefer an auditable provider reference/attestation over retaining a raw identity document. The precise data needed and retention are open legal/security decisions, not permission to store everything.
