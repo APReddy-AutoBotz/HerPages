@@ -24,7 +24,10 @@ export class SqlCipherAdapter implements VaultDatabase {
   private openState: "closed" | "opening" | "open" | "blocked" = "closed";
   private keyApplied = false;
 
-  constructor(private readonly loadSqlite: SqliteLoader = defaultLoader) {}
+  constructor(
+    private readonly loadSqlite: SqliteLoader = defaultLoader,
+    private readonly databaseName: string = SqlCipherAdapter.DATABASE_NAME,
+  ) {}
 
   async open(dbKey: Uint8Array): Promise<void> {
     if (dbKey.length !== 32) throw new SqlCipherUnavailableError("SQLCipher raw key must be exactly 32 bytes");
@@ -34,7 +37,7 @@ export class SqlCipherAdapter implements VaultDatabase {
 
     try {
       const mod = await this.loadSqlite();
-      opened = await mod.openDatabaseAsync(SqlCipherAdapter.DATABASE_NAME);
+      opened = await mod.openDatabaseAsync(this.databaseName);
       this.db = opened;
 
       const keyHex = bytesToHex(dbKey);

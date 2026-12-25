@@ -1,3 +1,4 @@
+import type { PhotoFiles } from "@herpages/vault-archive";
 import type { VaultDatabase } from "@herpages/vault-port";
 
 export type VaultPresence = "none" | "present" | "key_missing";
@@ -10,8 +11,15 @@ export interface VaultBackend {
   create(): Promise<VaultDatabase>;
   /** Resolves null when the person cancels or fails the device check. */
   unlock(prompt: string): Promise<VaultDatabase | null>;
-  /** Deletes the database first, then its key. */
+  /**
+   * Fills a separate new vault and makes it the real one only if `fill` succeeds.
+   * On failure nothing is kept. Refuses to run when a vault already exists.
+   */
+  restore(fill: (db: VaultDatabase) => Promise<void>): Promise<VaultDatabase>;
+  /** Encrypted photo files. */
+  photos: PhotoFiles;
+  /** Deletes the photos and database first, then the key. */
   destroy(): Promise<void>;
 }
 
-export { deviceBackend, openSampleDatabase } from "./backend.web";
+export { deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend.web";

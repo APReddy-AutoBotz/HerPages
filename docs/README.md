@@ -41,6 +41,7 @@ Owner/product: charter → research → PRD → lifecycle → roadmap → open d
 - [Privacy and data lifecycle](04-trust/PRIVACY_AND_DATA_LIFECYCLE.md).
 - [Encryption and key management](04-trust/ENCRYPTION_KEY_MANAGEMENT.md).
 - [Sync and recovery](04-trust/SYNC_AND_RECOVERY.md).
+- [Encrypted copy format](04-trust/ARCHIVE_FORMAT.md).
 - [Consent and age assurance](04-trust/CONSENT_AND_AGE_ASSURANCE.md).
 - [Child safety and community](04-trust/CHILD_SAFETY_AND_COMMUNITY.md).
 - [Safety assistance](04-trust/SAFETY_ASSISTANCE.md).

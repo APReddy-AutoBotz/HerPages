@@ -9,6 +9,14 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/crypto/node-aead.ts",
+      "default": "./src/crypto/node-aead.ts"
+    },
+    "./crypto": {
+      "types": "./src/portable-crypto.ts",
+      "default": "./src/portable-crypto.ts"
     }
   },
   "scripts": {
@@ -27,9 +35,15 @@
     "expo-sqlite": "~57.0.0"
   },
   "peerDependenciesMeta": {
-    "expo-crypto": { "optional": true },
-    "expo-secure-store": { "optional": true },
-    "expo-sqlite": { "optional": true }
+    "expo-crypto": {
+      "optional": true
+    },
+    "expo-secure-store": {
+      "optional": true
+    },
+    "expo-sqlite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

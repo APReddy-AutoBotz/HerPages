@@ -21,6 +21,7 @@ export default function Welcome() {
       </View>
       <View>
         <RowLink label={t.guardian} detail={t.guardianHint} onPress={() => router.push("/guardian")} />
+        <RowLink label={copy.openCopy.link} detail={copy.openCopy.linkHint} onPress={() => router.push("/open-copy")} />
         <RowLink label={t.sample} detail={t.sampleHint} onPress={() => router.push("/sample")} />
         <RowLink icon="phone" label={t.help} onPress={() => router.push("/help-now")} />
       </View>

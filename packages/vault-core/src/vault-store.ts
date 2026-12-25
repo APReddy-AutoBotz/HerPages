@@ -1,6 +1,7 @@
 import { isValidTime, parseCivilDate, type CivilDate, type RoutineRule } from "@herpages/domain";
 import type { VaultDatabase } from "@herpages/vault-port";
-import { migrate } from "./schema.js";
+import { insertRows, readTable, type PortableRow, type PortableTable } from "./portable.js";
+import { currentVersion, migrate } from "./schema.js";
 import {
   StaleRevisionError,
   ValidationError,
@@ -9,6 +10,7 @@ import {
   type Goal,
   type GoalInput,
   type GoalStatus,
+  type Media,
   type Page,
   type PageFilter,
   type PageInput,
@@ -17,7 +19,7 @@ import {
   type SavedOpportunity,
 } from "./types.js";
 
-export const LIMITS = { title: 200, body: 100_000, tags: 12, tag: 40, goalTitle: 200, steps: 20 } as const;
+export const LIMITS = { title: 200, body: 100_000, tags: 12, tag: 40, goalTitle: 200, steps: 20, photos: 10, altText: 500 } as const;
 
 export interface VaultStoreDeps {
   newId: () => string;
@@ -70,7 +72,8 @@ export class VaultStore {
   private constructor(
     private readonly db: VaultDatabase,
     private readonly deps: VaultStoreDeps,
-    private readonly personalCollectionId: string,
+    /** Names this vault inside authenticated data. Not a secret. */
+    readonly personalCollectionId: string,
   ) {}
 
   static async open(db: VaultDatabase, deps: VaultStoreDeps): Promise<VaultStore> {
@@ -87,6 +90,36 @@ export class VaultStore {
       ]);
     }
     return new VaultStore(db, deps, collectionId);
+  }
+
+  /**
+   * Fills an empty database from an archive in one transaction, then upgrades it.
+   * If anything fails the caller must delete the database file.
+   */
+  static async restore(
+    db: VaultDatabase,
+    deps: VaultStoreDeps,
+    schemaVersion: number,
+    work: (insert: (table: string, rows: unknown) => Promise<void>) => Promise<void>,
+  ): Promise<VaultStore> {
+    if ((await currentVersion(db)) !== 0) throw new Error("Restore needs an empty database");
+    await migrate(db, schemaVersion);
+    await db.execute("BEGIN IMMEDIATE");
+    try {
+      await work((table, rows) => insertRows(db, table, rows));
+      const broken = await db.query("PRAGMA foreign_key_check");
+      if (broken.length > 0) throw new Error("Archive records do not fit together");
+      await db.execute("COMMIT");
+    } catch (error) {
+      await db.execute("ROLLBACK").catch(() => undefined);
+      throw error;
+    }
+    return VaultStore.open(db, deps);
+  }
+
+  /** A consistent copy of every portable table. Writes wait until `work` finishes. */
+  snapshot<T>(work: (rows: (table: PortableTable) => AsyncGenerator<PortableRow[]>) => Promise<T>): Promise<T> {
+    return this.transaction(() => work((table) => readTable(this.db, table)));
   }
 
   private enqueue<T>(work: () => Promise<T>): Promise<T> {
@@ -120,6 +153,19 @@ export class VaultStore {
   /** Waits for queued work, then closes the database. */
   close(): Promise<void> {
     return this.enqueue(() => this.db.close());
+  }
+
+  // Device-only records: key material and receipts. Never part of an archive.
+
+  async getMeta<T>(key: string): Promise<T | null> {
+    const rows = await this.read<{ value: string }>("SELECT value FROM vault_meta WHERE key = ?", [key]);
+    return rows[0] ? (JSON.parse(rows[0].value) as T) : null;
+  }
+
+  async setMeta(key: string, value: unknown): Promise<void> {
+    await this.enqueue(() =>
+      this.db.execute("INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [key, JSON.stringify(value)]),
+    );
   }
 
   // Settings
@@ -252,6 +298,45 @@ export class VaultStore {
 
   async discardDraft(id: string): Promise<void> {
     await this.enqueue(() => this.db.execute("DELETE FROM drafts WHERE draft_id = ?", [id]));
+  }
+
+  // Photos. The encrypted file is written first and deleted last, so a crash can
+  // leave an unreadable leftover file but never a Page pointing at nothing.
+
+  async addMedia(media: Omit<Media, "createdAt">): Promise<Media> {
+    const altText = media.altText.trim();
+    if (altText.length > LIMITS.altText) throw new ValidationError("altText", "too_long");
+    const createdAt = this.stamp();
+    await this.transaction(async () => {
+      const rows = await this.db.query<{ total: number }>("SELECT count(*) AS total FROM media WHERE page_id = ?", [media.pageId]);
+      if (Number(rows[0]?.total ?? 0) >= LIMITS.photos) throw new ValidationError("photo", "too_many");
+      await this.db.execute(
+        "INSERT INTO media (media_id, page_id, file_name, data_key, mime_type, byte_length, alt_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [media.id, media.pageId, media.fileName, media.dataKey, media.mimeType, media.byteLength, altText, createdAt],
+      );
+    });
+    return { ...media, altText, createdAt };
+  }
+
+  async listMedia(pageId: string | null): Promise<Media[]> {
+    const rows = await this.read<Record<string, string | number>>(
+      `SELECT * FROM media ${pageId === null ? "" : "WHERE page_id = ?"} ORDER BY created_at, media_id`,
+      pageId === null ? [] : [pageId],
+    );
+    return rows.map((row) => ({
+      id: String(row.media_id),
+      pageId: String(row.page_id),
+      fileName: String(row.file_name),
+      dataKey: String(row.data_key),
+      mimeType: String(row.mime_type),
+      byteLength: Number(row.byte_length),
+      altText: String(row.alt_text),
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async deleteMedia(id: string): Promise<void> {
+    await this.enqueue(() => this.db.execute("DELETE FROM media WHERE media_id = ?", [id]));
   }
 
   // Interests

@@ -1,4 +1,5 @@
 import { ageOn, civilDateOf, type CivilDate } from "@herpages/domain";
+import { PhotoVault, restoreArchive, type ArchiveSummary, type PhotoFiles } from "@herpages/vault-archive";
 import { UnsupportedSchemaError, VaultStore } from "@herpages/vault-core";
 import * as Crypto from "expo-crypto";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -6,10 +7,13 @@ import { AppState } from "react-native";
 import { copy } from "@/copy";
 import { DEFAULT_PREFERENCES, ThemeProvider, type Preferences } from "@/theme/theme";
 import { fillWithSampleData, suggestedChapter, type Persona } from "@/features/personas";
-import { deviceBackend, openSampleDatabase } from "./backend";
+import { ExpoCryptoAeadProvider } from "@herpages/vault-native/crypto";
+import { deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend";
 
 /** Being away longer than this locks the vault again. */
 const LOCK_AFTER_MS = 60_000;
+/** Choosing a photo or a folder happens in another app and can take a while. */
+const LOCK_AFTER_PICKER_MS = 5 * 60_000;
 
 export interface Profile {
   name: string;
@@ -39,30 +43,41 @@ interface VaultState {
   destroy(): Promise<void>;
   setProfile(profile: Profile): Promise<void>;
   setPreferences(change: Partial<Preferences>): Promise<void>;
+  /** Fills this device from an encrypted copy. Throws and keeps nothing if it cannot be read completely. */
+  restore(lines: AsyncIterable<string>, words: string): Promise<ArchiveSummary>;
+  /** Runs work that sends the person to a system picker, without locking behind them. */
+  withPicker<T>(work: () => Promise<T>): Promise<T>;
 }
 
 const Context = createContext<VaultState | null>(null);
-const StoreContext = createContext<{ store: VaultStore | null; changed: () => void }>({ store: null, changed: () => undefined });
+interface OpenVault {
+  store: VaultStore;
+  photos: PhotoVault;
+  photoFiles: PhotoFiles;
+}
 
-const deps = { newId: () => Crypto.randomUUID(), now: () => new Date() };
+const StoreContext = createContext<{ open: OpenVault | null; changed: () => void }>({ open: null, changed: () => undefined });
+
+export const deps = { newId: () => Crypto.randomUUID(), now: () => new Date(), aead: new ExpoCryptoAeadProvider() };
 const NO_PROFILE: Profile = { name: "", birthDate: null };
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<VaultStatus>("loading");
   const [blocked, setBlocked] = useState<BlockedReason | null>(null);
-  const [store, setStore] = useState<VaultStore | null>(null);
+  const [open, setOpen] = useState<OpenVault | null>(null);
   const [persona, setPersona] = useState<Persona | null>(null);
   const [profile, setProfileState] = useState<Profile>(NO_PROFILE);
   const [preferences, setPreferencesState] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const storeRef = useRef<VaultStore | null>(null);
+  const pickerOpen = useRef(false);
   const personaRef = useRef<Persona | null>(null);
-  storeRef.current = store;
+  storeRef.current = open?.store ?? null;
   personaRef.current = persona;
 
   const settle = useCallback(async () => {
-    setStore(null);
+    setOpen(null);
     setPersona(null);
     setProfileState(NO_PROFILE);
     setPreferencesState(DEFAULT_PREFERENCES);
@@ -78,10 +93,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => void settle(), [settle]);
 
-  const adopt = useCallback(async (next: VaultStore) => {
+  const adopt = useCallback(async (next: VaultStore, photoFiles: PhotoFiles = deviceBackend.photos) => {
+    const photos = new PhotoVault(next, photoFiles, deps.aead, deps.newId);
+    // Leftovers are unreadable already, so failing to clear them must not keep anyone out.
+    await photos.sweep().catch(() => 0);
     setProfileState((await next.getSetting<Profile>("profile")) ?? NO_PROFILE);
     setPreferencesState({ ...DEFAULT_PREFERENCES, ...(await next.getSetting<Preferences>("preferences")) });
-    setStore(next);
+    setOpen({ store: next, photos, photoFiles });
     setStatus("open");
   }, []);
 
@@ -96,7 +114,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     let leftAt: number | null = null;
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
-        if (leftAt !== null && Date.now() - leftAt > LOCK_AFTER_MS && storeRef.current && !personaRef.current) void lock();
+        if (leftAt !== null && Date.now() - leftAt > (pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS) && storeRef.current && !personaRef.current) void lock();
         leftAt = null;
       } else {
         leftAt ??= Date.now();
@@ -139,7 +157,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       async startSample(next) {
         const sample = await VaultStore.open(await openSampleDatabase(), deps);
         await fillWithSampleData(sample, next, civilDateOf(new Date()));
-        await adopt(sample);
+        await adopt(sample, new MemoryPhotoFiles());
         setPersona(next);
       },
       async leaveSample() {
@@ -150,6 +168,23 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         await storeRef.current?.close();
         await deviceBackend.destroy();
         await settle();
+      },
+      async restore(lines, words) {
+        let summary: ArchiveSummary | null = null;
+        const db = await deviceBackend.restore(async (target) => {
+          summary = (await restoreArchive(lines, words, { db: target, photos: deviceBackend.photos }, deps)).summary;
+        });
+        await adopt(await VaultStore.open(db, deps));
+        if (!summary) throw new Error("Restore finished without a summary");
+        return summary;
+      },
+      async withPicker(work) {
+        pickerOpen.current = true;
+        try {
+          return await work();
+        } finally {
+          pickerOpen.current = false;
+        }
       },
       async setProfile(next) {
         await storeRef.current?.setSetting("profile", next);
@@ -163,7 +198,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     }),
     [status, blocked, persona, profile, preferences, version, adopt, lock, settle],
   );
-  const storeValue = useMemo(() => ({ store, changed }), [store, changed]);
+  const storeValue = useMemo(() => ({ open, changed }), [open, changed]);
 
   return (
     <Context.Provider value={value}>
@@ -182,22 +217,22 @@ export function useVault(): VaultState {
 
 /** For writes. Call `run` so every screen refreshes afterwards. */
 export function useStore() {
-  const { store, changed } = useContext(StoreContext);
+  const { open, changed } = useContext(StoreContext);
   const run = useCallback(
-    async <T,>(work: (store: VaultStore) => Promise<T>): Promise<T> => {
-      if (!store) throw new Error("The vault is locked");
-      const result = await work(store);
+    async <T,>(work: (store: VaultStore, vault: OpenVault) => Promise<T>): Promise<T> => {
+      if (!open) throw new Error("The vault is locked");
+      const result = await work(open.store, open);
       changed();
       return result;
     },
-    [store, changed],
+    [open, changed],
   );
-  return { store, run };
+  return { store: open?.store ?? null, photos: open?.photos ?? null, run };
 }
 
 /** Loads private data and reloads it after writes. `undefined` means still loading. */
 export function useVaultData<T>(load: (store: VaultStore) => Promise<T>, key: string): T | undefined {
-  const { store } = useContext(StoreContext);
+  const store = useContext(StoreContext).open?.store;
   const { version } = useVault();
   const [state, setState] = useState<{ key: string; data: T } | undefined>(undefined);
   const loadRef = useRef(load);

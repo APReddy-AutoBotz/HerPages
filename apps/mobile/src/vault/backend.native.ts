@@ -1,29 +1,79 @@
+import type { PhotoFiles } from "@herpages/vault-archive";
 import { SecureStoreAdapter, SqlCipherAdapter, KEY_LENGTH } from "@herpages/vault-native";
 import type { VaultDatabase } from "@herpages/vault-port";
 import * as Crypto from "expo-crypto";
-import { File } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as LocalAuthentication from "expo-local-authentication";
 import { defaultDatabaseDirectory, deleteDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
 import type { VaultBackend, VaultPresence } from "./backend";
+import { MemoryPhotoFiles } from "./memory-photo-files";
 
+export { MemoryPhotoFiles };
 export type { VaultBackend, VaultPresence } from "./backend";
 
 const DB_NAME = SqlCipherAdapter.DATABASE_NAME;
 const DB_KEY = "herpages_vault_db_key";
 
-function databaseFileExists(): boolean {
+const STAGING_NAME = "herpages_restore.db";
+
+function databaseFile(name: string): File {
   const directory = String(defaultDatabaseDirectory);
-  const uri = directory.startsWith("file://") ? directory : `file://${directory}`;
-  return new File(`${uri}/${DB_NAME}`).exists;
+  return new File(`${directory.startsWith("file://") ? directory : `file://${directory}`}/${name}`);
+}
+
+async function deleteDatabase(name: string): Promise<void> {
+  if (databaseFile(name).exists) await deleteDatabaseAsync(name);
+}
+
+/** Picker and image tools leave readable copies in the cache. None may outlive its import. */
+function clearTemporaryFiles(): void {
+  for (const name of ["ImagePicker", "ImageManipulator", "encrypted-copies"]) {
+    const directory = new Directory(Paths.cache, name);
+    if (directory.exists) directory.delete();
+  }
+}
+
+class DevicePhotoFiles implements PhotoFiles {
+  private readonly directory = new Directory(Paths.document, "photos");
+
+  private file(name: string): File {
+    if (!/^[0-9a-f-]{36}\.photo$/.test(name)) throw new Error("Unexpected photo file name");
+    return new File(this.directory, name);
+  }
+
+  async write(name: string, bytes: Uint8Array): Promise<void> {
+    this.directory.create({ intermediates: true, idempotent: true });
+    this.file(name).write(bytes);
+  }
+
+  async read(name: string): Promise<Uint8Array> {
+    return this.file(name).bytes();
+  }
+
+  async remove(name: string): Promise<void> {
+    const file = this.file(name);
+    if (file.exists) file.delete();
+  }
+
+  async list(): Promise<string[]> {
+    return this.directory.exists ? this.directory.list().map((entry) => entry.name) : [];
+  }
+
+  clear(): void {
+    if (this.directory.exists) this.directory.delete();
+  }
 }
 
 class EncryptedDeviceBackend implements VaultBackend {
   readonly kind = "encrypted_device" as const;
+  readonly photos = new DevicePhotoFiles();
   private readonly keys = new SecureStoreAdapter();
 
   async presence(): Promise<VaultPresence> {
+    clearTemporaryFiles();
+    await deleteDatabase(STAGING_NAME);
     const key = await this.keys.retrieve(DB_KEY);
-    const hasFile = databaseFileExists();
+    const hasFile = databaseFile(DB_NAME).exists;
     key?.fill(0);
     if (key && hasFile) return "present";
     // A database without its key is unreadable. Say so; never delete it silently.
@@ -62,8 +112,37 @@ class EncryptedDeviceBackend implements VaultBackend {
     }
   }
 
+  /**
+   * The key is stored before the finished database takes its final name, so
+   * every crash point leaves either no vault or a complete, readable one.
+   */
+  async restore(fill: (db: VaultDatabase) => Promise<void>): Promise<VaultDatabase> {
+    if ((await this.presence()) !== "none") throw new Error("A vault already exists on this device");
+    this.photos.clear();
+    const key = await Crypto.getRandomBytesAsync(KEY_LENGTH);
+    const staging = new SqlCipherAdapter(undefined, STAGING_NAME);
+    try {
+      await staging.open(key);
+      await fill(staging);
+      await staging.close();
+      await this.keys.store(DB_KEY, key);
+      databaseFile(STAGING_NAME).rename(DB_NAME);
+      const db = new SqlCipherAdapter();
+      await db.open(key);
+      return db;
+    } catch (error) {
+      await staging.close().catch(() => undefined);
+      await deleteDatabase(STAGING_NAME);
+      this.photos.clear();
+      throw error;
+    } finally {
+      key.fill(0);
+    }
+  }
+
   async destroy(): Promise<void> {
-    if (databaseFileExists()) await deleteDatabaseAsync(DB_NAME);
+    this.photos.clear();
+    await deleteDatabase(DB_NAME);
     await this.keys.delete(DB_KEY);
   }
 }

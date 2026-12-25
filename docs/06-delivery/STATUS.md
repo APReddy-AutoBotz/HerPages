@@ -7,7 +7,8 @@
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
 | Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; native device tests NOT RUN | No | No |
 | Cloud account/consent/backup | Yes | No | No | No | No |
-| Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, 16 browser journeys, automated accessibility checks; phone run NOT DONE | No | No |
+| Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks; phone run NOT DONE | No | No |
+| Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys; phone run NOT DONE; cryptography review NOT DONE | No | No |
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
 | Lifecycle/capability engine (HP-004) | Yes | Yes — portable policy + state machines | Vitest golden-policy cases; docs validator | No | No |
 | Editorial catalog and partner workflows (HP-011, HP-016) | Yes | No | No | No | No |
@@ -34,6 +35,12 @@ Limits that must stay visible:
 - Text is English only. Telugu needs a person to review it (FR-060).
 - Routines appear in the app only; there are no phone notifications.
 - Automated accessibility checks do not replace a screen-reader session with real users.
+
+## Stage 3, 2026-12-25
+
+**Requirements:** FR-004, FR-006, FR-007, and the local half of FR-009.
+
+A person can write down 24 recovery words, prove it, save one encrypted file with everything in it, check that file, and open it on a clean install. Photos are redrawn as new JPEGs, which removes the place and camera details, then encrypted with a key of their own. Temporary picker files are deleted after use and again at the next start. The format is documented in [ARCHIVE_FORMAT.md](../04-trust/ARCHIVE_FORMAT.md).
 
 Run it: `pnpm --filter @herpages/mobile build`, then `pnpm --filter @herpages/mobile test:journeys`.
 
@@ -94,7 +101,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-Stage 3 of the [implementation plan](IMPLEMENTATION_PLAN.md): encrypted archive, recovery key, restore and encrypted photos. HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; it does not provision Supabase, wire server enforcement, or enable any restricted capability. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
+Stage 4 of the [implementation plan](IMPLEMENTATION_PLAN.md): the Android build, journeys on an emulator, and inspection of the files it leaves on disk. HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; it does not provision Supabase, wire server enforcement, or enable any restricted capability. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
 
 ## Important unresolved decisions
 

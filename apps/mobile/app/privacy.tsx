@@ -1,12 +1,14 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy } from "@/copy";
 import { ConfirmDelete } from "@/ui/confirm-delete";
-import { Button, Loading, Screen, Txt } from "@/ui/kit";
+import { Button, Loading, RowLink, Screen, Txt } from "@/ui/kit";
 import { useVault, useVaultData } from "@/vault/vault-provider";
 
 export default function Privacy() {
   const t = copy.privacy;
+  const router = useRouter();
   const { storageKind, destroy, persona, leaveSample } = useVault();
   const count = useVaultData((store) => store.countPages(), "count");
   const [asking, setAsking] = useState(false);
@@ -26,6 +28,7 @@ export default function Privacy() {
           <Txt>{body}</Txt>
         </View>
       ))}
+      <RowLink label={t.copies} detail={t.copiesHint} onPress={() => router.push("/encrypted-copy")} />
       <Button kind="danger" label={t.deleteAll} onPress={() => setAsking(true)} style={{ marginTop: 12 }} />
       <ConfirmDelete open={asking} title={t.deleteTitle} body={t.deleteBody} onClose={() => setAsking(false)} onConfirm={persona ? leaveSample : destroy} />
     </Screen>

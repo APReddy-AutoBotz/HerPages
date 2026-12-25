@@ -23,6 +23,19 @@ export interface Draft {
   updatedAt: string;
 }
 
+/** A photo attached to a Page. The bytes live in their own encrypted file. */
+export interface Media {
+  id: string;
+  pageId: string;
+  fileName: string;
+  /** Hex key for this one file. The encrypted database is what protects it. */
+  dataKey: string;
+  mimeType: string;
+  byteLength: number;
+  altText: string;
+  createdAt: string;
+}
+
 export interface PageFilter {
   query?: string;
   tag?: string;

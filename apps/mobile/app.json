@@ -48,6 +48,14 @@
         {
           "faceIDPermission": "Unlock your Pages with Face ID"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo to add to a Page",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ]
   }

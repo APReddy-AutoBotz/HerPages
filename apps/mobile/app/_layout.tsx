@@ -43,10 +43,12 @@ function Navigator() {
           <Stack.Screen name="profile" options={{ title: copy.profile.title }} />
           <Stack.Screen name="appearance" options={{ title: copy.appearance.title }} />
           <Stack.Screen name="privacy" options={{ title: copy.privacy.title }} />
+          <Stack.Screen name="encrypted-copy" options={{ title: copy.copies.title }} />
         </Stack.Protected>
         <Stack.Protected guard={status === "new"}>
           <Stack.Screen name="welcome" options={{ title: "HerPages" }} />
           <Stack.Screen name="setup" options={{ title: copy.setup.aboutTitle }} />
+          <Stack.Screen name="open-copy" options={{ title: copy.openCopy.title }} />
         </Stack.Protected>
         <Stack.Protected guard={status === "locked"}>
           <Stack.Screen name="unlock" options={{ title: copy.unlock.title }} />
