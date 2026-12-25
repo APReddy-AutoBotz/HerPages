@@ -1,6 +1,6 @@
 # Implementation backlog
 
-**Progress:** HP-001 is complete. HP-002 is implemented and fresh-checkout CI verified. HP-003 has a corrected portable feasibility implementation with GitHub CI evidence; real Android/iOS verification and independent cryptographic review remain outstanding, so G2 is **NOT PASSED**. HP-004 onward are not started unless explicitly recorded otherwise. Completion requires code and test evidence, not a checked box in a generated plan. FR requirements live in `../01-product/requirements.json`; TST cases in `test-cases.json`.
+**Progress:** HP-001 is complete. HP-002 is implemented and fresh-checkout CI verified. HP-003 has a corrected portable feasibility implementation with GitHub CI evidence; real Android/iOS verification and independent cryptographic review remain outstanding, so G2 is **NOT PASSED**. HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; server enforcement and restricted-capability enablement remain gated. HP-005 onward are not started unless explicitly recorded otherwise. Completion requires code and test evidence, not a checked box in a generated plan. FR requirements live in `../01-product/requirements.json`; TST cases in `test-cases.json`.
 
 | Task | Scope and acceptance | Depends on | Requirements | Gate |
 |---|---|---|---|---|

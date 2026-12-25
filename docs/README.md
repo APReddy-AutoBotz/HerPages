@@ -56,6 +56,7 @@ Owner/product: charter → research → PRD → lifecycle → roadmap → open d
 
 ## 06 — Delivery
 
+- [Implementation plan](06-delivery/IMPLEMENTATION_PLAN.md): current build stages, proof and what code cannot finish.
 - [Roadmap](06-delivery/ROADMAP.md) and [backlog](06-delivery/BACKLOG.md): 26 tasks with dependencies and gates.
 - [Bolt build playbook](06-delivery/BOLT_BUILD_PLAYBOOK.md) and [Codex handover](06-delivery/CODEX_HANDOVER.md).
 - [Engineering standards](06-delivery/ENGINEERING_STANDARDS.md).
