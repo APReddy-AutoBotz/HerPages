@@ -63,7 +63,7 @@ export async function backupIsDue(store: VaultStore): Promise<boolean> {
 }
 
 /** The fingerprint of the words on the screen, to compare with what the service expects. */
-export async function noticeFingerprint(): Promise<string> {
-  const hash = await deps.aead.sha256(new TextEncoder().encode(copy.account.notice.join("\n")));
+export async function noticeFingerprint(notice: readonly string[]): Promise<string> {
+  const hash = await deps.aead.sha256(new TextEncoder().encode(notice.join("\n")));
   return [...hash].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

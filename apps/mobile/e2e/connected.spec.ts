@@ -1,32 +1,9 @@
 import { readFile } from "node:fs/promises";
-import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { ask, enterCode, noAccessibilityFaults, openAccount, signIn, someone } from "./account";
 import { addPhoto, box, button, link, openSample, setUp, showAndProveWords, tab, writePage } from "./helpers";
 
 /** The account and backup screens against the real API and database. Only the email and the age check are played. */
-const HELPER = "http://127.0.0.1:4193";
-const ask = async (path: string) => {
-  const answer = await fetch(`${HELPER}${path}`);
-  if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`);
-  return answer;
-};
-let made = 0;
-const someone = () => `asha-${process.pid}-${++made}@example.com`;
-
-async function signIn(page: Page, email: string) {
-  await box(page, "Your email").fill(email);
-  await button(page, "Send me a code").click();
-  await enterCode(page, email);
-}
-async function enterCode(page: Page, email: string) {
-  await expect(page.getByText(`If ${email} is right, a code is on its way.`)).toBeVisible();
-  await box(page, "Code from the email").fill(await (await ask(`/code?email=${encodeURIComponent(email)}`)).text());
-  await button(page, "Sign in").click();
-}
-async function openAccount(page: Page) {
-  await tab(page, "You").click();
-  await link(page, "Account and backup").click();
-}
 /** Signed in, an adult, with recovery words and backup on. */
 async function withBackup(page: Page, email: string) {
   await setUp(page);
@@ -59,11 +36,6 @@ async function newPhone(browser: Browser, email: string, words: string) {
   await button(page, "Open my backup").click();
   return page;
 }
-async function noAccessibilityFaults(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
-}
-
 test("backup is turned on, saved and opened on a new phone with the written words", async ({ page, browser }) => {
   const email = someone();
   const sent: string[] = [];

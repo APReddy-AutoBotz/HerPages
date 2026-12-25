@@ -99,7 +99,7 @@ export function Button({ label, onPress, kind = "primary", icon, disabled, busy,
         style,
       ]}
     >
-      {busy ? <ActivityIndicator color={ink} /> : icon ? <Icon name={icon} color={ink} size={20} /> : null}
+      {busy ? <ActivityIndicator color={ink} aria-label={copy.common.loading} /> : icon ? <Icon name={icon} color={ink} size={20} /> : null}
       <Text style={[type, { color: ink, flexShrink: 1, textAlign: "center" }]}>{label}</Text>
     </Pressable>
   );
@@ -301,8 +301,8 @@ export function Empty({ title, body, children }: { title: string; body: string; 
 export function Loading() {
   const { colors } = useTheme();
   return (
-    <View aria-label={copy.common.loading} role="status" style={{ padding: 32 }}>
-      <ActivityIndicator color={colors.action} />
+    <View role="status" style={{ padding: 32 }}>
+      <ActivityIndicator color={colors.action} aria-label={copy.common.loading} />
     </View>
   );
 }

@@ -1,10 +1,12 @@
-import { browseListings, demoListings, handoffFor, isActionable } from "@herpages/catalog";
+import { browseListings, handoffFor, isActionable } from "@herpages/catalog";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { copy, deadlineText, longDate } from "@/copy";
 import { StateLabel } from "@/features/listing-state";
-import { Button, Dialog, Empty, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { canHaveAccount, serviceSettings } from "@/account/settings";
+import { useListings } from "@/online/listings";
+import { Button, Chip, ChipRow, Dialog, Empty, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
 
 function Fact({ label, children }: { label: string; children: string }) {
@@ -20,16 +22,17 @@ export default function Opportunity() {
   const t = copy.opportunity;
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { age } = useVault();
+  const { age, persona } = useVault();
+  const { listings, from } = useListings();
   const { run } = useStore();
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const data = useVaultData(async (store) => ({ interests: await store.getInterests(), saved: (await store.listSavedOpportunities()).some((s) => s.opportunityId === id) }), id);
-  if (!data) return <Screen back><Loading /></Screen>;
+  if (!data || !listings) return <Screen back><Loading /></Screen>;
 
   // Read the clock on every render: a deadline can pass while this screen is open.
   const now = new Date();
-  const match = browseListings(demoListings(now), { interests: data.interests, age }, {}, now).find((m) => m.listing.id === id);
+  const match = browseListings(listings, { interests: data.interests, age }, {}, now).find((m) => m.listing.id === id);
   if (!match) return <Screen back><Empty title={t.missing} body="" /></Screen>;
   const { listing, state, ageFit: fit, reasons } = match;
   const handoff = handoffFor(listing, now);
@@ -37,7 +40,7 @@ export default function Opportunity() {
 
   return (
     <Screen back title={listing.title}>
-      <Txt>{listing.summary}</Txt>
+      {listing.summary ? <Txt>{listing.summary}</Txt> : null}
       <StateLabel state={state} />
       {state in t.stateBody ? <Notice tone={state === "suspended" ? "danger" : "warning"}>{t.stateBody[state as keyof typeof t.stateBody]}</Notice> : null}
       <Fact label={t.deadline}>{listing.deadline ? deadlineText(listing.deadline, listing.timezone) : t.noDeadline}</Fact>
@@ -46,7 +49,7 @@ export default function Opportunity() {
         {ageNote ? <Notice tone={fit === "outside" ? "warning" : "info"}>{ageNote}</Notice> : null}
         {fit === "age_not_given" ? <RowLink label={copy.profile.title} onPress={() => router.push("/profile")} /> : null}
       </View>
-      <Fact label={t.cost}>{listing.cost_note ?? t.costUnknown}</Fact>
+      <Fact label={t.cost}>{listing.cost_note ?? (from === "demo" || listing.cost_status === "unknown" ? t.costUnknown : copy.online.list[listing.cost_status])}</Fact>
       <Fact label={t.where}>{t.modes[listing.mode]}</Fact>
       <Fact label={t.organizer}>{listing.organizer}</Fact>
       <Fact label={t.source}>{listing.source_url}</Fact>
@@ -59,6 +62,8 @@ export default function Opportunity() {
         <Notice tone={handoff.why === "demo" ? "info" : "danger"}>{handoff.why === "demo" ? t.demo : t.unsafe}</Notice>
       ) : null}
       {failed ? <Notice tone="danger">{copy.common.somethingFailed}</Notice> : null}
+      {from === "service" && canHaveAccount(persona !== null, age) ? <Button kind="secondary" label={copy.online.helper.forListing} onPress={() => router.push(`/online/helper?listing=${id}`)} /> : null}
+      {from === "service" ? <ReportListing id={id} /> : null}
       {handoff.allowed ? (
         <Dialog
           open={leaving}
@@ -74,5 +79,35 @@ export default function Opportunity() {
         />
       ) : null}
     </Screen>
+  );
+}
+
+/** Says that something is wrong, without an account and without a name. */
+function ReportListing({ id }: { id: string }) {
+  const t = copy.online.list;
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("wrong_information");
+  const [state, setState] = useState<"idle" | "busy" | "sent" | "failed">("idle");
+  const send = async () => {
+    setState("busy");
+    try {
+      const { ok } = await fetch(`${serviceSettings!.apiUrl}/v1/catalog/opportunities/${id}/reports`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason }) });
+      setState(ok ? "sent" : "failed");
+    } catch {
+      setState("failed");
+    }
+    setOpen(false);
+  };
+  if (state === "sent") return <Notice tone="success">{t.reported}</Notice>;
+  return (
+    <>
+      {state === "failed" ? <Notice tone="danger">{copy.common.somethingFailed}</Notice> : null}
+      <Button kind="quiet" label={t.report} onPress={() => setOpen(true)} />
+      <Dialog open={open} title={t.report} body={t.reportBody} confirm={t.reportSend} busy={state === "busy"} onClose={() => setOpen(false)} onConfirm={() => void send()}>
+        <ChipRow radio label={t.report}>
+          {Object.entries(t.reasons).map(([key, label]) => <Chip key={key} radio label={label} selected={reason === key} onPress={() => setReason(key)} />)}
+        </ChipRow>
+      </Dialog>
+    </>
   );
 }

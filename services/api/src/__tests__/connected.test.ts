@@ -110,7 +110,7 @@ describe("circles, from joining to an appeal", () => {
     const { id: program } = (await post(owner, `/v1/organizations/${org}/mentor-programs`,
       { title: "Back to work", scope: "Talking about returning to paid work", boundaries: "No money, no meetings at home.", weeks: 8 })).body;
     await post(owner, `/v1/mentor-programs/${program}/state`, { state: "open" });
-    expect((await get(mentee, "/v1/mentor-programs")).body.items.map((p: { id: string }) => p.id)).toContain(program);
+    expect((await get(mentee, "/v1/mentor-programs")).body.items).toContainEqual(expect.objectContaining({ id: program, organizer: "Made-up Foundation" }));
     const { id } = (await post(mentor, `/v1/mentor-programs/${program}/mentors`, { name: "Made-up mentor", offers: "Ten years in a made-up office", places: 1 })).body;
     expect((await get(mentee, `/v1/mentor-programs/${program}/mentors`)).body.items).toEqual([]);
     expect((await get(owner, "/v1/mentors")).body.items).toMatchObject([{ id, yours: false }]);
@@ -120,7 +120,8 @@ describe("circles, from joining to an appeal", () => {
     const { circle_id } = (await post(mentor, `/v1/mentorships/${asked.id}/answer`, { accept: true })).body;
     expect((await post(mentee, `/v1/circles/${circle_id}/posts`, { text: "Hello" })).status).toBe(201);
     expect((await get(owner, `/v1/circles/${circle_id}/posts`)).status).toBe(403);
-    expect((await get(mentee, "/v1/mentorships")).body.items).toMatchObject([{ state: "active", you_asked: true }]);
+    expect((await get(mentee, "/v1/mentorships")).body.items).toMatchObject([{ state: "active", you_asked: true, program_title: "Back to work", organizer: "Made-up Foundation", mentor_name: "Made-up mentor" }]);
+    expect((await get(await w.visitor(), "/v1/mentorships")).body.items).toEqual([]);
     expect((await post(mentee, `/v1/mentorships/${asked.id}/end`)).status).toBe(204);
     expect((await post(mentor, `/v1/circles/${circle_id}/posts`, { text: "Still there?" })).status).toBe(403);
   });

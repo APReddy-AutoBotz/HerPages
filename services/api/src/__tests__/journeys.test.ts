@@ -155,6 +155,21 @@ describe("applying to a program", () => {
     expect((await get(person, "/v1/applications")).body.items[0].state).toBe("withdrawn");
   });
 
+  it("tells her who would read it, and keeps saying so after the program closed", async () => {
+    const id = await program();
+    const [person, other] = [await w.visitor(), await w.visitor()];
+    const { organizer } = (await get(person, "/v1/programs")).body.items.find((p: { id: string }) => p.id === id);
+    expect(organizer).toBe((await get(owner, "/v1/organizations")).body.items.find((o: { id: string }) => o.id === org).name);
+    await post(person, "/v1/consents", { subject_id: person.subject, purpose: "program_application",
+      notice_version: NOTICE, assurance_reference: person.assurance, program_id: id });
+    await post(person, `/v1/programs/${id}/applications`, { applicant_id: person.subject, answers: { display_name: "Example Person" } });
+    await post(owner, `/v1/programs/${id}/state`, { state: "closed" });
+    expect((await get(person, "/v1/applications")).body.items).toMatchObject([{ program_id: id, program_title: "Made-up mentoring", organizer }]);
+    expect((await get(other, "/v1/programs")).body.items.map((p: { id: string }) => p.id)).not.toContain(id);
+    expect(await w.db.api.asUser(other.principal, (q) => q.rows("select * from hp.program_label($1)", [id]))).toEqual([]);
+    expect(await w.db.api.asUser(other.principal, (q) => q.rows("select * from hp.mentor_program_label($1)", [id]))).toEqual([]);
+  });
+
   it("does not open an answer that was moved to someone else's application", async () => {
     const id = await program();
     const made: string[] = [];

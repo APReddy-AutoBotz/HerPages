@@ -1,3 +1,4 @@
+import { civilDateOf } from "@herpages/domain";
 import { en, type Copy } from "./en";
 
 /** Telugu joins here once a person has reviewed the critical text (FR-060). */
@@ -14,6 +15,16 @@ export function longDate(civil: string): string {
 export function monthAndYear(civil: string): string {
   const [year, month] = civil.split("-").map(Number);
   return `${MONTHS[(month ?? 1) - 1]} ${year}`;
+}
+
+/** `14 August 2026`, from a moment, by this phone's own clock. */
+export const dayOf = (iso: string) => longDate(civilDateOf(new Date(iso)));
+
+/** `18:05`, and with the date when it is not today. */
+export function momentOf(iso: string, now = new Date()): string {
+  const at = new Date(iso);
+  const time = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  return civilDateOf(at) === civilDateOf(now) ? time : `${time}, ${dayOf(iso)}`;
 }
 
 /** Deadlines are shown in the listing's own time zone, which is named. */

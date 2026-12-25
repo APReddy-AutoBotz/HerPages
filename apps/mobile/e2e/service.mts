@@ -8,7 +8,8 @@ import { createRequire } from "node:module";
 import { buildApp } from "@herpages/api/app";
 import { supabaseVerifier } from "@herpages/api/auth";
 import { FieldCrypto } from "@herpages/api/field-crypto";
-import { NOTICE, publishNotices, startLocalPostgres } from "@herpages/service-db/testing";
+import type { AssistantProvider } from "@herpages/assistance";
+import { listing, NOTICE, publishNotices, startLocalPostgres } from "@herpages/service-db/testing";
 import contract from "../../../contracts/feature-flags.json" with { type: "json" };
 import { startFileStore } from "../../../services/api/src/__tests__/file-store.js";
 import { startSignInStandIn } from "../../web/e2e/sign-in-stand-in.js";
@@ -20,16 +21,110 @@ const [API, SIGN_IN, HELPER] = [4191, 4192, 4193];
 const codes = new Map<string, string>();
 const db = await startLocalPostgres();
 await publishNotices(db);
-// The fingerprint of the words the app really shows.
-await db.admin.query("update hp.notices set text_sha256 = $1 where purpose = 'encrypted_backup' and version = $2",
-  [createHash("sha256").update(en.account.notice.join("\n")).digest("hex"), NOTICE]);
+// The fingerprints of the words the app really shows.
+const { programs, helper: assistantWords, checkIns, circles } = en.online;
+for (const [purpose, words] of Object.entries({
+  encrypted_backup: en.account.notice, program_application: programs.notice, adult_ai_selected: assistantWords.notice,
+  adult_safety_session: checkIns.notice, adult_community: circles.notice,
+})) {
+  await db.admin.query("update hp.notices set text_sha256 = $1 where purpose = $2 and version = $3", [createHash("sha256").update(words.join("\n")).digest("hex"), purpose, NOTICE]);
+}
 const files = await startFileStore();
 const signIn = await startSignInStandIn(SIGN_IN, (email, code) => void codes.set(email, code));
-const flags = Object.fromEntries(Object.entries(contract.flags).map(([name, flag]) => [name, { ...flag, enabled: ["real_personal_vault", "cloud_vault_backup"].includes(name) }]));
-const app = buildApp({
-  db: db.api, flags, objects: files.store, verifyToken: supabaseVerifier(signIn.url), fields: new FieldCrypto(new Map([[1, Buffer.alloc(32, 9)]])),
-}, { logTo: false });
+const flags = Object.fromEntries(Object.entries(contract.flags).map(([name, flag]) => [name, { ...flag, enabled: flag.gate.startsWith("G") }]));
+const fields = new FieldCrypto(new Map([[1, Buffer.alloc(32, 9)]]));
+/** What the AI stand-in was sent, so that a test can compare it with what she was shown. */
+const sentToAssistant: string[] = [];
+const assistant: AssistantProvider = {
+  name: "Stand-in", model: "none", keeps: "Nothing. It is a test on this computer.", micros: { input: 3000, output: 15000 },
+  async complete({ disclosed }) {
+    sentToAssistant.push(disclosed);
+    const source = /<source id="([0-9a-f-]{36})">/.exec(disclosed)?.[1];
+    const answer = source
+      ? { summary: "This made-up course is open to anyone who is curious.", known: ["It takes place online."], unknown: ["How long each evening lasts."], next_steps: ["Look at the organizer's own page."], source_ids: [source] }
+      : { steps: [{ text: "Walk to the pool and look at the times", why: "You want to learn to swim" }, { text: "Ask about a class for beginners", why: "It is a first step in the water" }], activity_ids: [], unknown: ["What a class costs."] };
+    return { text: disclosed.includes("break the rules") ? "I have called the police." : JSON.stringify(answer), inputTokens: 500, outputTokens: 100 };
+  },
+};
+const app = buildApp({ db: db.api, flags, objects: files.store, verifyToken: supabaseVerifier(signIn.url), fields, assistant }, { logTo: false });
 await app.listen({ port: API, host: "127.0.0.1" });
+
+// ------------------------------------------- the people on the other side, all invented
+type Row = Record<string, string>;
+const as = (who: string, sql: string, values: unknown[] = []) => db.api.asUser(who, (q) => q.rows<Row>(sql, values));
+async function adult(roles: string[] = []) {
+  const { id: authId } = signIn.userFor(`other-${Math.random().toString(36).slice(2)}@example.com`);
+  const { id } = await db.api.asPublic((q) => q.one<{ id: string }>("select hp.open_account($1) as id", [authId]));
+  const [subject] = await as(id, "select hp.own_subject() as id");
+  await db.privileged.asAssuranceAdapter((q) => q.rows("select hp.record_age_assurance($1, 'adult', $2)", [subject!.id, `synthetic-${id}`]));
+  for (const role of roles) await db.privileged.asOperator((q) => q.rows("select hp.grant_staff_role($1, $2, 30)", [id, role]));
+  return { id, subject: subject!.id };
+}
+const staff = await adult(["org_verifier", "editor"]);
+const editor = await adult(["editor"]);
+const moderator = await adult(["moderator"]);
+await adult(["moderator"]);
+await db.privileged.asOperator((q) => q.rows("select hp.set_moderation_cover(now() - interval '1 minute', now() + interval '7 days'), hp.set_assistance_budget(100000000)"));
+const owner = await adult();
+const org = (await as(owner.id, "select hp.register_organization('Made-up Foundation') as id"))[0]!.id;
+await as(staff.id, "select hp.decide_organization($1, 'verified')", [org]);
+const course = (await as(editor.id, "select id from hp.save_opportunity(null, null, null, $1)", [listing({
+  title: "Made-up night-sky course", organizer: "Fictional Observatory", eligibility: { min_age: null, max_age: null, description: "Anyone curious. No telescope needed." } })]))[0]!.id;
+await as(editor.id, "select hp.submit_opportunity($1, 1)", [course]);
+await as(staff.id, "select hp.decide_opportunity($1, 1, 'published', 'Invented for a test')", [course]);
+// The background worker's part: without it nobody would notice a missed check-in, and none may be started.
+const watch = () => db.worker.asWorker((q) => q.rows("select hp.run_safety_work()"));
+await watch();
+const watching = setInterval(() => void watch().catch(() => undefined), 20_000);
+
+/** What only somebody other than the person at the phone can do. Each returns what the test needs next. */
+const others: Record<string, (asked: (name: string) => string) => Promise<unknown>> = {
+  async program(asked) {
+    const id = (await as(owner.id, "select id from hp.save_program($1, null, $2)", [org, {
+      title: asked("title"), min_age: 18, max_age: null, allowed_fields: ["display_name", "contact_email", "statement", "guardian_contact_email"], retention_days: 90 }]))[0]!.id;
+    await as(owner.id, "select hp.set_program_state($1, 'open')", [id]);
+    return id;
+  },
+  "close-program": (asked) => as(owner.id, "select hp.set_program_state($1, 'closed')", [asked("id")]),
+  async applications(asked) {
+    const program = asked("id");
+    const { rows } = await db.admin.query("select id, applicant_ref from hp.applications where program_id = $1", [program]);
+    return Promise.all(rows.map(async ({ id, applicant_ref }) => {
+      const opened = await db.api.asUser(owner.id, (q) => q.rows<{ field_name: string; encrypted_value: Buffer }>("select * from hp.open_application($1)", [id])).catch(() => null);
+      return opened && Object.fromEntries(opened.map((f) => [f.field_name, fields.open(f.encrypted_value, ["application", program, applicant_ref, f.field_name])]));
+    }));
+  },
+  assistant: async () => sentToAssistant,
+  async circle(asked) {
+    const id = (await as(moderator.id, "select hp.save_circle(null, $1) as id", [{ name: asked("name"), about: "An invented circle for a test.", rules: "Be kind. Keep other people's stories here." }]))[0]!.id;
+    await as(moderator.id, "select hp.set_circle_state($1, 'open')", [id]);
+    return id;
+  },
+  /** A moderator takes the case about these words and takes the post down. */
+  async moderate(asked) {
+    const { rows: [found] } = await db.admin.query("select id from hp.moderation_cases where evidence = $1 and decided_at is null", [asked("words")]);
+    await as(moderator.id, "select hp.take_case($1)", [found.id]);
+    await as(moderator.id, "select hp.decide_case($1, 'remove_post', 'This was unkind to somebody else here.')", [found.id]);
+  },
+  async "mentor-program"(asked) {
+    const id = (await as(owner.id, "select hp.save_mentor_program($1, null, $2) as id", [org, {
+      title: asked("title"), scope: "Talking about returning to paid work.", boundaries: "No money and no meetings at home.", weeks: 8 }]))[0]!.id;
+    await as(owner.id, "select hp.set_mentor_program_state($1, 'open')", [id]);
+    return id;
+  },
+  async "accept-mentors"(asked) {
+    const { rows } = await db.admin.query("select id from hp.mentors where program_id = $1 and state = 'proposed'", [asked("program")]);
+    for (const { id } of rows) await as(owner.id, "select hp.accept_mentor($1, $2)", [id, JSON.stringify([{ what: "references", on: "2026-12-01" }])]);
+  },
+  /** Moves the clock of her running check-in instead of waiting for it. */
+  async late(asked) {
+    await db.admin.query(`update hp.safety_sessions s set started_at = started_at - make_interval(mins => $2), check_in_due = check_in_due - make_interval(mins => $2), ends_at = ends_at - make_interval(mins => $2)
+      from hp.principals p where p.id = s.owner_id and p.auth_user_id = $1 and s.closed_at is null`, [signIn.userFor(asked("email")).id, Number(asked("minutes"))]);
+    // Once to notice, once to tell.
+    await watch();
+    await watch();
+  },
+};
 
 // What a test cannot do in the app: read the email, pass an age check, wait for the nightly erasing.
 const helper = createServer(async (request, response) => {
@@ -49,6 +144,11 @@ const helper = createServer(async (request, response) => {
       for (const { request_id } of rows) await db.worker.asWorker((q) => q.rows("select hp.process_deletion($1)", [request_id]));
       return void response.end();
     }
+    const other = others[url.pathname.slice(1)];
+    if (other) {
+      const answer = await other((name) => url.searchParams.get(name) ?? "");
+      return void response.end(typeof answer === "string" ? answer : JSON.stringify(answer ?? null));
+    }
     response.writeHead(404).end();
   } catch (error) {
     response.writeHead(500).end(String(error));
@@ -60,6 +160,7 @@ let stopping = false;
 async function stop() {
   if (stopping) return;
   stopping = true;
+  clearInterval(watching);
   helper.close();
   await app.close();
   await signIn.stop();

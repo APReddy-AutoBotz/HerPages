@@ -49,6 +49,16 @@ function Navigator() {
           <Stack.Screen name="privacy" options={{ title: copy.privacy.title }} />
           <Stack.Screen name="encrypted-copy" options={{ title: copy.copies.title }} />
           <Stack.Screen name="account" options={{ title: copy.account.title }} />
+          <Stack.Screen name="online/index" options={{ title: copy.online.title }} />
+          <Stack.Screen name="online/programs" options={{ title: copy.online.programs.title }} />
+          <Stack.Screen name="online/program/[id]" options={{ title: copy.online.programs.title }} />
+          <Stack.Screen name="online/helper" options={{ title: copy.online.helper.title }} />
+          <Stack.Screen name="online/check-ins" options={{ title: copy.online.checkIns.title }} />
+          <Stack.Screen name="online/circles" options={{ title: copy.online.circles.title }} />
+          <Stack.Screen name="online/circle/[id]" options={{ title: copy.online.circles.title }} />
+          <Stack.Screen name="online/circle-safety" options={{ title: copy.online.circles.safety }} />
+          <Stack.Screen name="online/mentoring/index" options={{ title: copy.online.mentoring.title }} />
+          <Stack.Screen name="online/mentoring/[id]" options={{ title: copy.online.mentoring.title }} />
         </Stack.Protected>
         <Stack.Protected guard={status === "new"}>
           <Stack.Screen name="welcome" options={{ title: "HerPages" }} />

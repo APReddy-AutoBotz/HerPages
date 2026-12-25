@@ -1,3 +1,4 @@
+import type { ConsentPurpose } from "@herpages/contracts";
 import { getRecovery } from "@herpages/vault-archive";
 import type { VaultStore } from "@herpages/vault-core";
 import type { AeadProvider } from "@herpages/vault-native/crypto";
@@ -37,6 +38,13 @@ export interface KnownPhone {
   device_id: string;
   state: "pending" | "active" | "revoked";
   enrolled_at: string | null;
+}
+/** Whether she may use something, the text she would agree to, and whether she already has. */
+export interface Standing {
+  me: Me;
+  capabilities: string[];
+  notice: { version: string; text_sha256: string } | null;
+  consentId: string | null;
 }
 export interface AccountOverview {
   me: Me;
@@ -116,19 +124,40 @@ export class Account {
   async overview(): Promise<AccountOverview> {
     const service = await this.service({ attempts: 2 });
     const get = <T>(path: string) => service.call<T>({ method: "GET", path, signed: false });
-    const [me, { capabilities }, notices, consents, vaults, phones, record] = await Promise.all([
+    const [{ me, capabilities, notice, consentId }, vaults, phones, record] = await Promise.all([
+      this.standing("encrypted_backup"),
+      get<{ items: AccountOverview["vaults"] }>("/v1/vaults"), get<{ items: KnownPhone[] }>("/v1/devices"), this.record(),
+    ]);
+    return {
+      me, capabilities, backupNotice: notice, backupConsentId: consentId, vaults: vaults.items, phones: phones.items, thisPhone: record?.phone?.deviceId ?? null,
+    };
+  }
+
+  async standing(purpose: ConsentPurpose): Promise<Standing> {
+    const service = await this.service({ attempts: 2 });
+    const get = <T>(path: string) => service.call<T>({ method: "GET", path, signed: false });
+    const [me, { capabilities }, notices, consents] = await Promise.all([
       get<Me>("/v1/me"), get<{ capabilities: string[] }>("/v1/me/capabilities"),
       get<{ items: { purpose: string; version: string; text_sha256: string }[] }>("/v1/notices"),
       get<{ items: { receipt_id: string; purpose: string; state: string; subject_id: string }[] }>("/v1/consents"),
-      get<{ items: AccountOverview["vaults"] }>("/v1/vaults"), get<{ items: KnownPhone[] }>("/v1/devices"), this.record(),
     ]);
-    const notice = notices.items.find((item) => item.purpose === "encrypted_backup");
+    const notice = notices.items.find((item) => item.purpose === purpose);
     return {
-      me, capabilities,
-      backupNotice: notice ? { version: notice.version, text_sha256: notice.text_sha256 } : null,
-      backupConsentId: consents.items.find((c) => c.purpose === "encrypted_backup" && c.state === "active" && c.subject_id === me.subject_id)?.receipt_id ?? null,
-      vaults: vaults.items, phones: phones.items, thisPhone: record?.phone?.deviceId ?? null,
+      me, capabilities, notice: notice ? { version: notice.version, text_sha256: notice.text_sha256 } : null,
+      consentId: consents.items.find((c) => c.purpose === purpose && c.state === "active" && c.subject_id === me.subject_id)?.receipt_id ?? null,
     };
+  }
+
+  /** She read the notice in `standing` and agreed. For an application it covers that one program. */
+  async agree(purpose: ConsentPurpose, standing: Pick<Standing, "me" | "notice">, programId?: string): Promise<void> {
+    if (!standing.notice) throw new ServiceRefusal("FEATURE_DISABLED", "There is no notice to agree to");
+    await (await this.service()).call({ method: "POST", path: "/v1/consents", signed: false, body: {
+      subject_id: standing.me.subject_id, purpose, notice_version: standing.notice.version,
+      assurance_reference: standing.me.assurance_reference ?? "none", ...(programId ? { program_id: programId } : {}) } });
+  }
+
+  async withdraw(consentId: string): Promise<void> {
+    await (await this.service()).call({ method: "POST", path: `/v1/consents/${consentId}/withdraw`, signed: false });
   }
 
   /** She read `notice` and agreed. Repeating every step is harmless, so an interruption can be continued. */
@@ -138,11 +167,7 @@ export class Account {
     if (!overview.backupNotice) throw new ServiceRefusal("FEATURE_DISABLED", "There is no notice to agree to");
     await this.registerPhone();
     const service = await this.service();
-    if (!overview.backupConsentId) {
-      await service.call({ method: "POST", path: "/v1/consents", signed: false, body: {
-        subject_id: overview.me.subject_id, purpose: "encrypted_backup", notice_version: overview.backupNotice.version,
-        assurance_reference: overview.me.assurance_reference ?? "none" } });
-    }
+    if (!overview.backupConsentId) await this.agree("encrypted_backup", { me: overview.me, notice: overview.backupNotice });
     if (!overview.vaults.some((vault) => vault.vault_id === recovery.vaultId)) await connectVault(store, service, overview.me.subject_id);
   }
 
@@ -172,7 +197,7 @@ export class Account {
     for (const vault of overview.vaults) {
       await service.call({ method: "POST", path: "/v1/privacy/deletions", signed: false, body: { scope: "vault_backup", resource_id: vault.vault_id } });
     }
-    if (overview.backupConsentId) await service.call({ method: "POST", path: `/v1/consents/${overview.backupConsentId}/withdraw`, signed: false });
+    if (overview.backupConsentId) await this.withdraw(overview.backupConsentId);
   }
 
   async deleteAccount(): Promise<void> {

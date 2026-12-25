@@ -16,6 +16,7 @@
     "build:connected": "EXPO_PUBLIC_HERPAGES_API=http://127.0.0.1:4191 EXPO_PUBLIC_SIGN_IN_URL=http://127.0.0.1:4192/auth/v1 EXPO_PUBLIC_SIGN_IN_KEY=local-publishable-key expo export --platform web --output-dir dist-connected"
   },
   "dependencies": {
+    "@herpages/assistance": "workspace:*",
     "@herpages/catalog": "workspace:*",
     "@herpages/contracts": "workspace:*",
     "@herpages/design-tokens": "workspace:*",

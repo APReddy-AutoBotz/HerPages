@@ -10,7 +10,8 @@
 | Website | Built and tested | On a developer's computer, with a throwaway database |
 | API, worker, service database | Built and tested | The same |
 | Sign-in and backup on the phone | Built and tested, hidden until the app is given a service address | A browser, against the real API on a developer's computer |
-| Applications, circles, check-ins and AI helper **on the phone** | Service side only, **no screens** | Nowhere |
+| Applications, circles, mentoring, check-ins, AI helper and the published list on the phone | Built and tested, hidden in the same way. **Check-ins have no reminders and no push messages** | The same |
+| Plans and paid seats | Service side only, no screens | Nowhere |
 
 ## Switches
 
@@ -35,11 +36,12 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 |---|---|
 | FR-001 to FR-008, FR-015, FR-021, FR-023 to FR-025, FR-027, FR-030, FR-032, FR-041, FR-042 | Built on the phone. FR-014's key change and FR-008's refusal are tested with stand-ins for the phone's key store |
 | FR-009 to FR-013, FR-019 | Built in the service and on the phone, hidden. Approving a phone by its code has no screen yet |
-| FR-014, FR-016 to FR-018, FR-020, FR-022, FR-053 to FR-057, FR-063 | Built in the service. No phone screens |
+| FR-014, FR-016, FR-017, FR-020, FR-022, FR-053 to FR-057, FR-063 | Built in the service. No phone screens |
+| FR-018 | Built in the service and, for an adult's own agreements, on the phone |
 | FR-028, FR-029, FR-031, FR-033, FR-034, FR-050 to FR-052 | Built in the service and on the website |
 | FR-026 | Listings need a second person's approval. Activities ship with the app as unreviewed demos; there is no editing screen for them |
 | FR-035 | No partner statistics are offered at all, so none can identify a person |
-| FR-036 to FR-040, FR-043, FR-044, FR-046, FR-047 | Built in the service, moderation and mentoring also on the website; off |
+| FR-036 to FR-040, FR-043, FR-044, FR-046, FR-047 | Built in the service and on the phone, moderation and mentoring also on the website; off. The phone shares no position (FR-043) |
 | FR-045, FR-048, FR-049 | Refusals and clean logs, tested |
 | FR-058, FR-064 | This repository and this file |
 | FR-059 | Contrast, text size, reduced motion and automated checks pass. **Nobody has used it with a screen reader** |
@@ -51,8 +53,8 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 
 | Check | Result |
 |---|---|
-| Unit and database tests | 425: policy 20, domain 23, phone app 25, design 5, contracts 7, catalog 9, AI helper 48, vault 63 (native 33, core 14, copy 12, backup 4), database 142, API 65, worker 18, documents validator separately |
-| Browser journeys | 20 on the phone demo, 5 on the phone app with the real API and PostgreSQL, 14 on the website with the real API and PostgreSQL |
+| Unit and database tests | 431: policy 20, domain 23, phone app 25, design 5, contracts 7, catalog 12, AI helper 48, vault 63 (native 33, core 14, copy 12, backup 4), database 144, API 66, worker 18, documents validator separately |
+| Browser journeys | 20 on the phone demo, 13 on the phone app with the real API and PostgreSQL, 14 on the website with the real API and PostgreSQL |
 | Android | Twelve steps on an Android 14 emulator, offline, reminders included, on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598), which keeps the installable file for 30 days) |
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
 | Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |

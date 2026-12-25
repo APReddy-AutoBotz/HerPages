@@ -131,22 +131,56 @@ describe("a missed check-in", () => {
 });
 
 describe("the end", () => {
-  it("comes at the chosen time by itself, and is never called safe", async () => {
+  it("tells her people when the last check-in is missed, and is never called safe", async () => {
     const t = await pair();
     const id = await start(t.owner, [t.link], 60, 60);
     await as(t.owner, "select hp.leave_session_notes($1, $2)", [id, { [t.device]: NOTE }]);
-    await as(t.owner, "select hp.alert_now($1)", [id]);
     await pass(61, id);
+    await work();
+    expect(await mine(t.owner)).toMatchObject({ state: "awaiting_response", contacts: [{ message: "not_sent" }] });
+    // Nothing more about where she is, once the time she chose is over.
+    await expect(as(t.owner, "select hp.leave_session_notes($1, $2)", [id, { [t.device]: NOTE }])).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(as(t.owner, "select * from hp.contact_devices($1)", [id])).rejects.toMatchObject({ code: "CONFLICT" });
+    await pass(5, id);
+    await work();
+    const seen = () => as(t.contact, "select * from hp.sessions_shared_with_me()", [], t.device);
+    expect(await seen()).toMatchObject([{ id, sealed: NOTE }]);
+    await db.admin.query("update hp.safety_sessions set alerted_at = alerted_at - interval '12 hours' where id = $1", [id]);
     // Over even before the background job notices.
     expect(await mine(t.owner)).toBeNull();
-    expect(await as(t.contact, "select * from hp.sessions_shared_with_me()", [], t.device)).toEqual([]);
-    await expect(as(t.owner, "select hp.leave_session_notes($1, $2)", [id, { [t.device]: NOTE }])).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await seen()).toEqual([]);
     await work();
     const { rows } = await db.admin.query("select state, (select count(*)::int from hp.session_notes where session_id = $1) as notes from hp.safety_sessions where id = $1", [id]);
     expect(rows).toEqual([{ state: "expired", notes: 0 }]);
     await db.admin.query("update hp.safety_sessions set closed_at = now() - interval '8 days' where id = $1", [id]);
     await work();
     expect((await db.admin.query("select 1 from hp.safety_sessions where id = $1", [id])).rowCount).toBe(0);
+  });
+
+  it("comes with her last answer, a little early or late, and her people then stop seeing it", async () => {
+    for (const minutes of [56, 70]) {
+      const t = await pair();
+      const id = await start(t.owner, [t.link], 60, 60);
+      await pass(50, id);
+      expect((await as(t.owner, "select hp.check_in($1) as due", [id]))[0]!.due).not.toBeNull();
+      await pass(minutes - 50, id);
+      await work();
+      await work();
+      expect((await mine(t.owner)).state).toBe(minutes < 60 ? "active" : "contacts_alerted");
+      expect((await as(t.owner, "select hp.check_in($1) as due", [id]))[0]!.due).toBeNull();
+      expect(await mine(t.owner)).toBeNull();
+      expect(await as(t.contact, "select * from hp.sessions_shared_with_me()", [], t.device)).toEqual([]);
+      expect((await db.admin.query("select state from hp.safety_sessions where id = $1", [id])).rows).toEqual([{ state: "completed" }]);
+      await start(t.owner, [t.link]);
+    }
+  });
+
+  it("does not alarm anybody about a check-in from long ago, after the worker stood still", async () => {
+    const t = await pair();
+    const id = await start(t.owner, [t.link], 60, 60);
+    await pass(60 + 12 * 60, id);
+    await work();
+    expect((await db.admin.query("select state, alerted_at from hp.safety_sessions where id = $1", [id])).rows).toEqual([{ state: "expired", alerted_at: null }]);
   });
 
   it("keeps one locked note for each phone, never a track, and only for chosen contacts", async () => {

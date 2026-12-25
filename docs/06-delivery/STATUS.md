@@ -12,11 +12,11 @@
 | Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
 | Lifecycle/capability engine (HP-004) | Yes | Yes — portable policy + state machines | Vitest golden-policy cases; docs validator | No | No |
-| Editorial catalog and partner workflows (HP-011, HP-016) | Yes | Yes — service, organization workspace, editors' desk and public list; not hosted, applications switched off | Service checks above and 10 browser journeys against the real API and PostgreSQL, with automated accessibility checks | No | No |
-| Adult circles, moderation, mentoring (HP-018, HP-019) | Yes | Service, moderators' desk and mentoring pages; no phone screens; switched off | Database, API and worker tests plus 3 browser journeys; no real moderators, no child-safety review | No | No |
-| Cloud AI for adults (HP-017) | Yes | Gateway, screening, answer checks and an evaluation set; **no supplier chosen**, no phone screens; switched off | 48 tests with a stand-in model; NOT RUN against any real model | No | No |
+| Editorial catalog and partner workflows (HP-011, HP-016) | Yes | Yes — service, organization workspace, editors' desk, public list, and applying on the phone; not hosted, applications switched off | Service checks above, 2 phone journeys and 10 browser journeys against the real API and PostgreSQL, with automated accessibility checks | No | No |
+| Adult circles, moderation, mentoring (HP-018, HP-019) | Yes | Service, moderators' desk, mentoring pages and phone screens; switched off | Database, API and worker tests plus 3 browser journeys and 2 phone journeys with two people; no real moderators, no child-safety review | No | No |
+| Cloud AI for adults (HP-017) | Yes | Gateway, screening, answer checks and an evaluation set; **no supplier chosen**; phone screens; switched off | 48 tests and 2 phone journeys with a stand-in model; NOT RUN against any real model | No | No |
 | Plans and paid seats (HP-022) | Yes | Limits, seats, grace period and refunds in the service; no store or payment provider; switched off | Database and API tests | No | No |
-| Check-ins with trusted people (HP-021) | Yes | Service only; no phone screens, no push service; switched off | Database, API and worker tests; no phone run; safety review NOT DONE | No | No |
+| Check-ins with trusted people (HP-021) | Yes | Service and phone screens; no push service and no position sharing on the phone; switched off | Database, API and worker tests and a journey with two phones in a browser; no run on a real phone; safety review NOT DONE | No | No |
 
 ## Repository repair, 2026-12-25
 
@@ -112,7 +112,7 @@ Limits that must stay visible:
 - **Circles.** Confirmed adults who agreed can join under a chosen name. Nobody sees an account, age, place or photo, and there are no private messages. A post that seems to hold contact details waits for a moderator. Blocking works both ways at once and in every circle. Writing stops by itself when fewer than two moderators are on duty.
 - **Moderation.** The website has a moderators' desk. Nobody reads a reported post before taking the case, reporters are never named, the person concerned reads the reason, and a different moderator decides an appeal. Marking a case for the safeguarding lead keeps its evidence and contacts nobody.
 - **Mentoring.** An organization's owner checks people who offer and opens a program. A mentorship is a closed conversation of two, for a fixed number of weeks, under the same reporting and blocking.
-- **Check-ins.** A missed check-in reminds her first and then tells the people she chose. The app says how far each message got ("waiting", "accepted by the push service", "opened", "acknowledged") and never more. A position is locked on her phone for each contact's phone and erased when the session ends.
+- **Check-ins.** A missed check-in reminds her first and then tells the people she chose. The app says how far each message got ("waiting", "accepted by the push service", "opened", "acknowledged") and never more. A position is locked on her phone for each contact's phone and erased when the session ends. (Stage 11 corrected what happens at the end she chose.)
 - **AI helper.** Two bounded uses: explain one published listing, and plan steps for one short adult goal. She reads the exact text, the supplier and what it keeps before anything is sent, and her approval works for that text only. Neither the text nor the answer is stored. The monthly budget starts at zero.
 - **Plans.** Private Pages, the encrypted copy, export, deletion and official help are part of every plan. A payer never sees what the other person does with a seat.
 - **After a restored backup,** taken-back posts, blocks, suspensions, ended contacts and refunds stay as they were.
@@ -121,7 +121,7 @@ Checks: 127 database tests, 60 API tests, 18 worker tests, 48 AI helper tests an
 
 Limits that must stay visible:
 
-- No phone screens exist for any of this. They need a connected service first.
+- The phone screens were added in stage 11. Plans and paid seats have none.
 - The contact-detail and danger word lists miss things. They cover English and a few Telugu and Hindi phrases.
 - No AI supplier, push service, payment provider or age-check provider has been chosen. No real moderator has been trained.
 - The evaluation set has 156 invented cases. The plan asks for people to judge the answers as well, and nobody has.
@@ -158,6 +158,34 @@ Limits that must stay visible:
 - These screens have not run on an Android emulator or phone against a service, because there is none it can reach.
 - Approving a phone by reading a code from its screen works in the service and in the tests, but has no screen. A new phone uses the 24 words.
 - The text she agrees to is a draft without legal review.
+
+## Stage 11, 2026-12-25
+
+**Requirements:** FR-018, FR-028, FR-030, FR-031, FR-036 to FR-040, FR-043, FR-044, FR-046, FR-047 (phone screens). **Screens:** UI-10, UI-11, UI-19 to UI-23.
+
+The phone app now has the screens that were missing. Like the account, they are absent without a service address, and with one the service still refuses each part until its switch is on, an age check has confirmed an adult and she has agreed to that part.
+
+- **Programs.** She sees who runs a program, fills in only what she wants to say, reads everything again, and sends it. She can take it back, and the organization can then no longer read it. A parent's address, which a program may ask of a minor, is never asked of her.
+- **AI helper.** From a goal or a listing. She sees what comes from her, what HerPages adds, what the supplier keeps, and the exact text, before anything is sent. A sign of crisis leads to Help and is not sent.
+- **Check-ins.** She asks people she trusts by a code they give her, starts a check-in, answers, asks for them at once, or ends it. They see on their own registered phone that she may need them. What she calls them stays on her phone.
+- **Circles and mentoring.** Joining under a chosen name, writing, answering, reporting, blocking, taking back, leaving, reading a moderator's decision and asking for another look; offering to be a mentor, asking one, and ending it.
+- **Published listings.** When connected, Discover shows the published list instead of the invented one and keeps it for reading without a connection. The request says nothing about her.
+
+**Faults found on the way, now fixed**
+
+- **A missed last check-in told nobody.** Everything stopped at the end she chose, so somebody who had gone silent by then was not missed, and people told shortly before saw it vanish. Now the end is when the last answer is due. Without one her people are told, and see it for up to twelve hours or until she answers. No position is taken after the end she chose.
+- Nobody could see which organization would read an application before sending it.
+- The phone would have opened a listing's link that is not a website, had the service ever sent one.
+- The sign for "loading" had no name for a screen reader.
+
+Checks: 8 journeys in a browser against the real API and PostgreSQL, three of them with two people at once, with automated accessibility checks and a 320-pixel screen. The organization, moderators, mentor's checks and AI supplier are invented.
+
+Limits that must stay visible:
+
+- None of this has run on an emulator or phone against a service, because there is none it can reach.
+- **Check-ins cannot remind her,** because there is no push service. The app says so and asks her to set an alarm. Her people also see it only when they open the app. This is not ready for anybody to rely on.
+- The phone does not share a position. The service part exists, unused.
+- The four texts she agrees to are drafts without legal review. English only.
 
 ## HP-002
 
@@ -217,7 +245,7 @@ No real private records or child data may be used on the basis of this spike. G2
 ## Next implementation work
 
 1. **When there is a Supabase project:** set it up as in [supabase/README.md](../../supabase/README.md), run Supabase's own security check on it, and try the website against it with invented people.
-2. **Then the phone against that project:** build it with the three addresses above and repeat the account and backup journeys on a real phone. After that, the screens for applications, and circles, check-ins and the AI helper only as their reviews approach. The service parts are ready.
+2. **Then the phone against that project:** build it with the three addresses above and repeat the account and backup journeys on a real phone, then applications. Circles, check-ins and the AI helper only as their reviews approach. Check-ins also need a push service first.
 3. **On a real Android phone:** the emulator journey by hand, with fingerprint, on-screen keyboard, screen reader and battery.
 4. **With people:** the independent security review (G2), the legal and child-safety reviews (G3, G5), Telugu wording, editors for real listings.
 

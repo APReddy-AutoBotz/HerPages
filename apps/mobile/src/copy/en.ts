@@ -1,5 +1,6 @@
 import type { GoalStatus } from "@herpages/vault-core";
 import type { StorageLabelId } from "@herpages/domain";
+import { online } from "./online";
 
 /** Every sentence a person reads in the app. Screens never hold their own text. */
 export const en = {
@@ -188,7 +189,7 @@ export const en = {
   },
   account: {
     link: "Account and backup", linkHint: "Optional. Your Pages work without one.", title: "Account and backup",
-    why: "An account is only for keeping an encrypted backup with HerPages. Your Pages stay on this phone either way, and HerPages can't read the backup.",
+    why: "An account is for keeping an encrypted backup with HerPages, and for what you choose under Online with HerPages. Your Pages stay on this phone either way, and HerPages can't read the backup.",
     email: "Your email", emailHint: "We'll send a code. There is no password.", sendCode: "Send me a code", badEmail: "Enter an email address, for example name@example.com.",
     sent: (email: string) => `If ${email} is right, a code is on its way.`, code: "Code from the email", signIn: "Sign in", otherEmail: "Use another email", needCode: "Type the code from the email.",
     signedInAs: (email: string) => `Signed in as ${email}`,
@@ -244,12 +245,13 @@ export const en = {
     title: "Privacy and storage", where: "Where things are",
     device: (n: number) => `${n === 1 ? "1 Page is" : `${n} Pages are`} encrypted on this device`, demo: (n: number) => `${n === 1 ? "1 Page is" : `${n} Pages are`} in this browser tab's memory and will disappear`,
     copies: "Encrypted copy", copiesHint: "Save your Pages somewhere safe", backup: "Cloud backup", backupOff: "Off. HerPages has no backup service yet, so nothing is uploaded.", backupChoice: "Off unless you turn it on under Account and backup.",
-    sharing: "Sharing", sharingOff: "Nothing is shared with anyone.", ai: "AI", aiOff: "Off. Nothing is sent to an AI service.",
+    sharing: "Sharing", sharingOff: "Nothing is shared with anyone.", sharingChoice: "Nothing from your Pages is shared. Under Online with HerPages you choose yourself what an organization or a circle sees.", ai: "AI", aiOff: "Off. Nothing is sent to an AI service.", aiChoice: "Off unless you agree to the AI helper. It then gets only the text you approve each time, never your Pages.",
     analytics: "Tracking", analyticsOff: "None. The app has no analytics or advertising code.",
     deleteAll: "Delete everything", deleteTitle: "Delete everything on this device?",
     deleteBody: "This removes every Page, goal, routine, interest and setting, and destroys the key. It can't be undone. Encrypted copies you saved are separate files and stay where you put them.",
     typeWord: "Type DELETE to confirm", word: "DELETE", deleteAction: "Delete everything",
   },
+  online,
 };
 
 export type Copy = typeof en;

@@ -135,7 +135,7 @@ export function communityRoutes(app: FastifyInstance, guard: Guard) {
   const PROGRAM = "id, org_id, title, scope, boundaries, weeks, state";
   app.get("/v1/mentor-programs", (request) => {
     guard.requireFlag("mentor_programs");
-    return guard.read(request, async (q) => ({ items: await q.rows(`select ${PROGRAM} from hp.mentor_programs order by title, id limit 200`) }));
+    return guard.read(request, async (q) => ({ items: await q.rows(`select ${PROGRAM}, (hp.mentor_program_label(id)).organizer from hp.mentor_programs order by title, id limit 200`) }));
   });
   app.post("/v1/organizations/:id/mentor-programs", async (request, reply) => {
     guard.requireFlag("mentor_programs");
@@ -184,8 +184,7 @@ export function communityRoutes(app: FastifyInstance, guard: Guard) {
   });
   app.get("/v1/mentorships", (request) =>
     guard.read(request, async (q) => ({
-      items: await q.rows(`select id, mentor_id, alias, state, group_id as circle_id, ends_at, mentee_id = hp.principal_id() as you_asked
-        from hp.mentorships order by created_at desc limit 200`),
+      items: await q.rows("select * from hp.my_mentorships()"),
     })));
   app.post("/v1/mentorships/:id/answer", (request) => {
     guard.requireFlag("mentor_programs");
