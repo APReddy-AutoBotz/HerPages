@@ -6,7 +6,7 @@
 
 | Finding | Action |
 |---|---|
-| `main` held four nested copies of the whole project (820 of its 961 files) | Removed. Every file was compared by content hash first |
+| `main` held four nested copies of the whole project (820 of its 973 files) | Removed. Every file was compared by content hash first |
 | HP-004 (lifecycle and capability rules) existed only inside those copies | Recovered into `packages/` |
 | CI had failed on `main` since 2026-09-17 because `pnpm-lock.yaml` was replaced by an older format | Last working lockfile restored |
 | `.env.example` had been deleted and an npm lockfile added | Restored and removed respectively |
