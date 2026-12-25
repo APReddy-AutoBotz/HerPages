@@ -1,6 +1,6 @@
 # Logical data model and authorization design
 
-**Applied so far (2026-12-25):** sections 2, 3 and 6 except entitlements and content items are implemented in `supabase/migrations/` and tested on PostgreSQL 16. No hosted database exists. The rest of this page is the logical specification.
+**Applied so far (2026-12-25):** sections 2, 3, 4 and 6 except content items are implemented in `supabase/migrations/` and tested on PostgreSQL 16. No hosted database exists. The rest of this page is the logical specification.
 
 This is a logical schema specification. Physical migrations are created only after the storage/crypto spikes and are reviewed with the access tests. Use UUIDs/opaque IDs, UTC timestamps for events, civil dates for birthdays, explicit status enums and schema versions.
 
@@ -50,6 +50,8 @@ Birth-date proof, guardian verification and identity evidence are high-risk. Pre
 A partner cannot read non-applicants. Different organization IDs must be checked in every read/export/update, not merely filtered in the UI. Public catalog data excludes internal review evidence and applicant information. Source URL retrieval must pass SSRF and domain controls in the ingestion worker.
 
 ## 4. Connected community model — gated
+
+**As built:** `groups` (circles and mentoring pairs), `group_members`, `posts`, `blocks`, `moderation_cover`, `moderation_cases`, `case_reports`, `community_suspensions`, `mentor_programs`, `mentors`, `mentorships`; `safety_contacts`, `safety_sessions`, `session_contacts`, `session_notes`; `plans`, `entitlements`, `assistance_requests` (no text columns) and `assistance_budget`. A post has one text, not revisions. None of the tables with other people's words can be read directly; the functions in `supabase/migrations/` decide.
 
 `groups`, `memberships`, `posts`, `post_revisions`, `reports`, `moderation_cases`, `case_assignments`, `decisions`, `appeals`, `blocks`. Adult eligibility is checked on join/post/read as applicable. Minor cohorts are separate policy domains and disabled. Public/private-group visibility is explicit. Report access is narrower than general moderation access; no cross-case search of intimate disclosures.
 

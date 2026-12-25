@@ -26,7 +26,9 @@ A refusal for a missing record and for someone else's record is the same `FORBID
 
 `POST /v1/organizations/{id}/opportunities`: tenant-scoped draft only. `POST /v1/opportunities/{id}/publish`: editor authorization plus review state; organization authors cannot self-approve.
 
-`POST /v1/ai/requests`: off by default; adult-only explicit selected disclosure, bounded purpose and approved provider. It must reject a request before forwarding content when eligibility, consent or budget fails. The response states sources and uncertainty; it never grants a permission or triggers an application.
+`POST /v1/ai/previews` shows the exact text, the supplier and what it keeps, and sends nothing. `POST /v1/ai/requests`: off by default; adult-only explicit selected disclosure, bounded purpose and approved provider. It must repeat the approval from the preview. It must reject a request before forwarding content when eligibility, consent or budget fails. The response states sources and uncertainty; it never grants a permission or triggers an application.
+
+Circles, mentoring, reports and moderation: `/v1/circles`, `/v1/posts`, `/v1/members`, `/v1/moderation`, `/v1/mentor-programs`, `/v1/mentors`, `/v1/mentorships`. Joining and writing need the switch, a confirmed adult age and an agreement. Leaving, taking words back, blocking, reporting and appealing do not need the switch. `/v1/safety`: an accepted alert means queued, never delivered. `/v1/plan`: limits and paid seats; payments are recorded by a separate adapter, never through this API.
 
 ## Network boundary protections
 
