@@ -127,11 +127,21 @@ begin
 end $$;
 
 -- ------------------------------------------------------------- sessions ----
+-- When the background worker last looked for missed check-ins. If it stops, nobody would be
+-- told, so nothing new starts and a running check-in says so.
+create table hp.safety_watch (only_row boolean primary key default true check (only_row), looked_at timestamptz);
+insert into hp.safety_watch values (true, null);
+alter table hp.safety_watch enable row level security;
+create function hp.is_watching() returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select looked_at > now() - interval '2 minutes' from hp.safety_watch), false)
+$$;
+
 create function hp.start_safety_session(contacts uuid[], minutes int, every_minutes int, with_position boolean) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := hp.actor(); made uuid; chosen int;
 begin
   perform hp.require_safety(me);
+  if not hp.is_watching() then raise exception 'DEPENDENCY_UNAVAILABLE' using errcode = 'HP503'; end if;
   if minutes not between 10 and 720 or every_minutes not between 10 and 240 or minutes is null or every_minutes is null
     then perform hp.deny('VALIDATION_ERROR'); end if;
   insert into hp.safety_sessions (owner_id, check_in_every, check_in_due, shares_position, ends_at)
@@ -240,7 +250,7 @@ $$;
 create function hp.my_safety_session() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', s.id, 'state', s.state, 'check_in_due', s.check_in_due, 'ends_at', s.ends_at, 'shares_position', s.shares_position,
-    'alerted_at', s.alerted_at, 'contacts', (select jsonb_agg(jsonb_build_object('contact', k.id, 'message', hp.reach(s.id, c.contact_id)) order by k.created_at)
+    'alerted_at', s.alerted_at, 'watched', hp.is_watching(), 'contacts', (select jsonb_agg(jsonb_build_object('contact', k.id, 'message', hp.reach(s.id, c.contact_id)) order by k.created_at)
       from hp.session_contacts c join hp.safety_contacts k on k.contact_id = c.contact_id and k.owner_id = s.owner_id and k.state = 'accepted' where c.session_id = s.id))
   from hp.safety_sessions s where s.owner_id = hp.principal_id() and hp.is_active_principal()
     and s.state in ('active','awaiting_response','contacts_alerted') and s.ends_at > now()
@@ -276,6 +286,7 @@ create function hp.run_safety_work() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare s record; alerted int := 0; ended int; erased int;
 begin
+  update hp.safety_watch set looked_at = now();
   update hp.safety_sessions set state = 'awaiting_response' where state = 'active' and check_in_due <= now() and ends_at > now();
   -- Five minutes to answer before anyone else hears of it.
   for s in select id from hp.safety_sessions where state = 'awaiting_response'

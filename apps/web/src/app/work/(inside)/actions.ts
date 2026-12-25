@@ -227,3 +227,11 @@ export async function endMentor(org: string, id: string, _: FormState, form: For
   revalidatePath(`/work/organizations/${org}/mentoring`);
   return { done: "Ended. Their conversations are closed." };
 }
+
+// -------------------------------------------------------------- operations
+export async function stopFeature(feature: "circles" | "assistance", _: FormState, form: FormData): Promise<FormState> {
+  const result = await send("/v1/operations/stop", form, { feature, reason: text(form, "reason") });
+  if ("refused" in result) return result.refused;
+  revalidatePath("/work/operations");
+  return { done: "Stopped." };
+}

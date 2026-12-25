@@ -6,6 +6,7 @@ let db: LocalPostgres;
 beforeAll(async () => {
   db = await startLocalPostgres();
   await publishNotices(db);
+  await work();
 });
 afterAll(() => db?.stop());
 
@@ -32,6 +33,21 @@ async function pair() {
   return { owner, contact, link: id, device: await phone(contact) };
 }
 const NOTE = "locked-".repeat(12);
+
+describe("when nothing is watching for missed check-ins", () => {
+  it("starts nothing new, and says so in a running check-in", async () => {
+    const { owner, link } = await pair();
+    await start(owner, [link]);
+    expect(await mine(owner)).toMatchObject({ watched: true });
+    const other = await pair();
+    await db.admin.query("update hp.safety_watch set looked_at = now() - interval '3 minutes'");
+    expect(await mine(owner)).toMatchObject({ watched: false });
+    await expect(start(other.owner, [other.link])).rejects.toMatchObject({ code: "DEPENDENCY_UNAVAILABLE" });
+    await work();
+    expect(await mine(owner)).toMatchObject({ watched: true });
+    await start(other.owner, [other.link]);
+  });
+});
 
 describe("starting", () => {
   it("needs a confirmed adult who agreed and contacts who said yes themselves", async () => {

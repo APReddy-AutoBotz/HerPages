@@ -55,7 +55,7 @@ export default async function Mentoring({ params }: { params: Promise<{ id: stri
                         <label key={value}><input type="checkbox" name="what" value={value} /> {words}</label>
                       ))}
                     </fieldset>
-                    <Field label="Date of the last check" name="on" type="date" required />
+                    <Field label="Date of the last check" name="on" id={`on-${o.id}`} type="date" required />
                     <button className="button">Accept {o.alias}</button>
                   </ActionForm>
                 )}

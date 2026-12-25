@@ -28,6 +28,7 @@ const REFUSALS: Readonly<Record<string, ServiceErrorCode>> = {
   HP422: "VALIDATION_ERROR",
   HP460: "INTEGRITY_FAILURE",
   HP429: "RATE_LIMITED",
+  HP503: "DEPENDENCY_UNAVAILABLE",
   // insufficient_privilege: a grant or policy said no.
   "42501": "FORBIDDEN",
   // Two commands collided and one was rolled back.

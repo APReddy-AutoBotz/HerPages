@@ -78,7 +78,10 @@ export default async function Case({ params }: { params: Promise<{ id: string }>
           <ActionForm action={escalateCase.bind(null, id)}><CommandKey /><button className="button danger">Mark for the safeguarding lead</button></ActionForm>
         )}
       </section>
-      <ActionForm action={releaseCase.bind(null, id)}><CommandKey /><button className="button second">Give this case back</button></ActionForm>
+      <section>
+        <h2>Not able to decide this?</h2>
+        <ActionForm action={releaseCase.bind(null, id)}><CommandKey /><button className="button second">Give this case back</button></ActionForm>
+      </section>
     </div>
   );
 }

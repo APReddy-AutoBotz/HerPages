@@ -7,21 +7,22 @@ import { ages, CATEGORY, COST, countries, day, deadline, MODE } from "./words";
 /** Marks one intended command, so a double click or a resend happens once. */
 export const CommandKey = () => <input type="hidden" name="command" defaultValue={randomUUID()} />;
 
-export function Field({ label, hint, name, children, ...input }: { label: string; hint?: string; name: string; children?: ReactNode } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "name" | "children">) {
-  const hintId = hint ? `${name}-hint` : undefined;
+/** Give `id` when the same field can appear in several forms on one page. */
+export function Field({ label, hint, name, id = name, children, ...input }: { label: string; hint?: string; name: string; children?: ReactNode } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "name" | "children">) {
+  const hintId = hint ? `${id}-hint` : undefined;
   return (
     <div className="field">
-      <label htmlFor={name}>{label}</label>
+      <label htmlFor={id}>{label}</label>
       {hint ? <p id={hintId} className="hint">{hint}</p> : null}
-      {children ?? <input id={name} name={name} aria-describedby={hintId} {...input} />}
+      {children ?? <input id={id} name={name} aria-describedby={hintId} {...input} />}
     </div>
   );
 }
 
-export function Select({ label, name, options, value, hint }: { label: string; name: string; options: Record<string, string>; value?: string | undefined; hint?: string }) {
+export function Select({ label, name, id = name, options, value, hint }: { label: string; name: string; id?: string; options: Record<string, string>; value?: string | undefined; hint?: string }) {
   return (
-    <Field label={label} name={name} {...(hint ? { hint } : {})}>
-      <select id={name} name={name} defaultValue={value} aria-describedby={hint ? `${name}-hint` : undefined}>
+    <Field label={label} name={name} id={id} {...(hint ? { hint } : {})}>
+      <select id={id} name={name} defaultValue={value} aria-describedby={hint ? `${id}-hint` : undefined}>
         {Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
       </select>
     </Field>
