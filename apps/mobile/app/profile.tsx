@@ -1,0 +1,39 @@
+import { ageOn, civilDateOf } from "@herpages/domain";
+import { useState } from "react";
+import { copy } from "@/copy";
+import { Button, DateField, Field, Notice, readDate, Screen } from "@/ui/kit";
+import { useVault } from "@/vault/vault-provider";
+
+export default function Profile() {
+  const t = copy.profile;
+  const { profile, setProfile, persona } = useVault();
+  const [name, setName] = useState(profile.name);
+  const [birth, setBirth] = useState(profile.birthDate ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<"idle" | "saved" | "failed">("idle");
+  const submit = async () => {
+    setState("idle");
+    const birthDate = readDate(birth);
+    const age = birthDate ? ageOn(birthDate, civilDateOf(new Date())) : null;
+    if (birthDate === undefined || (birthDate && age === null)) return setError(copy.setup.badDate);
+    // Changing a birthday must not turn an adult vault into an under-18 one. Samples are invented people.
+    if (!persona && age !== null && age < 18) return setError(copy.setup.minor);
+    setError(null);
+    try {
+      await setProfile({ name: name.trim(), birthDate });
+      setState("saved");
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <Screen back title={t.title}>
+      <Field label={copy.setup.name} hint={copy.setup.nameHint} optional value={name} onChangeText={setName} maxLength={60} autoCapitalize="words" />
+      <DateField label={copy.setup.birth} hint={copy.setup.birthHint} optional value={birth} onChange={setBirth} error={error} />
+      {birth ? <Button kind="quiet" label={t.clearBirth} onPress={() => setBirth("")} style={{ alignSelf: "flex-start" }} /> : null}
+      {state === "saved" ? <Notice tone="success">{persona ? copy.labelDemo : t.saved}</Notice> : null}
+      {state === "failed" ? <Notice tone="danger">{copy.common.somethingFailed}</Notice> : null}
+      <Button label={copy.common.save} onPress={() => void submit()} />
+    </Screen>
+  );
+}

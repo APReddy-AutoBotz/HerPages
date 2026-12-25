@@ -34,8 +34,11 @@ export const semantic = {
     onAction: "#2C2138",
     border: "#968AA1",
     success: "#83D8B5",
+    successSurface: "#17352B",
     warning: "#F0CC79",
+    warningSurface: "#3A2E12",
     danger: "#FFB1BB",
+    dangerSurface: "#41202A",
     focus: "#B59BFF",
   },
 } as const;

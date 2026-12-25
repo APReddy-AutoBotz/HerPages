@@ -1,4 +1,5 @@
 import type { VaultDatabase } from "@herpages/vault-port";
+import { bytesToHex } from "../crypto/aead.js";
 
 interface SqliteDbLike {
   execAsync(sql: string): Promise<unknown>;
@@ -17,6 +18,8 @@ const defaultLoader: SqliteLoader = async () => (await import("expo-sqlite")) as
 
 /** expo-sqlite + SQLCipher adapter. Native verification remains required. */
 export class SqlCipherAdapter implements VaultDatabase {
+  static readonly DATABASE_NAME = "herpages_vault.db";
+
   private db: SqliteDbLike | null = null;
   private openState: "closed" | "opening" | "open" | "blocked" = "closed";
   private keyApplied = false;
@@ -31,7 +34,7 @@ export class SqlCipherAdapter implements VaultDatabase {
 
     try {
       const mod = await this.loadSqlite();
-      opened = await mod.openDatabaseAsync("herpages_vault.db");
+      opened = await mod.openDatabaseAsync(SqlCipherAdapter.DATABASE_NAME);
       this.db = opened;
 
       const keyHex = bytesToHex(dbKey);
@@ -115,8 +118,4 @@ export class SqlCipherUnavailableError extends Error {
     super(message);
     this.name = "SqlCipherUnavailableError";
   }
-}
-
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
