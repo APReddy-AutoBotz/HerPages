@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy, longDate } from "@/copy";
+import { PagePhotos } from "@/features/page-photos";
 import { Button, Dialog, Empty, Loading, Notice, Screen, Txt } from "@/ui/kit";
 import { RuledSheet, StorageChip } from "@/ui/page-sheet";
 import { useStore, useVaultData } from "@/vault/vault-provider";
@@ -20,7 +21,7 @@ export default function PageView() {
 
   const remove = async () => {
     try {
-      await run((store) => store.deletePage(id));
+      await run((_, vault) => vault.photos.removePage(id));
       setAsking(false);
       if (router.canGoBack()) router.back();
       else router.replace("/pages");
@@ -38,6 +39,7 @@ export default function PageView() {
         <Txt variant="title" style={{ paddingRight: page.isMilestone ? 44 : 0 }}>{page.title || copy.pages.untitled}</Txt>
         {page.body ? <Txt selectable>{page.body}</Txt> : null}
       </RuledSheet>
+      <PagePhotos pageId={page.id} />
       <View style={{ gap: 8, marginTop: 8 }}>
         {page.isMilestone ? <Txt variant="small">{copy.pages.milestone}</Txt> : null}
         {page.tags.length > 0 ? <Txt variant="small">{`${copy.editor.tags}: ${page.tags.join(", ")}`}</Txt> : null}

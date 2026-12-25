@@ -42,7 +42,7 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
       media_id TEXT PRIMARY KEY,
       page_id TEXT NOT NULL REFERENCES pages(page_id) ON DELETE CASCADE,
       file_name TEXT NOT NULL,
-      wrapped_key TEXT NOT NULL,
+      data_key TEXT NOT NULL,
       mime_type TEXT NOT NULL,
       byte_length INTEGER NOT NULL,
       alt_text TEXT NOT NULL DEFAULT '',
@@ -109,11 +109,12 @@ export async function currentVersion(db: VaultDatabase): Promise<number> {
   return Number(rows[0]?.user_version ?? 0);
 }
 
-export async function migrate(db: VaultDatabase): Promise<void> {
+/** `target` below the newest version is only for restoring an archive written by an older app. */
+export async function migrate(db: VaultDatabase, target = SCHEMA_VERSION): Promise<void> {
   await db.execute("PRAGMA foreign_keys = ON");
   const from = await currentVersion(db);
-  if (from > SCHEMA_VERSION) throw new UnsupportedSchemaError(from);
-  for (let version = from; version < SCHEMA_VERSION; version++) {
+  if (Math.max(from, target) > SCHEMA_VERSION) throw new UnsupportedSchemaError(Math.max(from, target));
+  for (let version = from; version < target; version++) {
     await db.execute("BEGIN IMMEDIATE");
     try {
       for (const statement of MIGRATIONS[version]!) await db.execute(statement);

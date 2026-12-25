@@ -9,5 +9,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "*.ts"],
-  "exclude": ["node_modules", "android", "ios", ".expo"]
+  "exclude": ["node_modules", "e2e", "android", "ios", ".expo"]
 }

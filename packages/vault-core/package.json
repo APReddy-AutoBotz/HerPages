@@ -9,6 +9,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/node-sqlite.ts",
+      "default": "./src/testing/node-sqlite.ts"
     }
   },
   "scripts": {
