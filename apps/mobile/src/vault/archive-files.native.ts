@@ -7,6 +7,8 @@ export type { IncomingCopy, OutgoingCopy } from "./archive-files";
 
 const MIME = "application/octet-stream";
 const SLICE = 1024 * 1024;
+/** Android refuses the Download folder and the top of storage, so start somewhere it allows. */
+const DOCUMENTS = "content://com.android.externalstorage.documents/document/primary%3ADocuments";
 
 /** iOS has "Save to Files" inside its share sheet, so one button is enough there. */
 export const deliveryWays: readonly ("save" | "share")[] = Platform.OS === "android" ? ["save", "share"] : ["share"];
@@ -33,7 +35,7 @@ export function startCopy(name: string): OutgoingCopy {
         await shareAsync(file.uri, { mimeType: MIME, dialogTitle: name });
         return true;
       }
-      const folder = await Directory.pickDirectoryAsync().catch(() => null);
+      const folder = await Directory.pickDirectoryAsync(DOCUMENTS).catch(() => null);
       if (!folder) return false;
       const target = folder.createFile(name, MIME);
       copyBytes(file, target);

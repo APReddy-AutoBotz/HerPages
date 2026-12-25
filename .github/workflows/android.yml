@@ -1,0 +1,83 @@
+name: Android build and journeys
+on:
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['apps/mobile/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  API_LEVEL: '34'
+  EVIDENCE_DIR: ${{ github.workspace }}/android-evidence
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Setup Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Install exact workspace dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Start downloading the emulator in the background
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes | "$tools/sdkmanager" --install platform-tools emulator "system-images;android-$API_LEVEL;google_apis;x86_64" > "$RUNNER_TEMP/sdk.log" 2>&1; echo $? > "$RUNNER_TEMP/sdk.done") &
+      - name: Generate the native project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the app for phones and the emulator
+        working-directory: apps/mobile/android
+        # Signed with the public debug key: for testing only, never for a store.
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+          mkdir -p "$EVIDENCE_DIR"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/herpages-preview.apk"
+          "$ANDROID_HOME"/build-tools/*/aapt2 dump permissions "$GITHUB_WORKSPACE/herpages-preview.apk" 2>/dev/null | tee "$EVIDENCE_DIR/permissions.txt" || true
+      - name: Keep the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: herpages-preview-apk
+          path: herpages-preview.apk
+          retention-days: 30
+      - name: Start the emulator
+        run: |
+          while [ ! -f "$RUNNER_TEMP/sdk.done" ]; do sleep 3; done
+          cat "$RUNNER_TEMP/sdk.log" | tail -5; [ "$(cat "$RUNNER_TEMP/sdk.done")" = 0 ]
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          echo no | "$tools/avdmanager" create avd -n phone -k "system-images;android-$API_LEVEL;google_apis;x86_64" -d pixel_6 --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-back none > "$EVIDENCE_DIR/emulator.log" 2>&1 &
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          for name in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $name 0; done
+          adb shell settings put secure show_ime_with_hard_keyboard 0
+          adb shell input keyevent 82
+      - name: Use the app like a person
+        working-directory: apps/mobile
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 1500 node e2e-android/journey.mjs "$GITHUB_WORKSPACE/herpages-preview.apk"
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-evidence
+          path: android-evidence
+          retention-days: 30
