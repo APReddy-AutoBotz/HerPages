@@ -32,6 +32,7 @@ HP-002 establishes a pnpm monorepo with:
 ```text
 apps/mobile/          React Native + Expo SDK 57 shell
 apps/web/             Next.js shell
+packages/vault-backup/  Encrypted cloud backup and adding phones, the phone part
 services/api/         Fastify API: identity, consent, catalog, applications, privacy
 services/worker/      Background jobs: deletion, expiry, notifications
 supabase/             Service database migrations and set-up notes

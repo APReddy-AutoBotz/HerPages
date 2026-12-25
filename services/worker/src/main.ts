@@ -1,4 +1,6 @@
 import { setTimeout as rest } from "node:timers/promises";
+import { StorageFields, storageSettings } from "@herpages/api/config";
+import { s3Store } from "@herpages/api/object-store";
 import { ServiceDatabase } from "@herpages/service-db";
 import { z } from "zod";
 import { supabaseDirectory } from "./supabase-directory.js";
@@ -9,6 +11,7 @@ const env = z.object({
   DATABASE_CA: z.string().optional(),
   SUPABASE_URL: z.url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+  ...StorageFields,
 }).safeParse(Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== "")));
 if (!env.success) {
   throw new Error(`The worker is missing settings: ${env.error.issues.map((i) => i.path.join(".")).join(", ")}`);
@@ -21,11 +24,13 @@ const db = new ServiceDatabase({
   maxConnections: 3,
   ...(DATABASE_CA ? { ca: DATABASE_CA } : {}),
 });
+const storage = storageSettings(env.data);
 const worker = new Worker({
   db,
   signIns: supabaseDirectory(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY),
   // No push provider has been approved yet, so nothing is sent.
   push: null,
+  files: storage ? s3Store(storage) : null,
   log,
 });
 

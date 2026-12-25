@@ -133,7 +133,7 @@ describe("recovery words", () => {
     await expect(writeArchive(store, new MemoryFiles(), deps, async () => undefined)).rejects.toThrow("Recovery words");
     await confirmRecovery(store, pending, rightAnswers(pending).map((word) => ` ${word.toUpperCase()} `), deps.now());
     const saved = await getRecovery(store);
-    expect(Object.keys(saved ?? {}).sort()).toEqual(["epoch", "package", "provedAt", "rootKeyHex", "vaultId"]);
+    expect(Object.keys(saved ?? {}).sort()).toEqual(["epoch", "package", "provedAt", "recoveryKey", "rootKeyHex", "vaultId"]);
   });
 
   it("changing the words leaves older copies readable with the older words only", async () => {

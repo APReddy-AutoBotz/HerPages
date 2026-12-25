@@ -5,8 +5,10 @@ import type { FeatureGate } from "@herpages/policy";
 import type { Query, ServiceDatabase } from "@herpages/service-db";
 import { z } from "zod";
 import type { TokenVerifier } from "./auth.js";
+import { type ProofContext, verifyDeviceProof } from "./device-proof.js";
 import { ApiError } from "./errors.js";
 import type { FieldCrypto } from "./field-crypto.js";
+import type { ObjectStore } from "./object-store.js";
 
 export type Flags = Readonly<Partial<Record<FeatureFlagName, FeatureGate>>>;
 
@@ -15,6 +17,13 @@ export interface Services {
   verifyToken: TokenVerifier;
   flags: Flags;
   fields: FieldCrypto;
+  /** Not set until private storage is connected. */
+  objects?: ObjectStore;
+}
+
+export interface Device {
+  id: string;
+  principal: string;
 }
 
 /** Sensitive steps need a sign-in this recent, not just a token that still works. */
@@ -77,6 +86,51 @@ export class Guard {
     return state.principal_id;
   }
 
+  // ---------------------------------------------------------- phones
+  proofHeader(request: FastifyRequest): string {
+    const proof = request.headers["dpop"];
+    if (typeof proof !== "string" || proof.length > 4096) throw new ApiError("FORBIDDEN");
+    return proof;
+  }
+
+  proofContext(request: FastifyRequest): ProofContext {
+    return {
+      method: request.method,
+      path: request.url.split("?")[0] ?? "",
+      accessToken: request.headers.authorization?.slice(7) ?? "",
+    };
+  }
+
+  /** Each signed proof works once, so a copied request cannot be sent again. */
+  async useProof(proofId: string): Promise<void> {
+    const { fresh } = await this.services.db.asPublic((q) =>
+      q.one<{ fresh: boolean }>("select hp.use_proof($1) as fresh", [proofId]));
+    if (!fresh) throw new ApiError("FORBIDDEN");
+  }
+
+  /** The approved phone that signed this request. */
+  async device(request: FastifyRequest): Promise<Device> {
+    const principal = await this.principal(request);
+    const id = z.uuid().safeParse(request.headers["x-device-id"]);
+    if (!id.success) throw new ApiError("FORBIDDEN");
+    const { key } = await this.services.db.asUser(principal, (q) =>
+      q.one<{ key: string | null }>("select hp.device_signing_key($1) as key", [id.data]));
+    if (!key) throw new ApiError("FORBIDDEN");
+    await this.useProof(await verifyDeviceProof(this.proofHeader(request), key, this.proofContext(request)));
+    return { id: id.data, principal };
+  }
+
+  async deviceRead<T>(request: FastifyRequest, work: (q: Query) => Promise<T>): Promise<T> {
+    const device = await this.device(request);
+    return this.services.db.asUser(device.principal, work, device.id);
+  }
+
+  async deviceCommand<T>(request: FastifyRequest, work: (q: Query) => Promise<T>, claimedId?: string, known?: Device): Promise<T> {
+    const device = known ?? (await this.device(request));
+    if (claimedId !== undefined && claimedId !== device.id) throw new ApiError("FORBIDDEN");
+    return this.command(request, work, { device });
+  }
+
   async read<T>(request: FastifyRequest, work: (q: Query, me: string) => Promise<T>, options?: { fresh?: boolean }): Promise<T> {
     const me = await this.principal(request, options);
     return this.services.db.asUser(me, (q) => work(q, me));
@@ -89,13 +143,13 @@ export class Guard {
   async command<T>(
     request: FastifyRequest,
     work: (q: Query, me: string) => Promise<T>,
-    options?: { fresh?: boolean },
+    options?: { fresh?: boolean; device?: Device },
   ): Promise<T> {
     const key = request.headers["idempotency-key"];
     if (typeof key !== "string" || key.length < 8 || key.length > 128) {
       throw new ApiError("VALIDATION_ERROR", { fields: ["Idempotency-Key"] });
     }
-    const me = await this.principal(request, options);
+    const me = options?.device?.principal ?? (await this.principal(request, options));
     await this.limit("command", me, 60);
     const route = `${request.method} ${request.routeOptions.url ?? ""}`;
     const digest = createHash("sha256")
@@ -108,7 +162,7 @@ export class Guard {
       const answer = (await work(q, me)) ?? null;
       await q.rows("select hp.finish_command($1, $2, $3)", [route, key, JSON.stringify({ answer })]);
       return answer as T;
-    });
+    }, options?.device?.id);
   }
 }
 

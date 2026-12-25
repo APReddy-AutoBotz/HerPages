@@ -22,9 +22,13 @@ This needs the owner's go-ahead and a region decision first ([release gates](../
 
 Features stay off until `contracts/feature-flags.json` changes in a reviewed pull request.
 
+## Storage for encrypted backups
+
+Create one **private** bucket and an S3 access key for storage, then fill in the five `STORAGE_` settings for both the API and the worker. Without them backup answers "not available" and everything else works. Storage must refuse files over 10 MB and must not be public.
+
 ## After restoring a backup
 
-Before anyone can sign in, load the latest exported `hp.tombstones` and run `select hp.reapply_tombstones();` as `hp_operator`. It ends again every account, consent, relationship, phone, membership and staff role that had ended since the backup. Export `hp.tombstones` on its own, more often than full backups.
+Before anyone can sign in, load the latest exported `hp.tombstones` and run `select hp.reapply_tombstones();` as `hp_operator`. It ends again every account, consent, relationship, phone, vault, delegation, membership and staff role that had ended since the backup. Export `hp.tombstones` on its own, more often than full backups.
 
 ## Testing
 

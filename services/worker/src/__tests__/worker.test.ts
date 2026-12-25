@@ -10,6 +10,7 @@ let db: LocalPostgres;
 let services: WorkerServices & { signIns: { remove: ReturnType<typeof vi.fn<(id: string) => Promise<void>>> } };
 const sent: { token: string; message: object }[] = [];
 const lines: object[] = [];
+const erasedFiles: string[] = [];
 const transport = { send: vi.fn(async (token: string, message: object) => void sent.push({ token, message })) };
 
 beforeAll(async () => {
@@ -20,10 +21,12 @@ afterAll(() => db?.stop());
 beforeEach(() => {
   sent.length = 0;
   lines.length = 0;
+  erasedFiles.length = 0;
   services = {
     db: db.worker,
     signIns: { remove: vi.fn(async () => undefined) },
     push: { transport, openToken: (sealed) => sealed.toString("utf8").trim() },
+    files: { remove: vi.fn(async (key: string) => void erasedFiles.push(key)) },
     log: (line) => void lines.push(line),
   };
 });
@@ -158,5 +161,68 @@ describe("the sign-in provider", () => {
     if (done) await expect(result).resolves.toBeUndefined();
     else await expect(result).rejects.toThrow();
     expect(request).toHaveBeenCalledWith("https://project.example/auth/v1/admin/users/an-id", expect.objectContaining({ method: "DELETE" }));
+  });
+});
+
+describe("encrypted backups", () => {
+  async function vaultWithFiles(p: TestPerson, age = "0 days") {
+    const { rows: [device] } = await db.admin.query(
+      "insert into hp.devices (principal_id, public_key, enrollment_state) values ($1, repeat('v', 44), 'active') returning device_id", [p.principal]);
+    const { rows: [vault] } = await db.admin.query(
+      "insert into hp.vaults (vault_id, owner_principal_id, subject_id, recovery_key) values ($1, $2, $3, repeat('r', 43)) returning vault_id",
+      [randomUUID(), p.principal, p.subject]);
+    const keys: string[] = [];
+    // Five finished backups, each with a file of its own, and one file they all share.
+    const shared = randomUUID();
+    for (let n = 1; n <= 5; n++) {
+      const snapshot = randomUUID();
+      await db.admin.query(
+        `insert into hp.snapshots (snapshot_id, vault_id, sequence, device_id, key_epoch, state, created_at, finalized_at)
+         values ($1, $2, $3, $4, 1, 'finalized', now() - $5::interval, now())`, [snapshot, vault.vault_id, n, device.device_id, age]);
+      for (const object of [randomUUID(), shared]) {
+        const { rows } = await db.admin.query(
+          `insert into hp.vault_objects (vault_id, object_id, ciphertext_sha256, byte_length, state, created_at)
+           values ($1, $2, repeat('a', 64), 10, 'stored', now() - $3::interval) on conflict do nothing returning storage_key`, [vault.vault_id, object, age]);
+        if (rows[0]) keys.push(rows[0].storage_key);
+        await db.admin.query("insert into hp.snapshot_objects values ($1, $2, $3)", [snapshot, vault.vault_id, object]);
+      }
+      await db.admin.query("update hp.vaults set current_sequence = $2, current_snapshot_id = $3 where vault_id = $1", [vault.vault_id, n, snapshot]);
+    }
+    return { id: vault.vault_id as string, keys };
+  }
+  const waiting = async () => (await db.admin.query("select count(*)::int as n from hp.storage_erasures")).rows[0].n;
+
+  it("are erased from storage with the account, and the list is kept until storage confirms", async () => {
+    const p = await newPerson(db);
+    const vault = await vaultWithFiles(p);
+    await askToDelete(p);
+    const down = new Worker({ ...services, files: { remove: async () => Promise.reject(new Error("down")) } });
+    await down.runOnce();
+    expect(await waiting()).toBe(6);
+    expect((await db.admin.query("select 1 from hp.vaults where vault_id = $1", [vault.id])).rowCount).toBe(0);
+    await new Worker({ ...services, files: null }).runOnce();
+    expect(await waiting()).toBe(6);
+    await new Worker(services).runOnce();
+    expect(erasedFiles.sort()).toEqual(vault.keys.sort());
+    expect(await waiting()).toBe(0);
+  });
+
+  it("can be erased without closing the account", async () => {
+    const p = await newPerson(db);
+    const vault = await vaultWithFiles(p);
+    await db.api.asUser(p.principal, (q) => q.rows("select hp.request_deletion('vault_backup', $1)", [vault.id]));
+    await new Worker(services).runOnce();
+    expect(erasedFiles.sort()).toEqual(vault.keys.sort());
+    expect(services.signIns.remove).not.toHaveBeenCalled();
+  });
+
+  it("lose only copies that are both old and replaced several times", async () => {
+    await vaultWithFiles(await newPerson(db), "5 days");
+    const old = await vaultWithFiles(await newPerson(db), "40 days");
+    await new Worker(services).runOnce();
+    // Of five old backups the newest three stay, and so does the file they share.
+    expect(erasedFiles.sort()).toEqual([old.keys[0]!, old.keys[2]!].sort());
+    const { rows } = await db.admin.query("select sequence from hp.snapshots where vault_id = $1 order by 1", [old.id]);
+    expect(rows.map((r) => r.sequence)).toEqual([3, 4, 5]);
   });
 });

@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { FieldCrypto } from "./field-crypto.js";
 
+/** Private bucket for encrypted backups. Leave all five out to run without backup. */
+export const StorageFields = {
+  STORAGE_ENDPOINT: z.url().optional(),
+  STORAGE_BUCKET: z.string().min(1).optional(),
+  STORAGE_REGION: z.string().min(1).optional(),
+  STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
+  STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+};
+type StorageEnvironment = { [name in keyof typeof StorageFields]?: string | undefined };
+
 const Environment = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   API_HOST: z.string().min(1).default("127.0.0.1"),
@@ -9,6 +19,7 @@ const Environment = z.object({
   DATABASE_CA: z.string().optional(),
   // "1:<base64 of 32 bytes>,2:<...>"; the highest number is used for new values.
   FIELD_KEYS: z.string().optional(),
+  ...StorageFields,
   // Number of proxies in front of the API whose client address may be believed.
   TRUSTED_PROXIES: z.coerce.number().int().min(0).max(5).default(0),
 });
@@ -36,4 +47,18 @@ export function readConfig(env: Record<string, string | undefined>) {
     throw new Error(`These settings are missing or not valid: ${names.join(", ")}`);
   }
   return parsed.data;
+}
+
+/** All of the storage settings, or none. Some without the others is a mistake worth stopping for. */
+export function storageSettings(config: StorageEnvironment) {
+  const { STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY } = config;
+  const all = [STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY];
+  if (all.every((value) => value === undefined)) return null;
+  if (!STORAGE_ENDPOINT || !STORAGE_BUCKET || !STORAGE_REGION || !STORAGE_ACCESS_KEY_ID || !STORAGE_SECRET_ACCESS_KEY) {
+    throw new Error("Set all of the STORAGE_ settings or none of them.");
+  }
+  return {
+    endpoint: STORAGE_ENDPOINT, bucket: STORAGE_BUCKET, region: STORAGE_REGION,
+    accessKeyId: STORAGE_ACCESS_KEY_ID, secretAccessKey: STORAGE_SECRET_ACCESS_KEY,
+  };
 }

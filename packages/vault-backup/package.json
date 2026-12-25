@@ -1,0 +1,36 @@
+{
+  "name": "@herpages/vault-backup",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@herpages/contracts": "workspace:*",
+    "@herpages/vault-archive": "workspace:*",
+    "@herpages/vault-core": "workspace:*",
+    "@herpages/vault-native": "workspace:*",
+    "@herpages/vault-port": "workspace:*",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
+    "@panva/hpke-noble": "1.1.9",
+    "hpke": "1.1.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "7.0.2",
+    "vitest": "5.0.1"
+  }
+}

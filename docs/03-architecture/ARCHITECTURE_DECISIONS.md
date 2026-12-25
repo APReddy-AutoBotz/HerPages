@@ -69,3 +69,15 @@ All ADRs below are **proposed baseline decisions** pending implementation eviden
 ## ADR-017 — A sign-in is judged by when the person last proved who they are
 
 **Context:** a lost phone can keep refreshing its token, so checking only the token's issue time would let it back in after "sign out everywhere". **Decision:** compare the time of the last real sign-in recorded in the token (`amr`, ignoring refreshes) with the account's cut-off time, on every request. The same time is used to require a recent sign-in for export, deletion, member changes and phone revocation. **Alternatives:** calling the sign-in provider's administrator API from the API (needs the secret key there), short tokens only (leaves a window). **Consequences:** the person signs in again on their remaining phones too. **Revisit:** if the provider stops including `amr`; such tokens already count as very old.
+
+## ADR-018 — Encrypted backup, phone approval and proof of phone
+
+**Context:** a backup has to survive a lost phone while the service, and anyone who takes it over, can read nothing and cannot slip in a phone of their own. **Decision:**
+
+- *Backup:* the saved-file format, cut into pieces, with each photo's encrypted file stored once and shared by later backups. An index encrypted with the vault key holds the order, the file hashes and the backup number, so a swapped, missing or relabeled backup is refused.
+- *Another phone:* the new phone shows a code with its public key and a random 32-byte secret. The trusted phone reads it from the screen and seals the vault key with HPKE (RFC 9180: X25519, HKDF-SHA256, AES-256-GCM) in its pre-shared-key mode, bound to the vault, key number and phone. The service never sees the secret, so it can neither substitute its own key nor invent a vault key. Libraries: `hpke` 1.1.10 with `@panva/hpke-noble` 1.1.9.
+- *No other phone:* the phone derives an Ed25519 key from the 24 words with HKDF-SHA256 and signs a statement naming the vault and the phone. The service holds only the public half. The words never leave the phone.
+- *Every backup request* carries a one-time signature in the format of RFC 9449 (DPoP) made with the phone's own Ed25519 key, so a stolen sign-in token alone reaches no backup.
+- *Storage:* any S3-compatible private bucket, reached with ten-minute links made with `aws4fetch` 1.0.20. The service reads every file back and hashes it before it calls a backup finished.
+
+**Alternatives:** approving a phone by comparing short codes (needs a protocol of our own), signing in alone (the service could add a phone), live synchronization (ADR-004). **Consequences:** changing the recovery words changes the vault key, and every other phone has to be approved again. A phone that is offline or was lost keeps what it already had. **Revisit:** at the independent cryptographic review, which has not happened; nothing here may hold real private data before it.

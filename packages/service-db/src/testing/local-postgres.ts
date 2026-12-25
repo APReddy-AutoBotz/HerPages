@@ -65,7 +65,7 @@ export async function startLocalPostgres(): Promise<LocalPostgres> {
   if (asRoot) chownSync(dir, owner.uid!, owner.gid!);
   chmodSync(dir, 0o700);
   const run = (tool: string, args: string[]) =>
-    execFileSync(join(bin, tool), args, { ...owner, cwd: dir, stdio: "pipe", env: { PATH: "/usr/bin:/bin", LC_ALL: "C.UTF-8" } });
+    execFileSync(join(bin, tool), args, { ...owner, cwd: dir, stdio: "pipe", env: { PATH: "/usr/bin:/bin", LC_ALL: "C.UTF-8", NODE_ENV: "test" } });
 
   run("initdb", ["-D", data, "-U", "postgres", "--auth=trust", "--encoding=UTF8", "--no-sync"]);
   const port = await freePort();

@@ -6,8 +6,8 @@
 |---|---|---|---|---|---|
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
 | Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; Android 14 emulator run; physical phone and iPhone NOT RUN; cryptography review NOT DONE | No | No |
-| Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 113 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
-| Encrypted cloud backup, device enrolment (HP-008, HP-009) | Yes | No | No | No | No |
+| Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 112 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
+| Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service and phone package; no screens, no storage connected, switched off | 21 journeys with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
 | Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks, Android 14 emulator run; physical phone NOT RUN | No | No |
 | Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
@@ -68,6 +68,22 @@ Limits that must stay visible:
 - Consent notices have not been written by a lawyer. The database accepts no consent until one is entered.
 - No push provider is approved. Messages are queued and never sent.
 - Retention periods are placeholders waiting for legal review.
+
+## Stage 6, 2026-12-25
+
+**Requirements:** FR-009 to FR-014, FR-019, FR-020, FR-022, FR-050.
+
+`packages/vault-backup` is the phone's part, `services/api/src/routes/backup.ts` the service's. The choices and their reasons are in ADR-018.
+
+What the tests prove, running the phone code against the real API and PostgreSQL: a new phone gets everything back with only the account and the words; nothing readable, no word and no key is in any request, stored file or log; a photo is sent once; a lost answer or an interruption does not lose or repeat a backup; two phones never overwrite each other; a lost phone, a stolen sign-in or a copied request opens nothing; a file changed in storage, or an old backup passed off as new, is refused; a guardian's access stops by itself when the child turns 18, and the handover needs both the confirmed adult and new words. Twelve rules were broken on purpose. Nine were noticed at once, and the tests were sharpened until all twelve were.
+
+Limits that must stay visible:
+
+- There are no screens for backup or sign-in on the phone yet. They follow once a Supabase project exists.
+- No real storage service has been used. The link format was checked against a local stand-in.
+- The cryptography has not been reviewed by an independent specialist. Use no real private data.
+- HPKE needs a secure random source on the phone; that has not been run on a device.
+- No assurance provider exists, so nobody can really be confirmed as the adult a child has become.
 
 ## HP-002
 

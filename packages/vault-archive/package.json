@@ -22,6 +22,8 @@
     "@herpages/vault-core": "workspace:*",
     "@herpages/vault-native": "workspace:*",
     "@herpages/vault-port": "workspace:*",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
     "@scure/bip39": "2.5.0"
   },
   "devDependencies": {
