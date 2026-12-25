@@ -89,7 +89,7 @@ export async function startLocalPostgres(): Promise<LocalPostgres> {
     alter role hp_api_login login;
     alter role hp_worker_login login;
     create role hp_test_privileged login noinherit;
-    grant hp_assurance, hp_operator to hp_test_privileged;`);
+    grant hp_assurance, hp_operator, hp_billing to hp_test_privileged;`);
 
   const api = new ServiceDatabase({ connectionString: url("hp_api_login") });
   const worker = new ServiceDatabase({ connectionString: url("hp_worker_login") });

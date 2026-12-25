@@ -4,12 +4,16 @@ import Fastify, { LogController, type FastifyServerOptions } from "fastify";
 import { ApiError } from "./errors.js";
 import { Guard, type Services } from "./http.js";
 import { accountRoutes } from "./routes/account.js";
+import { assistanceRoutes } from "./routes/assistance.js";
 import { backupRoutes } from "./routes/backup.js";
 import { catalogRoutes } from "./routes/catalog.js";
+import { communityRoutes } from "./routes/community.js";
 import { consentRoutes } from "./routes/consent.js";
 import { healthRoutes } from "./routes/health.js";
 import { organizationRoutes } from "./routes/organizations.js";
+import { planRoutes } from "./routes/plans.js";
 import { privacyRoutes } from "./routes/privacy.js";
+import { safetyRoutes } from "./routes/safety.js";
 
 export interface AppOptions {
   trustedProxies?: number;
@@ -77,7 +81,8 @@ export function buildApp(services: Services, options: AppOptions = {}) {
   app.setNotFoundHandler((request, reply) =>
     reply.status(404).send({ code: "FORBIDDEN", message: "This is not available to you.", request_id: request.id }));
 
-  for (const routes of [healthRoutes, accountRoutes, consentRoutes, catalogRoutes, organizationRoutes, privacyRoutes, backupRoutes]) {
+  for (const routes of [healthRoutes, accountRoutes, consentRoutes, catalogRoutes, organizationRoutes, privacyRoutes, backupRoutes,
+    communityRoutes, safetyRoutes, planRoutes, assistanceRoutes]) {
     routes(app, guard);
   }
   return app;

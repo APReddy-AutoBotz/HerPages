@@ -57,6 +57,8 @@ export class Worker {
   /** One pass. Returns how much was done, so the caller knows whether to rest. */
   async runOnce(): Promise<number> {
     const { db } = this.#services;
+    // First, so a missed check-in never waits behind a failure in other work.
+    await db.asWorker((q) => q.rows("select hp.run_safety_work()"));
     await db.asWorker((q) => q.rows("select hp.run_due_work()"));
     const events = await db.asWorker((q) =>
       q.rows<ClaimedEvent>("select * from hp.claim_events(20, 120)"));
@@ -66,6 +68,7 @@ export class Worker {
     if (Date.now() - this.#tidiedAt > TIDY_EVERY_MS) {
       this.#tidiedAt = Date.now();
       await db.asWorker((q) => q.rows("select hp.tidy_backups()"));
+      await db.asWorker((q) => q.rows("select hp.run_community_work(), hp.run_plan_work()"));
     }
     return events.length + sent + (await this.#eraseFiles());
   }
