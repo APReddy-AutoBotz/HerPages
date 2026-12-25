@@ -1,0 +1,76 @@
+import { ValidationError } from "@herpages/vault-core";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { View } from "react-native";
+import { copy, longDate } from "@/copy";
+import { GoalForm } from "@/features/goal-form";
+import { Button, CheckRow, Dialog, Empty, Field, Loading, Notice, Screen, Txt } from "@/ui/kit";
+import { useStore, useVaultData } from "@/vault/vault-provider";
+
+export default function GoalDetail() {
+  const t = copy.goals;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { run } = useStore();
+  const goal = useVaultData(async (store) => (await store.listGoals()).find((g) => g.id === id) ?? null, id);
+  const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [step, setStep] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!goal) return <Screen back>{goal === undefined ? <Loading /> : <Empty title={t.missing} body="" />}</Screen>;
+
+  if (editing) {
+    return (
+      <Screen title={copy.common.edit} onBack={() => setEditing(false)}>
+        <GoalForm goal={goal} onSave={async (input) => { await run((s) => s.updateGoal(id, input)); setEditing(false); }} />
+      </Screen>
+    );
+  }
+
+  const act = (work: Parameters<typeof run>[0]) => {
+    setError(null);
+    return run(work).then(() => true, (e: unknown) => {
+      setError(e instanceof ValidationError && e.code === "too_many" ? t.tooManySteps : copy.common.somethingFailed);
+      return false;
+    });
+  };
+  const addStep = async () => {
+    if (step.trim() && (await act((s) => s.addGoalStep(id, step)))) setStep("");
+  };
+
+  return (
+    <Screen back title={goal.title}>
+      {goal.reason ? <Txt>{goal.reason}</Txt> : null}
+      <Txt tone="mutedText">{[t.status[goal.status], goal.targetDate ? `${t.target} ${longDate(goal.targetDate)}` : null].filter(Boolean).join(". ")}</Txt>
+      <View style={{ gap: 10 }}>
+        <Txt variant="heading">{t.steps}</Txt>
+        {goal.steps.map((s) => (
+          <View key={s.id} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+            <CheckRow label={s.title} checked={s.doneAt !== null} onChange={(done) => void act((store) => store.setStepDone(s.id, done))} />
+            <Button kind="quiet" label={copy.common.remove} accessibilityLabel={`${copy.common.remove}: ${s.title}`} onPress={() => void act((store) => store.deleteStep(s.id))} />
+          </View>
+        ))}
+        <Field label={t.stepName} value={step} onChangeText={setStep} maxLength={200} onSubmitEditing={() => void addStep()} />
+        <Button kind="secondary" icon="plus" label={t.stepAdd} disabled={!step.trim()} onPress={() => void addStep()} />
+        {error ? <Notice tone="danger">{error}</Notice> : null}
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        {goal.status === "active" ? (
+          <>
+            <Button icon="check" label={t.finish} onPress={() => void act((s) => s.setGoalStatus(id, "done"))} />
+            <Button kind="secondary" label={t.pause} onPress={() => void act((s) => s.setGoalStatus(id, "paused"))} />
+          </>
+        ) : (
+          <Button label={goal.status === "paused" ? t.resume : t.reopen} onPress={() => void act((s) => s.setGoalStatus(id, "active"))} />
+        )}
+        <Button kind="secondary" label={copy.common.edit} onPress={() => setEditing(true)} />
+        <Button kind="danger" label={copy.common.delete} onPress={() => setAsking(true)} />
+      </View>
+      <Dialog
+        open={asking} danger title={t.deleteTitle} body={t.deleteBody} confirm={copy.common.delete}
+        onClose={() => setAsking(false)}
+        onConfirm={() => void act((s) => s.deleteGoal(id)).then((ok) => { setAsking(false); if (ok) router.canGoBack() ? router.back() : router.replace("/goals"); })}
+      />
+    </Screen>
+  );
+}

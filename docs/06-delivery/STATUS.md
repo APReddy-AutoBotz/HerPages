@@ -4,12 +4,13 @@
 
 | Area | Specified | Implemented application | Verified evidence | Specialist approved | Released |
 |---|---|---|---|---|---|
-| Product/lifecycle/design | Yes | No | Documentation checks | No | No |
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
 | Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; native device tests NOT RUN | No | No |
 | Cloud account/consent/backup | Yes | No | No | No | No |
+| Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, 16 browser journeys, automated accessibility checks; phone run NOT DONE | No | No |
+| Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
 | Lifecycle/capability engine (HP-004) | Yes | Yes — portable policy + state machines | Vitest golden-policy cases; docs validator | No | No |
-| Catalog/growth/partner workflows | Yes | No | No | No | No |
+| Editorial catalog and partner workflows (HP-011, HP-016) | Yes | No | No | No | No |
 | Community/mentorship | Gated future scope | No | No | No | No |
 | Cloud AI | Gated future scope | No | No | No | No |
 | Live safety sessions | Gated future scope | No | No | No | No |
@@ -19,6 +20,22 @@
 Transfers after the HP-003 review left four nested copies of the project on `main` and replaced the pnpm lockfile, so CI had been failing since 2026-09-17. The copies were compared by content hash and removed, HP-004 was recovered from them, and the last working lockfile was restored. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 HP-004 review found and fixed two defects: a minor could enter the personal vault when only the adult gate was open, and a 17-year-old marked `adult` could act as a guardian. Portable policy tests: 19.
+
+## Stages 1 and 2, 2026-12-25
+
+**Requirements:** FR-001, FR-002, FR-003, FR-005, FR-015, FR-023 to FR-027, FR-030, FR-032, FR-041, FR-042, FR-059.
+
+Implemented: onboarding with an under-18 refusal, a guardian explanation without data collection, eleven fictional sample people, Pages with encrypted autosaved drafts, search, tags and milestones, goals with steps, routines with quiet hours, activities, on-device matching with stated reasons, a leave-app warning before any application site, an offline list of official Indian help numbers, chapter styles, dark mode, three text sizes, simple navigation, locking and whole-vault deletion.
+
+Limits that must stay visible:
+
+- The phone build has not been run on a device or emulator yet (stage 4).
+- Listings are invented. Activities have no editorial review. Help numbers were read on government pages on 2026-12-25, but nobody has placed a test call.
+- Text is English only. Telugu needs a person to review it (FR-060).
+- Routines appear in the app only; there are no phone notifications.
+- Automated accessibility checks do not replace a screen-reader session with real users.
+
+Run it: `pnpm --filter @herpages/mobile build`, then `pnpm --filter @herpages/mobile test:journeys`.
 
 ## HP-002
 
@@ -77,7 +94,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; it does not provision Supabase, wire server enforcement, or enable any restricted capability. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
+Stage 3 of the [implementation plan](IMPLEMENTATION_PLAN.md): encrypted archive, recovery key, restore and encrypted photos. HP-004 is implemented as a portable lifecycle/capability engine with golden-policy tests; it does not provision Supabase, wire server enforcement, or enable any restricted capability. HP-005 depends on HP-003; planning and synthetic-only implementation may proceed against the reviewed interfaces only if it does not imply G2 approval. Real private-data use remains blocked until native HP-003 evidence and the required independent review are complete.
 
 ## Important unresolved decisions
 

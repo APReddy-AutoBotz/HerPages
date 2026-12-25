@@ -32,6 +32,10 @@
 | S26 | [Checkout v4.2.2 reference](https://api.github.com/repos/actions/checkout/git/ref/tags/v4.2.2) | Initial verified pin; superseded after CI runtime warning. |
 | S27 | [Checkout v6 reference](https://api.github.com/repos/actions/checkout/git/ref/tags/v6) | Verified v6 ref resolved on2026-09-16 to immutable commit `d23441a48e516b6c34aea4fa41551a30e30af803`; documentation/HP-002 CI pin. |
 | S28 | [setup-node v6 reference](https://api.github.com/repos/actions/setup-node/git/ref/tags/v6) | Verified on2026-09-17; immutable commit `249970729cb0ef3589644e2896645e5dc5ba9c38` used by HP-002 CI. |
+| S29 | [National Commission for Women — other useful helplines](https://www.ncw.gov.in/other-useful-helplines/) | Read on 2026-12-25 for 1098, 14490 and 1930. |
+| S30 | [myScheme — Women Helpline 181](https://www.myscheme.gov.in/schemes/whl-181) | Read on 2026-12-25 for 181 and what it can connect to. |
+| S31 | [DEPwD — other helplines](https://depwd.gov.in/en/others-helplines/) | Read on 2026-12-25 for 14416 (Tele-MANAS) and 14567 (elderly helpline). |
+| S32 | [112 India](https://112.gov.in/) | Official page for the single emergency number. Recheck every 90 days with S29 to S31, and place test calls before release. |
 
 ## Evidence handling
 

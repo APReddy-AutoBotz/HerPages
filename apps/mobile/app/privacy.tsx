@@ -1,0 +1,33 @@
+import { useState } from "react";
+import { View } from "react-native";
+import { copy } from "@/copy";
+import { ConfirmDelete } from "@/ui/confirm-delete";
+import { Button, Loading, Screen, Txt } from "@/ui/kit";
+import { useVault, useVaultData } from "@/vault/vault-provider";
+
+export default function Privacy() {
+  const t = copy.privacy;
+  const { storageKind, destroy, persona, leaveSample } = useVault();
+  const count = useVaultData((store) => store.countPages(), "count");
+  const [asking, setAsking] = useState(false);
+  if (count === undefined) return <Screen back title={t.title}><Loading /></Screen>;
+  const facts = [
+    [t.where, storageKind === "encrypted_device" ? t.device(count) : t.demo(count)],
+    [t.backup, t.backupOff],
+    [t.sharing, t.sharingOff],
+    [t.ai, t.aiOff],
+    [t.analytics, t.analyticsOff],
+  ] as const;
+  return (
+    <Screen back title={t.title}>
+      {facts.map(([title, body]) => (
+        <View key={title} style={{ gap: 4 }}>
+          <Txt variant="heading">{title}</Txt>
+          <Txt>{body}</Txt>
+        </View>
+      ))}
+      <Button kind="danger" label={t.deleteAll} onPress={() => setAsking(true)} style={{ marginTop: 12 }} />
+      <ConfirmDelete open={asking} title={t.deleteTitle} body={t.deleteBody} onClose={() => setAsking(false)} onConfirm={persona ? leaveSample : destroy} />
+    </Screen>
+  );
+}
