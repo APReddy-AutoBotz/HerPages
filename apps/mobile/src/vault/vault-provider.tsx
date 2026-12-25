@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from "react-native";
 import { copy } from "@/copy";
 import { DEFAULT_PREFERENCES, ThemeProvider, type Preferences } from "@/theme/theme";
-import { fillWithSampleData, suggestedChapter, type Persona } from "@/features/personas";
+import { fillWithSampleData, sampleClock, suggestedChapter, type Persona } from "@/features/personas";
 import type { VaultDatabase } from "@herpages/vault-port";
 import { ExpoCryptoAeadProvider } from "@herpages/vault-native/crypto";
 import { deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend";
@@ -168,8 +168,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       },
       lock,
       async startSample(next) {
-        const sample = await VaultStore.open(await openSampleDatabase(), deps);
+        const clock = sampleClock(deps.now);
+        const sample = await VaultStore.open(await openSampleDatabase(), { ...deps, now: clock.now });
         await fillWithSampleData(sample, next, civilDateOf(new Date()));
+        clock.stop();
         // First, so that nothing takes the sample for her own notebook.
         setPersona(next);
         await adopt(sample, new MemoryPhotoFiles());

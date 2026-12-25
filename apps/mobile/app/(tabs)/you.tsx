@@ -20,6 +20,7 @@ export default function You() {
       }
     >
       <Group title={t.groups.story}>
+        <RowLink icon="plant" label={t.plant} onPress={() => router.push("/plant")} />
         <RowLink icon="goal" label={t.goals} onPress={() => router.push("/goals")} />
         <RowLink icon="clock" label={t.routines} onPress={() => router.push("/routines")} />
         <RowLink icon="heart" label={t.interests} onPress={() => router.push("/interests")} />

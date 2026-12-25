@@ -1,5 +1,5 @@
 import { CHAPTERS } from "./chapters";
-import { Plant } from "./plant";
+import { LEAVES_BY_CHAPTER, Plant } from "./plant";
 
 /** Choose a time of life: the plant grows, the colours change and an invented Page is shown. Plain radio buttons, so it needs no script. */
 export function Notebook() {
@@ -16,9 +16,9 @@ export function Notebook() {
       </div>
       <Plant />
       <div className="leaves">
-        {CHAPTERS.map((chapter) => (
+        {CHAPTERS.map((chapter, i) => (
           <article key={chapter.id} data-chapter={chapter.id} className="leaf">
-            <p className="date">{chapter.date}</p>
+            <p className="date">{`Leaf ${LEAVES_BY_CHAPTER[i]}. ${chapter.date}`}</p>
             <h2>{chapter.title}</h2>
             <p className="entry">{chapter.body}</p>
             <p className="next"><strong>Next step</strong> {chapter.next}</p>

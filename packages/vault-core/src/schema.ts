@@ -93,6 +93,12 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
       note TEXT NOT NULL DEFAULT ''
     )`,
   ],
+  [
+    // What a goal is about, if she says so, and when she reached it. Editing a goal must not change that day.
+    `ALTER TABLE goals ADD COLUMN area TEXT`,
+    `ALTER TABLE goals ADD COLUMN reached_at TEXT`,
+    `UPDATE goals SET reached_at = updated_at WHERE status = 'done'`,
+  ],
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

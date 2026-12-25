@@ -1,10 +1,20 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "@/copy";
 import { CHAPTERS } from "@/features/personas";
-import { useTheme, type ChapterId } from "@/theme/theme";
+import { skyOf, useTheme, type ChapterId } from "@/theme/theme";
 import { Icon } from "./icon";
 import { Txt } from "./kit";
-import { Pot } from "./plant";
+
+/** The two colours of a chapter: its sky, and what can be pressed. */
+export function Swatch({ chapter, size }: { chapter: ChapterId | null; size: number }) {
+  const { dark } = useTheme();
+  const { sky, action } = skyOf(chapter, dark);
+  return (
+    <View aria-hidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: sky, overflow: "hidden" }}>
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: size / 2, backgroundColor: action }} />
+    </View>
+  );
+}
 
 /** Every chapter is open to everyone; a suggestion is only a label. */
 export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId | null; suggested: ChapterId | null; onChange: (id: ChapterId | null) => void }) {
@@ -23,7 +33,7 @@ export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId
             onPress={() => onChange(id)}
             style={[grid.option, { flexBasis: 150 * scale, borderColor: selected ? colors.action : line, borderWidth: selected ? 2 : 1, margin: selected ? 0 : 1, backgroundColor: colors.surface }]}
           >
-            <Pot chapter={id} width={52} />
+            <Swatch chapter={id} size={44} />
             <View style={{ flex: 1 }}>
               <Txt variant="strong">{label}</Txt>
               {hint ? <Txt variant="small" tone="mutedText">{hint}</Txt> : null}

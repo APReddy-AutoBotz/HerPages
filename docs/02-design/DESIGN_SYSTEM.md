@@ -6,11 +6,13 @@ Brand: **HerPages**. Tagline: **An app that grows with her.** Supporting line: *
 
 ### The idea: a plant that grows with her
 
-HerPages promises to be an app that grows with her, so something in it does. Every Page she writes grows one leaf on her plant, and a milestone opens as a flower. It is the one picture in the app. Everything around it is plain, so that anybody can see at a glance where they are and what to press.
+HerPages promises to be an app that grows with her, so something in it does. Everything she does grows one leaf on her plant: a Page she writes, a step she finishes. A milestone and a goal she reaches also open a flower. It is the one picture in the app. Everything around it is plain, so that anybody can see at a glance where they are and what to press.
 
 - **One plain colour.** The top of a screen has the soft colour of her chapter, its *sky*, and it melts into the page. There is never a pattern, a picture or loose decoration behind words.
-- **One lifelike object.** The plant stands in a pot of the chapter's colour, lit from the upper left and with its shadow on the ground. It appears large where she arrives: welcome, Today, the lock screen and the website. Other screens have at most the small pot or one flower that belongs to what they say.
-- **The plant only grows.** A leaf never moves, falls or withers. It says nothing about days, gaps, streaks or a target. Only the order of her Pages and whether one is a milestone decide how it looks, so nothing about her words can be read from it. It shows the newest 64 Pages. Beside it stands the number of Pages in words, and a screen reader says the same.
+- **One real plant.** The plants are photographs of scanned real ones in a clay or white pot, taken leaf by leaf. The plant appears large where she arrives: welcome, Today, My plant, the lock screen and the website. Goals, choices and sample people have a small one. A chapter changes the colours of the screen and never the plant.
+- **Every leaf says what it is.** It has a number, the first thing she did being 1, and the newest or the pressed one shows its name on a small sign. The same numbers and names stand in a list, so nothing depends on seeing or pressing a leaf. The number of leaves is her score, and only hers: it is never compared, ranked or shown to anybody.
+- **The plant only grows.** A leaf never moves, falls or withers. It says nothing about days, gaps, streaks or a target. When a plant is full, the next leaf starts another beside it. Only if she deletes something does its leaf go, and the later numbers move up.
+- **Her plant follows what matters to her.** Learning, work and money, health, making things, the people she loves and helping others each have their own plant. She says it herself when she sets up the app or later, or leaves it open. A goal can say what it is about and then grows its own plant from its steps. The app never guesses any of this from her words, and it changes nothing except the plant.
 - **One clear button.** A screen has one filled button, in the chapter's strong colour, for what she most likely wants to do. Other choices are outlined, or rows with an icon, a name and a short line.
 - **White cards hold words.** One card holds one thing. Cards have a radius of 24, fields 16, and anything to press is fully round.
 - **Glass is used once.** The floating tab bar is frosted, because pages pass under it. It is solid enough that nothing beneath it can be read through it.
@@ -28,10 +30,10 @@ Movement shows what happened. It never asks for attention, never loops and never
 
 | What happens | What she sees | With reduced motion |
 |---|---|---|
-| She opens the app | The plant grows out of the soil in under two seconds, sways once and is still | It is there |
-| She comes back from writing a Page | Its leaf or flower springs open | It is there |
-| She touches the plant | It sways once | Nothing |
-| She picks a chapter | The new colour washes in, and the pot takes it | It changes at once |
+| She opens the app or My plant | The plant grows leaf by leaf in under three seconds, like a film of a real one, and is still | It is there |
+| She comes back from writing a Page or finishes a step | Its leaf opens, and its flower with it | It is there |
+| She presses a leaf | Its name appears on a sign above it | The same |
+| She picks a chapter | The new colour washes in | It changes at once |
 | She changes tab | The coloured mark slides and stretches along the bar | It moves at once |
 | She opens a Page | The sheet rises | It is there |
 
@@ -39,7 +41,7 @@ Everything that moves by itself is at rest within five seconds, so no pause butt
 
 ## 2. Tokens and components
 
-`tokens.json` is the source for semantic color and stage suggestions. Suggested structure: `brand`, `semantic.light`, `semantic.dark`, `stages`, `skies`, `stem`, `spacing`, `radii`, `typography`, `contrastPairs`. Components consume semantic tokens, not hardcoded stage colors. Web and mobile have platform-specific components but shared token names, icons, content rules and accessibility intent.
+`tokens.json` is the source for semantic color and stage suggestions. Suggested structure: `brand`, `semantic.light`, `semantic.dark`, `stages`, `skies`, `spacing`, `radii`, `typography`, `contrastPairs`. Components consume semantic tokens, not hardcoded stage colors. Web and mobile have platform-specific components but shared token names, icons, content rules and accessibility intent.
 
 Stable semantics: primary action, secondary action, foreground, muted foreground, surface, raised surface, border, focus, success, warning, danger. An emergency or error does not become green because a user selects a mint theme. Each status includes text and an icon.
 

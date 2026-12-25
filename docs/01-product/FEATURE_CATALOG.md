@@ -8,6 +8,7 @@ This catalog describes the complete intended system. Atomic acceptance criteria 
 | My Pages | Keep memories, milestones and reflections | Local create/edit/search/tags/media; lock; export; delete | No server journal search, hidden backups or cloud embeddings |
 | Recovery and backup | Keep history despite device loss | Opt-in encrypted snapshots; integrity checks; restore drill; key-loss warning | No password-reset decryption or promise to recover missing keys |
 | Growth activities | Translate interests into action | Reviewed content; local selection; user edits; optional reminders; skip/pause | No obligation to complete, child productivity rankings or diagnosis |
+| Her plant | See what she has done, at a glance | One numbered, named leaf for each Page and finished step; a flower for each milestone and reached goal; the plant follows what she says matters to her | No comparison, target, wilting or judgement; [real trees](REAL_TREES.md) are a plan and switched off |
 | Routine planning | Practical organization | Recurrence, quiet hours, local notifications, accessible checklist | No medical dosing recommendations or assumed delivery guarantees |
 | Discover | Reduce opportunity-search effort | Source-verified catalog, filter, freshness, local match reason, save deadline | No guarantee of acceptance, scraped copyrighted lists or fake partnerships |
 | Parenting support | Useful conversation and shared activities | Age-reviewed guidance; source, reviewer, translated content | No normative score for raising a 'good girl' |

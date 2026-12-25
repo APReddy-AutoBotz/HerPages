@@ -1,6 +1,9 @@
-import type { GoalStatus } from "@herpages/vault-core";
+import type { GoalArea, GoalStatus } from "@herpages/vault-core";
 import type { StorageLabelId } from "@herpages/domain";
 import { online } from "./online";
+
+const leavesAndFlowers = (leaves: number, flowers: number) =>
+  `${leaves === 1 ? "1 leaf" : `${leaves} leaves`}${flowers === 0 ? "" : flowers === 1 ? " and 1 flower" : ` and ${flowers} flowers`}`;
 
 /** Every sentence a person reads in the app. Screens never hold their own text. */
 export const en = {
@@ -46,7 +49,7 @@ export const en = {
     adultRequired: "Confirm that you're 18 or older to continue.",
     minor: "This date of birth is under 18. HerPages isn't open to under-18s yet.",
     badDate: "Enter a real date, for example 21 4 1968.",
-    lookTitle: "Choose how it looks",
+    lookTitle: "Choose your colours",
     lookBody: "Pick any chapter. It changes colours only, never what you can do, and you can change it whenever you like.",
     suggested: "Suggested", neutral: "Plain",
     create: "Create my Pages", creating: "Creating your Pages",
@@ -62,11 +65,37 @@ export const en = {
     startOverConfirm: "This permanently deletes the locked Pages on this phone.",
   },
   plant: {
-    label: (n: number) => (n === 0 ? "Your plant, a seedling in a pot" : n === 1 ? "Your plant, with one leaf for your Page" : `Your plant, grown from ${n} Pages`),
+    title: "My plant",
+    label: (leaves: number, flowers: number) => (leaves === 0 ? "Your plant, a pot ready for its first leaf" : `Your plant, with ${leavesAndFlowers(leaves, flowers)}`),
+    count: leavesAndFlowers,
     none: "Write your first Page and watch a leaf grow.",
-    each: "A leaf for every Page.",
+    newest: (n: number, name: string) => `Newest, leaf ${n}: ${name}`,
+    press: "Press a leaf to see what it stands for.",
+    leaf: (n: number) => `Leaf ${n}`,
+    kinds: { page: "Page", step: "Step done", milestone: "Milestone", goal: "Goal reached" },
+    openPage: "Open this Page", openGoal: "Open this goal",
+    leaves: "Every leaf, newest first",
+    plants: "Your plants", nth: (n: number) => `Plant ${n}`, full: "This plant is full grown. Your newest leaves are on the next one.",
+    how: "How it grows",
+    ways: [
+      { title: "A leaf", body: "for every Page you write and every step you finish" },
+      { title: "A flower", body: "for every milestone and every goal you reach" },
+    ],
     milestone: "It becomes a flower on your plant.",
-    first: "A plant in a pot, with green leaves and three flowers",
+    keeps: "It never wilts and it has no target. Nobody else sees it.",
+    first: "A real potted plant with numbered leaves and three pink flowers",
+    examples: ["First salary", "Learned to drive", "Mother's recipes"],
+  },
+  matters: {
+    title: "What matters most to you now?",
+    body: "Each has its own plant. Choose the one that feels like you, and change it whenever you like.",
+    none: "I'm not sure yet", change: "Change what matters to you",
+    goal: "What is this goal about?", goalHint: "It chooses the plant this goal grows.",
+    areas: {
+      learning: { title: "Learning", body: "Study, a skill, a language" }, work: { title: "Work and money", body: "A job, a business, my own savings" },
+      health: { title: "Health and strength", body: "Body, mind and rest" }, making: { title: "Making things", body: "Writing, music, art, cooking" },
+      people: { title: "People I love", body: "Family, friends, home" }, helping: { title: "Helping others", body: "My street, my town, a cause" },
+    } satisfies Record<GoalArea, { title: string; body: string }>,
   },
   today: {
     hello: (name: string) => (name ? `Hello, ${name}` : "Hello"),
@@ -116,6 +145,7 @@ export const en = {
     steps: "Steps", stepAdd: "Add a step", stepName: "Next small step", pause: "Pause", resume: "Resume", finish: "Mark as done", reopen: "Reopen",
     deleteTitle: "Delete this goal?", deleteBody: "The goal and its steps will be removed from this device. Pause it instead to keep them.",
     status: { active: "Active", paused: "Paused", done: "Done" } satisfies Record<GoalStatus, string>, missing: "This goal isn't here any more",
+    grown: (leaves: number, flowers: number) => (leaves === 0 ? "Finish a step to grow the first leaf." : `${leavesAndFlowers(leaves, flowers)} so far`),
     tooManySteps: "Twenty steps is the most one goal can hold.",
   },
   routines: {
@@ -167,6 +197,7 @@ export const en = {
     emergency: "In immediate danger, call 112.",
   },
   you: {
+    plant: "My plant",
     groups: { story: "Your story", app: "This app and your data" },
     title: "You", profile: "About you", appearance: "Appearance and reading", interests: "Interests", goals: "Goals", routines: "Routines",
     privacy: "Privacy and storage", lock: "Lock my Pages", leaveSample: "Leave sample data", noName: "No name added", context: "You are viewing",

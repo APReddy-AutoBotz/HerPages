@@ -37,6 +37,7 @@ function Navigator() {
           <Stack.Screen name="page/new" options={{ title: copy.editor.newTitle }} />
           <Stack.Screen name="page/[id]" options={{ title: copy.pages.title }} />
           <Stack.Screen name="page/edit/[id]" options={{ title: copy.editor.editTitle }} />
+          <Stack.Screen name="plant" options={{ title: copy.plant.title }} />
           <Stack.Screen name="goals/index" options={{ title: copy.goals.title }} />
           <Stack.Screen name="goals/new" options={{ title: copy.goals.add }} />
           <Stack.Screen name="goals/[id]" options={{ title: copy.goals.title }} />

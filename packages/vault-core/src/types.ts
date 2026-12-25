@@ -36,6 +36,19 @@ export interface Media {
   createdAt: string;
 }
 
+/** Everything she has done that her plant shows, without the words of a Page. */
+export interface Growth {
+  id: string;
+  kind: "page" | "step" | "goal";
+  /** Where to go when it is pressed: the Page or the goal. */
+  source: string;
+  title: string;
+  /** The day a Page is about, or the day a step or goal was done. */
+  day: string;
+  /** A milestone or a goal she reached. */
+  remarkable: boolean;
+}
+
 export interface PageFilter {
   query?: string;
   tag?: string;
@@ -45,6 +58,10 @@ export interface PageFilter {
 }
 
 export type GoalStatus = "active" | "paused" | "done";
+
+/** What a goal is about. Only she says so; it is never guessed from her words. */
+export const GOAL_AREAS = ["learning", "work", "health", "making", "people", "helping"] as const;
+export type GoalArea = (typeof GOAL_AREAS)[number];
 
 export interface GoalStep {
   id: string;
@@ -57,7 +74,10 @@ export interface Goal {
   title: string;
   reason: string;
   status: GoalStatus;
+  area: GoalArea | null;
   targetDate: CivilDate | null;
+  /** When she marked it as done. */
+  reachedAt: string | null;
   steps: GoalStep[];
   createdAt: string;
   updatedAt: string;
@@ -66,6 +86,7 @@ export interface Goal {
 export interface GoalInput {
   title: string;
   reason: string;
+  area: GoalArea | null;
   targetDate: CivilDate | null;
 }
 

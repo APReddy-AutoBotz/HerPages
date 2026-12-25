@@ -17,6 +17,7 @@ Owner/product: charter → research → PRD → lifecycle → roadmap → open d
 - [Market and validation](01-product/MARKET_AND_VALIDATION.md): primary-source adjacent products and ethical demand research.
 - [Monetization and metrics](01-product/MONETIZATION_AND_METRICS.md): hypotheses, unit economics and privacy-compatible measurement.
 - [Content and opportunity operations](01-product/CONTENT_AND_OPPORTUNITY_OPS.md): source verification, review and partner boundaries.
+- [Real trees for milestones](01-product/REAL_TREES.md): a plan for planting with outside partners; not built.
 - [Functional requirement register](01-product/requirements.json): 64 FR requirements with acceptance/test/task links.
 
 ## 02 — Design

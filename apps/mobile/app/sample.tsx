@@ -1,8 +1,9 @@
+import { kindOf } from "@herpages/plant";
 import { useState } from "react";
 import { copy } from "@/copy";
-import { chapterLabel, PERSONAS, suggestedChapter, type Persona } from "@/features/personas";
+import { chapterLabel, grownBy, PERSONAS, suggestedChapter, type Persona } from "@/features/personas";
 import { Group, Notice, RowLink, Screen, Txt } from "@/ui/kit";
-import { Pot } from "@/ui/plant";
+import { SmallPlant } from "@/ui/plant";
 import { useVault } from "@/vault/vault-provider";
 
 export default function Sample() {
@@ -19,7 +20,7 @@ export default function Sample() {
           return (
             <RowLink
               key={persona.id}
-              lead={<Pot chapter={chapter} width={62} />}
+              lead={<SmallPlant kind={kindOf(persona.matters)} count={Math.min(15, grownBy(persona))} size={84} />}
               label={persona.label.charAt(0).toUpperCase() + persona.label.slice(1)}
               detail={`${chapter ? `${chapterLabel(chapter)} chapter` : ""}${persona.guardianView ? ". Viewed as a guardian" : ""}`}
               onPress={() => void open(persona)}

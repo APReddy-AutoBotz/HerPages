@@ -18,7 +18,8 @@
     "adult_minor_dm":{"enabled":false,"gate":"not_supported_baseline"},
     "public_minor_profiles":{"enabled":false,"gate":"not_supported_baseline"},
     "police_dispatch_integration":{"enabled":false,"gate":"not_supported_baseline"},
-    "subscriptions":{"enabled":false,"gate":"G4"}
+    "subscriptions":{"enabled":false,"gate":"G4"},
+    "real_trees":{"enabled":false,"gate":"G4","note":"Planned only, see docs/01-product/REAL_TREES.md"}
   },
   "policy":"A flag is necessary but not sufficient. Server capability, consent, assurance, jurisdiction and gate evidence also apply. Unknown flags fail closed."
 }

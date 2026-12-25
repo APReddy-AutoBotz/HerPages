@@ -75,9 +75,6 @@ export const skies = {
   evergreen: { sky: "#D9ECDC", action: "#285F52", nightSky: "#20433D", nightAction: "#AADABD" },
 } as const;
 
-/** The stem of the plant that grows with her, from its shaded side to its light one. Leaves, flowers and pots are pictures in packages/plant. */
-export const stem = { deep: "#2C6B3C", side: "#4F9A4E", light: "#A8D98A" } as const;
-
 /** `part` of the first colour, the rest of the second. */
 export function mix(one: string, other: string, part: number): string {
   const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);

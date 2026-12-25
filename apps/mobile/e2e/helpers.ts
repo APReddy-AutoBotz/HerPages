@@ -12,6 +12,8 @@ export async function setUp(page: Page, name = "Asha") {
   await page.getByLabel("What should we call you?").fill(name);
   await page.getByRole("checkbox", { name: "I'm 18 or older" }).click();
   await button(page, "Continue").click();
+  await expect(page.getByRole("heading", { name: "What matters most to you now?" })).toBeVisible();
+  await button(page, "Continue").click();
   await button(page, "Create my Pages").click();
   await expect(page.getByText(`Hello, ${name}`)).toBeVisible();
 }

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { StaleRevisionError, UnsupportedSchemaError, ValidationError, VaultStore, type PageInput } from "../index.js";
+import { migrate, StaleRevisionError, UnsupportedSchemaError, ValidationError, VaultStore, type PageInput } from "../index.js";
 import { NodeSqliteDatabase } from "../testing/node-sqlite.js";
 
 const deps = { newId: () => randomUUID(), now: () => new Date() };
@@ -119,6 +119,20 @@ describe("TST-002: interruption", () => {
     expect((await reopened.findDraft(created.id))?.input.body).toBe("unfinished");
   });
 
+  it("brings a notebook from before leaves up to date and keeps what was in it", async () => {
+    const db = new NodeSqliteDatabase();
+    await migrate(db, 1);
+    const goal = "INSERT INTO goals (goal_id, title, reason, status, target_date, created_at, updated_at) VALUES (?, ?, '', ?, NULL, '2026-05-01T08:00:00.000Z', ?)";
+    await db.execute(goal, ["g1", "Learn to swim", "done", "2026-06-02T08:00:00.000Z"]);
+    await db.execute(goal, ["g2", "Open a shop", "active", "2026-06-03T08:00:00.000Z"]);
+    const store = await VaultStore.open(db, deps);
+    expect((await store.listGoals()).map(({ title, status, area, reachedAt }) => ({ title, status, area, reachedAt }))).toEqual([
+      { title: "Open a shop", status: "active", area: null, reachedAt: null },
+      { title: "Learn to swim", status: "done", area: null, reachedAt: "2026-06-02T08:00:00.000Z" },
+    ]);
+    expect((await store.listGrowth()).map(({ title, remarkable }) => ({ title, remarkable }))).toEqual([{ title: "Learn to swim", remarkable: true }]);
+  });
+
   it("refuses a vault from a newer app instead of guessing", async () => {
     const db = new NodeSqliteDatabase(join(dir, "v.db"));
     await db.execute("PRAGMA user_version = 99");
@@ -132,8 +146,41 @@ describe("goals, interests and choices", () => {
     store = await VaultStore.open(new NodeSqliteDatabase(), deps);
   });
 
+  it("lists what has grown in the order it happened, with goals she reached and steps she finished", async () => {
+    let clock = Date.parse("2026-02-01T08:00:00Z");
+    store = await VaultStore.open(new NodeSqliteDatabase(), { ...deps, now: () => new Date((clock += 1000)) });
+    const goal = await store.createGoal({ title: "Swim fifty metres", reason: "", area: "health", targetDate: null });
+    await store.addGoalStep(goal.id, "Find a pool");
+    await store.addGoalStep(goal.id, "Buy goggles");
+    const now = await store.createPage({ title: "New job", body: "secret words", occurredOn: "2026-02-01", tags: [], isMilestone: true });
+    await store.setStepDone((await store.listGoals())[0]!.steps[0]!.id, true);
+    await store.setGoalStatus(goal.id, "done");
+    const long = await store.createPage({ title: "", body: "The night train.", occurredOn: "1975-02-03", tags: [], isMilestone: false });
+    const growth = await store.listGrowth();
+    expect(growth.map((g) => [g.kind, g.title, g.source, g.remarkable])).toEqual([
+      ["page", "New job", now.id, true],
+      ["step", "Find a pool", goal.id, false],
+      ["goal", "Swim fifty metres", goal.id, true],
+      ["page", "", long.id, false],
+    ]);
+    expect(JSON.stringify(growth)).not.toContain("secret words");
+  });
+
+  it("keeps what a goal is about and the day it was reached, and forgets that day if it is reopened", async () => {
+    const input = { title: "Save for a course", reason: "", area: "learning", targetDate: null } as const;
+    const goal = await store.createGoal(input);
+    await store.setGoalStatus(goal.id, "done");
+    const reached = (await store.listGoals())[0]!.reachedAt;
+    expect(reached).toBeTruthy();
+    await store.updateGoal(goal.id, { ...input, title: "Save for the course", area: "work" });
+    expect((await store.listGoals())[0]).toMatchObject({ area: "work", reachedAt: reached });
+    await store.setGoalStatus(goal.id, "active");
+    expect((await store.listGoals())[0]!.reachedAt).toBeNull();
+    await expect(store.createGoal({ ...input, area: "marriage" as never })).rejects.toMatchObject({ field: "area" });
+  });
+
   it("keeps steps and history when a goal is paused and resumed", async () => {
-    const goal = await store.createGoal({ title: "Learn to swim", reason: "", targetDate: null });
+    const goal = await store.createGoal({ title: "Learn to swim", reason: "", area: null, targetDate: null });
     await store.addGoalStep(goal.id, "Find a pool");
     const [step] = (await store.listGoals())[0]!.steps;
     await store.setStepDone(step!.id, true);
