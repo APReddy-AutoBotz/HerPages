@@ -225,8 +225,12 @@ try {
     await launch();
     await see("Your Pages are locked", { timeout: 40_000 });
     inspect("while-locked", [CANARY, NAME, "Night train", "The road home", words.slice(0, 3).join(" ")]);
-    const log = shell("logcat -d");
-    for (const secret of [CANARY, NAME, "Night train"]) assert.ok(!log.includes(secret), `${secret} is in the device log`);
+    // Reading the screen for this test makes Android's own test tool log the items that are
+    // scrolled out of sight. Nobody runs that tool on a real phone, so only its lines are set aside.
+    const readable = shell("logcat -d -v threadtime").split("\n").filter((line) => [CANARY, NAME, "Night train"].some((secret) => line.includes(secret)));
+    const leaks = readable.filter((line) => !/^\S+ \S+ +\d+ +\d+ [A-Z] AccessibilityNodeInfoDumper *:/.test(line));
+    console.log(`Lines in the device log with her words: ${readable.length - leaks.length} from the test tool, ${leaks.length} from anything else`);
+    assert.deepEqual(leaks, [], "Private text is in the device log");
   });
 
   await step("restores on a clean install with only the file and the words", async () => {
