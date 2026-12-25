@@ -76,3 +76,11 @@ it("restores a backup into a new database without bringing back what people ende
   await fresh.admin.query("alter role hp_api_login login");
   expect(await fresh.api.asUser(stays.principal, (q) => q.rows("select id from hp.consents"))).toEqual([{ id: kept }]);
 });
+
+it("lets the project's owner act as the operator the way the runbook says", () => {
+  const psql = (sql: string) => run(join(db.bin, "psql"), [db.ownerUrl, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", sql]);
+  const act = "begin; set local role hp_operator; select hp.set_assistance_budget(0); select hp.sign_everyone_out(); commit;";
+  expect(() => psql(act)).toThrow(/permission denied to set role/);
+  psql("grant hp_operator to current_user with set true");
+  expect(psql(act).trim()).toMatch(/^\d+$/);
+});
