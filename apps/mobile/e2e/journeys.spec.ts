@@ -120,16 +120,16 @@ test("every leaf on her plant says what it stands for and opens it", async ({ pa
   await expect(page.getByRole("img", { name: "Your plant, with 10 leaves and 2 flowers" }).filter({ visible: true })).toBeVisible();
   await link(page, /10 leaves and 2 flowers/).click();
   const list = page.getByRole("link").filter({ visible: true });
-  await expect(list.filter({ hasText: /^10/ })).toContainText("Practise saying what I do");
-  await expect(list.filter({ hasText: "Learned to drive" })).toContainText("Milestone");
+  await expect(list.filter({ hasText: /^10/ })).toContainText("The list");
+  await expect(list.filter({ hasText: "Swam the whole length" })).toContainText("Milestone");
   // Pressing a leaf on the plant names it, and from there she can open what she did.
   const plant = page.getByTestId("plant").filter({ visible: true });
   const { x, y } = (await plant.getByText("5", { exact: true }).boundingBox())!;
   await page.waitForTimeout(2600);
   await page.mouse.click(x + 5, y + 8);
-  await expect(page.getByRole("heading", { name: "Learned to drive" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Swam the whole length" })).toBeVisible();
   await button(page, "Open this Page").click();
-  await expect(page.getByText("At 43, in the rain, with a very quiet instructor.")).toBeVisible();
+  await expect(page.getByText("At 43, in a borrowed cap, holding my breath for most of it.")).toBeVisible();
 });
 
 test("what she says matters chooses her plant and nothing else", async ({ page }) => {

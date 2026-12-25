@@ -79,7 +79,7 @@ export const PERSONAS: readonly Persona[] = [
     reached: [{ title: "Learn to drive", area: "people", steps: ["Book the first lesson", "Drive in the rain", "Drive my father home"] }],
     pages: [
     p(3, "The list", "Budgets, transport, two exams, one hospital. That is project management.", ["work"]),
-    p(400, "Learned to drive", "At 43, in the rain, with a very quiet instructor.", [], true) ] },
+    p(400, "Swam the whole length", "At 43, in a borrowed cap, holding my breath for most of it.", [], true) ] },
   { id: "demo-58", age: 58, label: "a fifty-eight-year-old learning something new", guardianView: false, matters: "learning", interests: ["technology", "volunteering"], goal: { title: "Finish the coding course", area: "learning", reason: "To make my own website for the garden club", done: ["Lesson six", "Lesson seven", "Lesson eight"], steps: ["Lesson nine"] },
     reached: [{ title: "Start the garden club", area: "helping", steps: ["Ask four neighbours", "Clear the corner plot", "Plant the first row"] }],
     pages: [
@@ -120,11 +120,15 @@ export async function fillWithSampleData(store: VaultStore, persona: Persona, to
     await addSteps(store, goal.id, steps, steps.length);
     await store.setGoalStatus(goal.id, "done");
   }
-  for (const page of [...persona.pages].reverse()) {
-    await store.createPage({ title: page.title, body: page.body, tags: page.tags, isMilestone: page.isMilestone ?? false, occurredOn: addDays(today, -page.daysAgo) });
-  }
+  // The steps of her goal were taken in the last weeks, so older Pages come before them and new ones after.
+  const older = [...persona.pages].reverse().filter((page) => page.daysAgo > 30), newer = [...persona.pages].reverse().filter((page) => page.daysAgo <= 30);
+  const write = async (pages: Persona["pages"]) => {
+    for (const page of pages) await store.createPage({ title: page.title, body: page.body, tags: page.tags, isMilestone: page.isMilestone ?? false, occurredOn: addDays(today, -page.daysAgo) });
+  };
+  await write(older);
   if (persona.goal) {
     const goal = await store.createGoal({ title: persona.goal.title, area: persona.goal.area, reason: persona.goal.reason, targetDate: null });
     await addSteps(store, goal.id, [...persona.goal.done, ...persona.goal.steps], persona.goal.done.length);
   }
+  await write(newer);
 }
