@@ -235,12 +235,13 @@ describe("work that waits for a time", () => {
     const { id: link } = await as<{ id: string }>(owner, "select hp.invite_safety_contact($1) as id", [contact.principal]);
     await as(contact, "select hp.answer_safety_contact($1, true)", [link]);
     await withPhone(contact);
+    const worker = new Worker(services);
+    await worker.runOnce();
     const { id } = await as<{ id: string }>(owner, "select hp.start_safety_session($1, 60, 10, false) as id", [[link]]);
     const reach = async () => (await as<{ s: { state: string; contacts: { message: string }[] } }>(owner, "select hp.my_safety_session() as s")).s;
     const pass = (minutes: number) => db.admin.query(
       `update hp.safety_sessions set started_at = started_at - make_interval(mins => $1), check_in_due = check_in_due - make_interval(mins => $1),
          ends_at = ends_at - make_interval(mins => $1) where id = $2`, [minutes, id]);
-    const worker = new Worker(services);
     await worker.runOnce();
     expect((await reach()).contacts[0]!.message).toBe("not_sent");
     for (let i = 0; i < 4 && (await reach()).state !== "contacts_alerted"; i++) {

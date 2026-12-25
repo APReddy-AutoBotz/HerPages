@@ -4,7 +4,7 @@ alter table hp.tombstones drop constraint tombstones_kind_check;
 alter table hp.tombstones add constraint tombstones_kind_check check (kind in ('principal','application',
   'consent','relationship','device','org_member','staff_role','vault','delegation',
   'post_withdrawn','post_removed','membership_ended','membership_removed','circle_closed','block','suspension',
-  'mentor','mentorship','safety_contact','entitlement'));
+  'mentor','mentorship','safety_contact','entitlement','account_lock'));
 -- Only for a suspension: when it is over.
 alter table hp.tombstones add column until timestamptz;
 -- A suspension can be newer than the case that led to it, after a restore.
@@ -71,6 +71,9 @@ begin
       when 'principal' then
         if exists (select 1 from hp.principals where id = t.resource_id and account_status <> 'deleted') then
           perform hp.purge_account(t.resource_id); hit := 1; end if;
+      when 'account_lock' then
+        update hp.principals set account_status = 'suspended'
+          where id = t.resource_id and account_status = 'active'; get diagnostics hit = row_count;
       when 'application' then
         delete from hp.application_fields where application_id = t.resource_id;
         delete from hp.applications where id = t.resource_id; get diagnostics hit = row_count;
@@ -145,5 +148,35 @@ begin
   return n;
 end $$;
 
+-- For a stolen account or a stolen signing key. A locked account is refused at the next
+-- request, even with a valid sign-in. Nothing is deleted, and the phone's private Pages
+-- keep working because they never needed the service.
+create function hp.lock_account(who uuid, why text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(why, '') !~ '^[a-z_]{3,40}$' then perform hp.deny('VALIDATION_ERROR'); end if;
+  update hp.principals set account_status = 'suspended', tokens_valid_after = now() where id = who and account_status = 'active';
+  if not found then perform hp.deny('CONFLICT'); end if;
+  insert into hp.tombstones (kind, resource_id) values ('account_lock', who) on conflict do nothing;
+  perform hp.audit('account.locked', 'principal:' || who, why);
+end $$;
+create function hp.unlock_account(who uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update hp.principals set account_status = 'active', tokens_valid_after = now() where id = who and account_status = 'suspended';
+  if not found then perform hp.deny('CONFLICT'); end if;
+  delete from hp.tombstones where kind = 'account_lock' and resource_id = who;
+  perform hp.audit('account.unlocked', 'principal:' || who);
+end $$;
+create function hp.sign_everyone_out() returns int
+language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  update hp.principals set tokens_valid_after = now() where account_status = 'active';
+  get diagnostics n = row_count;
+  perform hp.audit('session.revoked_everyone', 'count:' || n);
+  return n;
+end $$;
+
 revoke execute on all functions in schema hp from public;
-grant execute on function hp.reapply_tombstones() to hp_operator;
+grant execute on function hp.reapply_tombstones(), hp.lock_account(uuid, text), hp.unlock_account(uuid), hp.sign_everyone_out() to hp_operator;

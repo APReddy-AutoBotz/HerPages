@@ -13,8 +13,8 @@ export function ListingFields({ listing }: { listing?: Listing }) {
       <CommandKey />
       <Field label="Title" name="title" required maxLength={180} defaultValue={listing?.title} />
       <Field label="Who runs it" name="organizer" required maxLength={180} defaultValue={listing?.organizer} />
-      <Field label="Official page with the rules" hint="The editor compares everything here with this page. It must start with https." name="source_url" type="url" pattern="https://.*" required defaultValue={listing?.source_url} />
-      <Field label="Page where people apply" name="application_url" type="url" pattern="https://.*" required defaultValue={listing?.application_url} />
+      <Field label="Official page with the rules" hint="The editor compares everything here with this page. It must start with https." name="source_url" type="url" pattern="https://.*" title="Copy the whole address. It starts with https://" required defaultValue={listing?.source_url} />
+      <Field label="Page where people apply" name="application_url" type="url" pattern="https://.*" title="Copy the whole address. It starts with https://" required defaultValue={listing?.application_url} />
       <div className="pair">
         <Select label="Kind" name="category" options={CATEGORY} value={listing?.category} />
         <Select label="Where" name="mode" options={MODE} value={listing?.mode} />

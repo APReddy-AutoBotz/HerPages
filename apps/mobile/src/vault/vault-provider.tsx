@@ -7,6 +7,7 @@ import { AppState } from "react-native";
 import { copy } from "@/copy";
 import { DEFAULT_PREFERENCES, ThemeProvider, type Preferences } from "@/theme/theme";
 import { fillWithSampleData, suggestedChapter, type Persona } from "@/features/personas";
+import type { VaultDatabase } from "@herpages/vault-port";
 import { ExpoCryptoAeadProvider } from "@herpages/vault-native/crypto";
 import { deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend";
 
@@ -45,6 +46,8 @@ interface VaultState {
   setPreferences(change: Partial<Preferences>): Promise<void>;
   /** Fills this device from an encrypted copy. Throws and keeps nothing if it cannot be read completely. */
   restore(lines: AsyncIterable<string>, words: string): Promise<ArchiveSummary>;
+  /** Fills this device with whatever `fill` brings. Keeps nothing if it fails. */
+  bringBack<T>(fill: (target: { db: VaultDatabase; photos: PhotoFiles }) => Promise<T>): Promise<T>;
   /** Runs work that sends the person to a system picker, without locking behind them. */
   withPicker<T>(work: () => Promise<T>): Promise<T>;
 }
@@ -123,6 +126,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, [lock]);
 
+  const bringBack = useCallback(async <T,>(fill: (target: { db: VaultDatabase; photos: PhotoFiles }) => Promise<T>): Promise<T> => {
+    let result: { of: T } | null = null;
+    const db = await deviceBackend.restore(async (target) => {
+      result = { of: await fill({ db: target, photos: deviceBackend.photos }) };
+    });
+    await adopt(await VaultStore.open(db, deps));
+    if (!result) throw new Error("Nothing was brought back");
+    return (result as { of: T }).of;
+  }, [adopt]);
+
   const value = useMemo<VaultState>(
     () => ({
       status,
@@ -157,8 +170,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       async startSample(next) {
         const sample = await VaultStore.open(await openSampleDatabase(), deps);
         await fillWithSampleData(sample, next, civilDateOf(new Date()));
-        await adopt(sample, new MemoryPhotoFiles());
+        // First, so that nothing takes the sample for her own notebook.
         setPersona(next);
+        await adopt(sample, new MemoryPhotoFiles());
       },
       async leaveSample() {
         await storeRef.current?.close();
@@ -169,15 +183,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         await deviceBackend.destroy();
         await settle();
       },
-      async restore(lines, words) {
-        let summary: ArchiveSummary | null = null;
-        const db = await deviceBackend.restore(async (target) => {
-          summary = (await restoreArchive(lines, words, { db: target, photos: deviceBackend.photos }, deps)).summary;
-        });
-        await adopt(await VaultStore.open(db, deps));
-        if (!summary) throw new Error("Restore finished without a summary");
-        return summary;
-      },
+      restore: (lines, words) => bringBack(async (target) => (await restoreArchive(lines, words, target, deps)).summary),
+      bringBack,
       async withPicker(work) {
         pickerOpen.current = true;
         try {
@@ -196,7 +203,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setPreferencesState(next);
       },
     }),
-    [status, blocked, persona, profile, preferences, version, adopt, lock, settle],
+    [status, blocked, persona, profile, preferences, version, adopt, bringBack, lock, settle],
   );
   const storeValue = useMemo(() => ({ open, changed }), [open, changed]);
 
@@ -227,7 +234,7 @@ export function useStore() {
     },
     [open, changed],
   );
-  return { store: open?.store ?? null, photos: open?.photos ?? null, run };
+  return { store: open?.store ?? null, photos: open?.photos ?? null, photoFiles: open?.photoFiles ?? null, run };
 }
 
 /** Loads private data and reloads it after writes. `undefined` means still loading. */

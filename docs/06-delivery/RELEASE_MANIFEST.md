@@ -1,0 +1,64 @@
+# Release manifest
+
+**This is not a release.** It describes what the repository holds on 2026-12-25, for whoever continues or reviews the work. No gate from G1 to G8 has been signed. The commit is the one this file is read from; the history of `main` names the checks that passed.
+
+## What exists
+
+| Part | State | Runs where today |
+|---|---|---|
+| Phone app, private Pages | Built and tested | Android 14 emulator (installable test file from [the Android workflow](../../.github/workflows/android.yml)); a labelled demo in any browser |
+| Website | Built and tested | On a developer's computer, with a throwaway database |
+| API, worker, service database | Built and tested | The same |
+| Sign-in and backup on the phone | Built and tested, hidden until the app is given a service address | A browser, against the real API on a developer's computer |
+| Applications, circles, check-ins and AI helper **on the phone** | Service side only, **no screens** | Nowhere |
+
+## Switches
+
+All switches in [feature-flags.json](../../contracts/feature-flags.json) are off except `synthetic_demo`. The API reads them from the reviewed file; no setting or page can turn one on. Five features are not supported at all: cloud AI on a child's data, live location of a child, messages between adults and children, public profiles of children, and police dispatch.
+
+## Not connected, or a stand-in
+
+| Integration | State | Needed from the owner |
+|---|---|---|
+| Hosting, database, sign-in, file storage | None. Tests use PostgreSQL 16, a local sign-in stand-in and local storage | A Supabase project, its region and a domain |
+| Age and guardian checks | None, so nobody can become a confirmed adult or guardian | A provider and legal review |
+| Push messages | None. The worker marks them as not sent | An approved provider |
+| AI model | None. Tests use a stand-in | A provider, prices, retention terms |
+| Payments and stores | None | Accounts and a price decision |
+| Listings, activities | Invented and labelled as demos | Editors and real sources |
+
+## Requirements
+
+There are 64. "Built" means code and automated tests exist; it does not mean reviewed or released. Nothing is reviewed or released.
+
+| Requirements | State |
+|---|---|
+| FR-001 to FR-008, FR-015, FR-021, FR-023 to FR-025, FR-027, FR-030, FR-032, FR-041, FR-042 | Built on the phone. FR-014's key change and FR-008's refusal are tested with stand-ins for the phone's key store |
+| FR-009 to FR-013, FR-019 | Built in the service and on the phone, hidden. Approving a phone by its code has no screen yet |
+| FR-014, FR-016 to FR-018, FR-020, FR-022, FR-053 to FR-057, FR-063 | Built in the service. No phone screens |
+| FR-028, FR-029, FR-031, FR-033, FR-034, FR-050 to FR-052 | Built in the service and on the website |
+| FR-026 | Listings need a second person's approval. Activities ship with the app as unreviewed demos; there is no editing screen for them |
+| FR-035 | No partner statistics are offered at all, so none can identify a person |
+| FR-036 to FR-040, FR-043, FR-044, FR-046, FR-047 | Built in the service, moderation and mentoring also on the website; off |
+| FR-045, FR-048, FR-049 | Refusals and clean logs, tested |
+| FR-058, FR-064 | This repository and this file |
+| FR-059 | Contrast, text size, reduced motion and automated checks pass. **Nobody has used it with a screen reader** |
+| FR-060 | Phone wording is in one file. **There is no Telugu yet**; a person has to write or check it |
+| FR-061 | The runbook has tried steps. **No people are assigned, there is no private reporting address and no exercise was held** |
+| FR-062 | **Not done.** It needs conversations with real people |
+
+## Evidence
+
+| Check | Result |
+|---|---|
+| Unit and database tests | 423: policy 20, domain 23, phone app 25, design 5, contracts 7, catalog 9, AI helper 48, vault 63 (native 33, core 14, copy 12, backup 4), database 140, API 65, worker 18, documents validator separately |
+| Browser journeys | 20 on the phone demo, 5 on the phone app with the real API and PostgreSQL, 14 on the website with the real API and PostgreSQL |
+| Android | Eleven steps on an Android 14 emulator, offline; the reminder step was added afterwards and runs in the same workflow |
+| Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
+| Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |
+
+**Not run:** any physical phone; any iPhone; a screen reader with a person; a hosted database; real storage, push, payment or AI providers; load tests; an outside security test; an incident exercise.
+
+## Undoing a release
+
+Nothing is released. Later: the website and API are replaced by the previous build. Database changes only go forward, so a bad one needs a new file that repairs it, or the [restore steps](OPERATIONS_RUNBOOK.md#making-and-restoring-a-backup). An installed phone app cannot be taken back; its Pages stay readable by every newer version, and an older app refuses a newer notebook without changing it.

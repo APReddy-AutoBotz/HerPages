@@ -67,9 +67,18 @@ function inspect(moment, secrets) {
   assert.deepEqual(found, [], "Readable private text on disk");
 }
 
+/** Three minutes from now by the phone's own clock, with its weekday. */
+function soon() {
+  const [day, time] = shell("date -d @$(($(date +%s) + 180)) '+%a %H:%M'").trim().split(" ");
+  return { day, time };
+}
+
 const words = [];
 try {
   adb("install", "-r", apk);
+  const asks = shell(`dumpsys package ${APP}`).split(/install permissions:|runtime permissions:/)[0].match(/[\w.]+\.(?:permission|launcher)\.[\w.]+/g) ?? [];
+  console.log("The app may ask for:", [...new Set(asks)].join(", "));
+  assert.deepEqual(asks.filter((name) => /LOCATION|CONTACTS|CAMERA|RECORD_AUDIO|EXACT_ALARM|ALERT_WINDOW|C2D|c2dm|badge|launcher/i.test(name)), [], "The app asks for something it does not need");
   adb("root");
   await sleep(3000);
   adb("wait-for-device");
@@ -121,6 +130,43 @@ try {
     await see("Remove: The road home", { scroll: true });
     shot("photo");
     await tap("Back");
+  });
+
+  await step("reminds her without saying of what, also while locked", async () => {
+    await tap("You");
+    await tap("Routines");
+    await tap("Add a routine");
+    // The phone's own Back closes the form and stays on Routines.
+    await see("What is it?");
+    shell("input keyevent 4");
+    await tap("Add a routine");
+    await type("What is it?", `Clinic ${CANARY}`);
+    const { day, time } = soon();
+    await tap(day);
+    await type("What time?", time);
+    await tap("Save routine");
+    await tap("Remind me on this phone");
+    await tap(/^allow$/i, { scroll: false });
+    await see("Remind me on this phone", { filter: (node) => node.checked, scroll: true });
+    shot("reminder-on");
+    // Off to the home screen for longer than a minute, which also locks the Pages.
+    shell("input keyevent 3");
+    const until = Date.now() + 6 * 60_000;
+    const waiting = () => shell("dumpsys notification --noredact").split("NotificationRecord(").filter((part) => part.includes(`pkg=${APP}`)).join("");
+    let shown = "";
+    while (!shown.includes("You planned something for about now.")) {
+      assert.ok(Date.now() < until, `No reminder came. Planned: ${shell(`dumpsys alarm | grep ${APP} | head -5`)}`);
+      await sleep(5000);
+      shown = waiting();
+    }
+    assert.ok(!shown.includes(CANARY) && !shown.includes("Clinic"), "The reminder says what the routine is");
+    shell("cmd statusbar expand-notifications");
+    await sleep(1500);
+    shot("reminder");
+    await tap("You planned something for about now.", { scroll: false });
+    await see("Your Pages are locked", { timeout: 40_000 });
+    await tap("Unlock");
+    await see(/^(Today|Routines)$/, { timeout: 40_000 });
   });
 
   await step("keeps an unfinished Page when Android kills the app", async () => {
@@ -179,8 +225,14 @@ try {
     await launch();
     await see("Your Pages are locked", { timeout: 40_000 });
     inspect("while-locked", [CANARY, NAME, "Night train", "The road home", words.slice(0, 3).join(" ")]);
-    const log = shell("logcat -d");
-    for (const secret of [CANARY, NAME, "Night train"]) assert.ok(!log.includes(secret), `${secret} is in the device log`);
+    // Reading the screen for this test makes Android's own test tool log the items that are
+    // scrolled out of sight. Nobody runs that tool on a real phone, so only its lines are set aside.
+    const readable = shell("logcat -d -v threadtime").split("\n").filter((line) => [CANARY, NAME, "Night train"].some((secret) => line.includes(secret)));
+    const leaks = readable.filter((line) => !/^\S+ \S+ +\d+ +\d+ [A-Z] AccessibilityNodeInfoDumper *:/.test(line));
+    console.log(`Lines in the device log with her words: ${readable.length - leaks.length} from the test tool, ${leaks.length} from anything else`);
+    const aside = readable.find((line) => !leaks.includes(line));
+    if (aside) console.log("One from the test tool:", aside.slice(0, 400));
+    assert.deepEqual(leaks, [], "Private text is in the device log");
   });
 
   await step("restores on a clean install with only the file and the words", async () => {

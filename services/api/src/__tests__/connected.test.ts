@@ -134,8 +134,11 @@ describe("a check-in with a trusted person", () => {
     expect((await get(bo, "/v1/safety/contacts")).body.items).toMatchObject([{ id: contact, yours: false }]);
     await post(bo, `/v1/safety/contacts/${contact}/answer`, { accept: true });
     const start = { contacts: [contact], minutes: 60, check_in_every_minutes: 15, share_position: false };
+    // Nothing starts while nobody would notice a missed check-in.
+    expect((await post(ana, "/v1/safety/sessions", start)).body.code).toBe("DEPENDENCY_UNAVAILABLE");
+    await w.db.worker.asWorker((q) => q.rows("select hp.run_safety_work()"));
     const { id } = (await post(ana, "/v1/safety/sessions", start)).body;
-    expect((await get(ana, "/v1/safety/session")).body.session).toMatchObject({ state: "active", contacts: [{ message: "not_sent" }] });
+    expect((await get(ana, "/v1/safety/session")).body.session).toMatchObject({ state: "active", watched: true, contacts: [{ message: "not_sent" }] });
     expect((await post(ana, `/v1/safety/sessions/${id}/check-in`)).status).toBe(200);
     expect((await get(ana, `/v1/safety/sessions/${id}/phones`)).status).toBe(403);
     expect((await post(bo, `/v1/safety/sessions/${id}/alert`)).status).toBe(403);
@@ -280,6 +283,23 @@ describe("a plan", () => {
     expect((await post(friend, `/v1/plan/seats/${free.id}/answer`, { accept: true })).status).toBe(204);
     expect((await get(friend, "/v1/plan")).body.plan).toBe("family_seat");
     expect(JSON.stringify((await get(payer, "/v1/plan")).body)).not.toContain(friend.principal);
+  });
+});
+
+describe("the operations page", () => {
+  it("shows counts and switches to the person on duty, who can stop a feature and start nothing", async () => {
+    const duty = await staff("operations");
+    expect((await get(mo, "/v1/operations")).status).toBe(403);
+    expect((await get(await oneStep(duty), "/v1/operations")).body.code).toBe("SECOND_STEP_REQUIRED");
+    const before = (await get(duty, "/v1/operations")).body;
+    expect(before).toMatchObject({ moderation: { staffed: true }, connected: { backup_storage: false, ai_supplier: "Stand-in" } });
+    expect(before.switches).toContainEqual({ name: "adult_community", on: true, gate: "test" });
+    expect(JSON.stringify(before)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+    expect((await post(duty, "/v1/operations/stop", { feature: "circles", reason: "because" })).status).toBe(400);
+    expect((await post(mo, "/v1/operations/stop", { feature: "circles", reason: "incident" })).status).toBe(403);
+    expect((await post(duty, "/v1/operations/stop", { feature: "circles", reason: "incident" })).status).toBe(204);
+    expect((await get(duty, "/v1/operations")).body.moderation.staffed).toBe(false);
+    await operate("select hp.set_moderation_cover(now() - interval '1 minute', now() + interval '7 days')");
   });
 });
 

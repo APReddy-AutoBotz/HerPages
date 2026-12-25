@@ -54,7 +54,7 @@ describe("TST-030: local matching", () => {
 describe("TST-032: external handoff", () => {
   it("opens only a safe https host and names it", () => {
     expect(handoffFor(real({}), now)).toEqual({ allowed: true, host: "apply.example.org", url: "https://apply.example.org/form" });
-    for (const application_url of ["http://apply.example.org", "https://user@evil.org", "https://10.0.0.1/x", "https://localhost/x", "javascript:alert(1)"]) {
+    for (const application_url of ["http://apply.example.org", "https://user@evil.org", "https://10.0.0.1/x", "https://localhost/x", "https://2130706433/x", "https://apply.example.org:8443/x", "javascript:alert(1)"]) {
       expect(handoffFor(real({ application_url }), now).allowed).toBe(false);
     }
     expect(handoffFor(listings[1]!, now)).toEqual({ allowed: false, why: "demo" });

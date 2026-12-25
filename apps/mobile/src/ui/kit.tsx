@@ -1,11 +1,11 @@
-import { useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, BackHandler, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { parseCivilDate } from "@herpages/domain";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { copy } from "@/copy";
 import { useTheme } from "@/theme/theme";
 import { useVault } from "@/vault/vault-provider";
@@ -147,7 +147,7 @@ export function ChipRow({ children, label, radio }: { children: ReactNode; label
   );
 }
 
-interface FieldProps extends Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "multiline" | "keyboardType" | "autoCapitalize" | "maxLength" | "autoFocus" | "inputMode" | "autoCorrect" | "onSubmitEditing"> {
+interface FieldProps extends Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "multiline" | "keyboardType" | "autoCapitalize" | "maxLength" | "autoFocus" | "inputMode" | "autoCorrect" | "autoComplete" | "onSubmitEditing"> {
   label: string;
   hint?: string;
   error?: string | null;
@@ -336,9 +336,33 @@ interface ScreenProps {
   tab?: boolean;
 }
 
+/** A step or form inside a screen: the phone's own Back does what the button on it does. */
+function useBackStep(onBack: (() => void) | undefined) {
+  const navigation = useNavigation();
+  const latest = useRef(onBack);
+  latest.current = onBack;
+  const active = onBack !== undefined;
+  useFocusEffect(
+    useCallback(() => {
+      if (!active) return;
+      const pressed = BackHandler.addEventListener("hardwareBackPress", () => {
+        latest.current?.();
+        return true;
+      });
+      // An iPhone's swipe would leave the whole screen, so here it waits for the button.
+      navigation.setOptions({ gestureEnabled: false });
+      return () => {
+        pressed.remove();
+        navigation.setOptions({ gestureEnabled: true });
+      };
+    }, [active, navigation]),
+  );
+}
+
 export function Screen({ title, back, onBack, children, footer, tab }: ScreenProps) {
   const { colors } = useTheme();
   const router = useRouter();
+  useBackStep(onBack);
   return (
     <SafeAreaView edges={tab ? ["top"] : ["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.background }}>
       <ContextBanner />

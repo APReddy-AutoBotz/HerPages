@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../dist/", import.meta.url));
+const root = fileURLToPath(new URL(`../${process.argv[2] ?? "dist"}/`, import.meta.url));
 const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png" };
 
 createServer((request, response) => {
@@ -13,4 +13,4 @@ createServer((request, response) => {
   if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) file = join(root, "index.html");
   response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" });
   createReadStream(file).pipe(response);
-}).listen(4173, "127.0.0.1");
+}).listen(Number(process.argv[3] ?? 4173), "127.0.0.1");

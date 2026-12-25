@@ -32,10 +32,13 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Build the app with a service address, for the account and backup journeys
+        working-directory: apps/mobile
+        run: pnpm build:connected
       - name: Install the browser for user journeys
         working-directory: apps/mobile
         run: npx playwright install --with-deps chromium
-      - name: User journeys in the browser demo
+      - name: User journeys in the app, alone and with the real API and database
         working-directory: apps/mobile
         run: pnpm test:journeys
       - name: User journeys on the website, with the real API and database

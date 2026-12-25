@@ -27,9 +27,9 @@ Features stay off until `contracts/feature-flags.json` changes in a reviewed pul
 
 Create one **private** bucket and an S3 access key for storage, then fill in the five `STORAGE_` settings for both the API and the worker. Without them backup answers "not available" and everything else works. Storage must refuse files over 10 MB and must not be public.
 
-## After restoring a backup
+## Backup and restore
 
-Before anyone can sign in, load the latest exported `hp.tombstones` and run `select hp.reapply_tombstones();` as `hp_operator`. It ends again every account, consent, relationship, phone, vault, delegation, membership, staff role, post, block, suspension, mentorship, safety contact and plan that had ended since the backup, and closes every running check-in. Export `hp.tombstones` on its own, more often than full backups.
+`backup.sh`, `export-endings.sh` and `restore.sh` do the work; the steps are in the [runbook](../docs/06-delivery/OPERATIONS_RUNBOOK.md#making-and-restoring-a-backup). A backup alone would bring back deleted accounts and withdrawn consents. The list of endings (`hp.tombstones`) prevents that, so export it far more often than full backups and keep it somewhere else.
 
 ## Testing
 

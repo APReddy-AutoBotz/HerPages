@@ -103,3 +103,17 @@ export interface MentorOffer {
   state: "proposed" | "active" | "ended";
   yours: boolean;
 }
+export interface Operations {
+  queue: { waiting: number; dead: number; oldest_waiting_seconds: number };
+  safety_checked_at: string | null;
+  safety_running: number;
+  notifications: { waiting: number; failed_today: number };
+  deletions: { open: number; held: number; failed: number; oldest_open_since: string | null; files_waiting: number };
+  backups: { finished_today: number; failed_today: number };
+  listings: { published: number; recheck_due: number; reports_this_week: number };
+  moderation: { staffed: boolean; cover_ends_at: string | null; waiting: number; urgent: number; oldest_waiting_since: string | null };
+  assistance: { budget_micros: number; spent_micros: number; answered: number; not_shown: number; failed: number };
+  staff: { role: string; people: number; next_expiry: string }[];
+  switches: { name: string; on: boolean; gate: string }[];
+  connected: { backup_storage: boolean; ai_supplier: string | null };
+}

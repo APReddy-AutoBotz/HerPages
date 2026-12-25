@@ -30,6 +30,8 @@ A refusal for a missing record and for someone else's record is the same `FORBID
 
 Circles, mentoring, reports and moderation: `/v1/circles`, `/v1/posts`, `/v1/members`, `/v1/moderation`, `/v1/mentor-programs`, `/v1/mentors`, `/v1/mentorships`. Joining and writing need the switch, a confirmed adult age and an agreement. Leaving, taking words back, blocking, reporting and appealing do not need the switch. `/v1/safety`: an accepted alert means queued, never delivered. `/v1/plan`: limits and paid seats; payments are recorded by a separate adapter, never through this API.
 
+`GET /v1/operations`: counts and switches for a person with the operations role, never a record; every look is recorded. `POST /v1/operations/stop` stops circles or the AI helper. Nothing in the API starts a feature, locks an account or gives a role.
+
 ## Network boundary protections
 
 No private vault page CRUD on the server. No arbitrary URL-fetch proxy. Ingestion uses allowlisted protocols, DNS/IP checks, redirect limits and file-size/time limits. Reject loopback/private network destinations, unsupported media and zip bombs. User uploads are quarantined only for connected-content flows; encrypted vault blobs cannot be meaningfully scanned as plaintext by the server.

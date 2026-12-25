@@ -122,6 +122,9 @@ test("a routine moved by quiet hours can be answered and undone", async ({ page 
   await page.getByLabel("What time?").fill("6:30");
   await button(page, "Save routine").click();
   await page.getByRole("switch", { name: "Quiet hours" }).click();
+  // A browser cannot remind anyone, so the demo must not offer it.
+  await expect(page.getByRole("switch", { name: "Remind me on this phone" })).toHaveCount(0);
+  await expect(page.getByText("The phone app can also remind you; this demo can't.", { exact: false })).toBeVisible();
   await button(page, "Back").click();
   await tab(page, "Today").click();
   await expect(page.getByText("Moved to 07:00 because of quiet hours")).toBeVisible();
@@ -191,6 +194,17 @@ test("locking hides Pages and deleting everything starts again", async ({ page }
   await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
   await dialog.getByRole("button", { name: "Delete everything" }).click();
   await expect(button(page, "Start my own Pages")).toBeVisible();
+});
+
+test("without a service there is nothing about accounts", async ({ page }) => {
+  await page.goto("/");
+  await expect(link(page, /Open a saved copy/)).toBeVisible();
+  await expect(link(page, /Open my backup/)).toHaveCount(0);
+  await setUp(page);
+  await tab(page, "You").click();
+  await expect(link(page, "Account and backup")).toHaveCount(0);
+  await link(page, "Privacy and storage").click();
+  await expect(page.getByText(/HerPages has no backup service yet/)).toBeVisible();
 });
 
 test("nothing private is written to browser storage or sent anywhere", async ({ page }) => {

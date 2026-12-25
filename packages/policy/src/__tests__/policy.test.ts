@@ -212,6 +212,14 @@ describe("adult gates never leak to minors", () => {
     }
   });
 
+  it("offers backup only to a confirmed adult, and only while it is switched on", () => {
+    const on = ctx({ ...vaultOn, cloud_vault_backup: { enabled: true, gate: "G2" } });
+    expect(evaluateCapability(adult(30), "vault_backup", on).allowed).toBe(true);
+    expect(evaluateCapability(adult(30), "vault_backup", ctx(vaultOn)).allowed).toBe(false);
+    expect(evaluateCapability({ age: 15, assurance: "minor", jurisdiction: "IN" }, "vault_backup", on).allowed).toBe(false);
+    expect(evaluateCapability({ age: null, assurance: "unknown", jurisdiction: "IN" }, "vault_backup", on).allowed).toBe(false);
+  });
+
   it("does not let a 17-year-old act as a guardian", () => {
     const subject: PolicySubject = { age: 17, assurance: "adult", jurisdiction: "IN", relationship: "active" };
     const on = ctx({ real_child_processing: { enabled: true, gate: "G3" } });

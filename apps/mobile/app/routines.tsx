@@ -1,11 +1,12 @@
 import { civilDateOf, isValidTime, type QuietHours } from "@herpages/domain";
 import type { Routine } from "@herpages/vault-core";
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { copy } from "@/copy";
 import { NO_QUIET_HOURS } from "@/features/quiet-hours";
+import { phoneReminders } from "@/features/reminders";
 import { Button, Card, Chip, ChipRow, Dialog, Empty, Field, Loading, Notice, Screen, Toggle, Txt } from "@/ui/kit";
-import { useStore, useVaultData } from "@/vault/vault-provider";
+import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
 
 const t = copy.routines;
 /** `7:30` is what people type; `07:30` is what is stored. */
@@ -78,9 +79,32 @@ function QuietHoursCard({ saved }: { saved: QuietHours }) {
   );
 }
 
+function RemindersCard({ on }: { on: boolean }) {
+  const { run } = useStore();
+  const [refused, setRefused] = useState(false);
+  const change = async (next: boolean) => {
+    const allowed = !next || (await phoneReminders.ask().catch(() => false));
+    setRefused(!allowed);
+    await run((s) => s.setSetting("reminders", next && allowed));
+  };
+  return (
+    <Card>
+      <Toggle label={t.remind} body={t.remindBody} value={on} onChange={(next) => void change(next)} />
+      {refused ? (
+        <>
+          <Notice tone="warning">{t.remindBlocked}</Notice>
+          <Button kind="secondary" label={t.phoneSettings} onPress={() => void Linking.openSettings()} />
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
 export default function Routines() {
   const { run } = useStore();
-  const data = useVaultData(async (s) => ({ routines: await s.listRoutines(civilDateOf(new Date())), quiet: (await s.getSetting<QuietHours>("quiet_hours")) ?? NO_QUIET_HOURS }), "routines");
+  const { persona } = useVault();
+  const canRemind = phoneReminders.available && !persona;
+  const data = useVaultData(async (s) => ({ reminders: canRemind && (await s.getSetting<boolean>("reminders")) === true && (await phoneReminders.allowed()), routines: await s.listRoutines(civilDateOf(new Date())), quiet: (await s.getSetting<QuietHours>("quiet_hours")) ?? NO_QUIET_HOURS }), "routines");
   const [editing, setEditing] = useState<Routine | "new" | null>(null);
   const [deleting, setDeleting] = useState<Routine | null>(null);
   if (editing) return <RoutineForm routine={editing === "new" ? null : editing} onDone={() => setEditing(null)} />;
@@ -102,8 +126,9 @@ export default function Routines() {
           {add}
         </>
       )}
+      {canRemind ? <RemindersCard on={data.reminders} /> : null}
       <QuietHoursCard saved={data.quiet} />
-      <Txt variant="small" tone="mutedText">{t.note}</Txt>
+      <Txt variant="small" tone="mutedText">{canRemind ? t.note : t.noteDemo}</Txt>
       <Dialog open={deleting !== null} danger title={t.deleteTitle} body={t.deleteBody} confirm={copy.common.delete} onClose={() => setDeleting(null)}
         onConfirm={() => { const id = deleting?.id; setDeleting(null); if (id) void run((s) => s.deleteRoutine(id)); }} />
     </Screen>

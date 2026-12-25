@@ -28,8 +28,8 @@ const signIn = await startSignInStandIn(SIGN_IN, (email, code) => {
   console.log(`Sign-in code for ${email}: ${code}`);
 }, Number(process.env.TOKEN_SECONDS ?? 3600));
 
-// All switches are on here, and only here. The real API reads the reviewed file.
-const flags = Object.fromEntries(Object.entries(contract.flags).map(([name, flag]) => [name, { ...flag, enabled: true }]));
+// Every switch for something that may be built is on here, and only here. The real API reads the reviewed file.
+const flags = Object.fromEntries(Object.entries(contract.flags).map(([name, flag]) => [name, { ...flag, enabled: flag.gate.startsWith("G") }]));
 const app = buildApp({
   db: db.api, flags, verifyToken: supabaseVerifier(signIn.url), fields: new FieldCrypto(new Map([[1, Buffer.alloc(32, 9)]])),
   websiteKey: WEBSITE_KEY,
@@ -71,7 +71,7 @@ for (const sample of samples) {
 
 // Two moderators on duty, which writing in circles needs, and one circle with a report in it.
 const [moderator] = [await person("moderator@example.com", ["moderator"]), await person("second-moderator@example.com", ["moderator"])];
-await db.privileged.asOperator((q) => q.rows("select hp.set_moderation_cover(now() - interval '1 minute', now() + interval '30 days')"));
+await db.privileged.asOperator((q) => q.rows("select hp.set_moderation_cover(now() - interval '1 minute', now() + interval '30 days'), hp.set_assistance_budget(20000000)"));
 const circle = await db.api.asUser(moderator.id, async (q) => {
   const { id } = await q.one<{ id: string }>("select hp.save_circle(null, $1) as id", [{
     name: "Made-up evening circle", about: "An invented circle for the demo.", rules: "Be kind.\nKeep other people's stories here." }]);

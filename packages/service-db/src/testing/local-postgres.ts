@@ -46,6 +46,9 @@ export interface LocalPostgres {
   worker: ServiceDatabase;
   /** Stands in for the assurance provider and a human operator in tests. */
   privileged: ServiceDatabase;
+  /** For the command-line tools: what a hosted project's owner would use. */
+  ownerUrl: string;
+  bin: string;
   apiUrl: string;
   workerUrl: string;
   /** Superuser connection for arranging and inspecting, never for behaviour under test. */
@@ -54,7 +57,7 @@ export interface LocalPostgres {
 }
 
 /** A real, throwaway PostgreSQL server with the real migrations. Listens on loopback only. */
-export async function startLocalPostgres(): Promise<LocalPostgres> {
+export async function startLocalPostgres({ empty = false, pickPort = freePort } = {}): Promise<LocalPostgres> {
   const bin = binaries();
   const dir = mkdtempSync(join(tmpdir(), "herpages-pg-"));
   const data = join(dir, "data");
@@ -68,16 +71,29 @@ export async function startLocalPostgres(): Promise<LocalPostgres> {
     execFileSync(join(bin, tool), args, { ...owner, cwd: dir, stdio: "pipe", env: { PATH: "/usr/bin:/bin", LC_ALL: "C.UTF-8", NODE_ENV: "test" } });
 
   run("initdb", ["-D", data, "-U", "postgres", "--auth=trust", "--encoding=UTF8", "--no-sync"]);
-  const port = await freePort();
-  run("pg_ctl", ["-D", data, "-l", join(dir, "log"), "-w", "-o",
-    `-c listen_addresses=127.0.0.1 -c port=${port} -c unix_socket_directories= -c fsync=off -c timezone=UTC`, "start"]);
+  // A port that was free a moment ago can be taken by another test before PostgreSQL has it.
+  // Only that is worth another port. Anything else is reported in PostgreSQL's own words.
+  const start = async (tries = 5): Promise<number> => {
+    const port = await pickPort();
+    const log = join(dir, `log-${tries}`);
+    try {
+      run("pg_ctl", ["-D", data, "-l", log, "-w", "-o",
+        `-c listen_addresses=127.0.0.1 -c port=${port} -c unix_socket_directories= -c fsync=off -c timezone=UTC`, "start"]);
+      return port;
+    } catch (error) {
+      const reason = existsSync(log) ? readFileSync(log, "utf8") : String(error);
+      if (tries > 1 && reason.includes("Address already in use")) return start(tries - 1);
+      throw new Error(`PostgreSQL did not start on port ${port}: ${reason}`, { cause: error });
+    }
+  };
+  const port = await start();
 
   const url = (user: string) => `postgres://${user}@127.0.0.1:${port}/postgres`;
   const admin = new pg.Client({ connectionString: url("postgres") });
   await admin.connect();
   // A hosted project's owner is not a superuser, so the migrations must not need one.
   await admin.query("create role project_owner login createrole bypassrls; grant create on database postgres to project_owner");
-  for (const { name, sql } of migrationFiles()) {
+  for (const { name, sql } of empty ? [] : migrationFiles()) {
     try {
       await admin.query(`begin; set local role project_owner; ${sql}; commit;`);
     } catch (error) {
@@ -85,7 +101,7 @@ export async function startLocalPostgres(): Promise<LocalPostgres> {
       throw new Error(`Migration ${name} failed: ${(error as Error).message}`, { cause: error });
     }
   }
-  await admin.query(`
+  if (!empty) await admin.query(`
     alter role hp_api_login login;
     alter role hp_worker_login login;
     create role hp_test_privileged login noinherit;
@@ -95,7 +111,8 @@ export async function startLocalPostgres(): Promise<LocalPostgres> {
   const worker = new ServiceDatabase({ connectionString: url("hp_worker_login") });
   const privileged = new ServiceDatabase({ connectionString: url("hp_test_privileged") });
   return {
-    api, worker, privileged, admin,
+    api, worker, privileged, admin, bin,
+    ownerUrl: url("project_owner"),
     apiUrl: url("hp_api_login"),
     workerUrl: url("hp_worker_login"),
     async stop() {

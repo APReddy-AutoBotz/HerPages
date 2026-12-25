@@ -27,6 +27,7 @@ it("keeps taken-back words, blocks, suspensions, refunds and ended contacts as t
   const write = async (who: TestPerson, text: string) => (await as(who, "select id from hp.write_post($1, $2)", [circle, text])).id as string;
   const [mine, unkind, unfair] = [await write(ana, "Mine to take back"), await write(bo, "Unkind"), await write(cy, "Fine after all")];
   await as(ana, "select id from hp.record_consent($1, 'adult_safety_session', $2, $3)", [ana.subject, NOTICE, ana.assurance]);
+  await db.worker.asWorker((q) => q.rows("select hp.run_safety_work()"));
   const { id: contact } = await as(ana, "select hp.invite_safety_contact($1) as id", [dee.principal]);
   await as(dee, "select hp.answer_safety_contact($1, true)", [contact]);
   await as(ana, "select hp.start_safety_session($1, 60, 15, false)", [[contact]]);

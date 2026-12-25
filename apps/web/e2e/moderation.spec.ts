@@ -92,12 +92,15 @@ test("an organization checks a mentor before anyone can ask for one", async ({ b
   await owner.getByRole("button", { name: "Save" }).click();
   await owner.getByRole("button", { name: "Open Back to paid work" }).click();
   await expect(owner.locator(".status").first()).toHaveText("Open");
+  await onPhone("offer", { org, alias: "Made-up Kavya" });
   await onPhone("offer", { org, alias: "Made-up Leela" });
   await owner.reload();
-  await owner.getByLabel("Date of the last check").fill("2026-12-01");
+  await expectUsable(owner);
+  const leela = owner.getByRole("listitem").filter({ hasText: "Made-up Leela" });
+  await leela.getByLabel("Date of the last check").fill("2026-12-01");
   await owner.getByRole("button", { name: "Accept Made-up Leela" }).click();
   await expect(owner.getByRole("alert").filter({ hasText: "Tick the checks" })).toBeVisible();
-  await owner.getByLabel("References").check();
+  await leela.getByLabel("References").check();
   await owner.getByRole("button", { name: "Accept Made-up Leela" }).click();
   await expect(owner.getByText("References, 1 December 2026")).toBeVisible();
   await expectUsable(owner);

@@ -18,6 +18,7 @@ node_modules/
 .next/
 .expo/
 dist/
+dist-connected/
 build/
 coverage/
 test-results/
