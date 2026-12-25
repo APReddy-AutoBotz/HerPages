@@ -75,25 +75,18 @@ export async function type(label, text) {
   await tap(label, { filter: (node) => node.type.endsWith("EditText") });
   // `input text` treats spaces and shell characters specially.
   for (const part of text.match(/.{1,60}/gs) ?? []) shell(`input text '${part.replace(/ /g, "%s").replace(/'/g, "'\\''")}'`);
-  await hideKeyboard();
   await sleep(500);
 }
 
-const keyboardShown = () => /isVisible=true/.test(shell("dumpsys window InputMethod"));
-
 /**
- * The phone's back button closes an open keyboard first. Pressed before the keyboard has
- * slid in, it would leave the screen instead, so this waits for it.
+ * Text arrives as if from a keyboard plugged into the phone. The on-screen one opens and
+ * closes at its own pace on an emulator, and closing it with the back button sometimes left
+ * the screen. So this run does not show that the on-screen keyboard leaves room for buttons.
  */
-export async function hideKeyboard() {
-  for (let i = 0; i < 12 && !keyboardShown(); i++) await sleep(300);
-  if (!keyboardShown()) {
-    console.log("No keyboard on screen:", shell("dumpsys input_method | grep -E 'mInputShown|mImeWindowVis' || true").replace(/\s+/g, " "));
-    return;
-  }
-  await sleep(500);
-  shell("input keyevent 4");
-  for (let i = 0; i < 12 && keyboardShown(); i++) await sleep(300);
+export function useHardwareKeyboard() {
+  for (const id of shell("ime list -s").split(/\s+/).filter(Boolean)) shell(`ime disable ${id}`);
+  const left = shell("ime list -s").trim();
+  if (left) console.log("On-screen keyboards still on:", left);
 }
 
 let count = 0;

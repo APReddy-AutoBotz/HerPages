@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { adb, APP, gone, launch, OUT, screen, see, shell, shot, sleep, stop, tap, type } from "./driver.mjs";
+import { adb, APP, gone, launch, OUT, screen, see, shell, shot, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
 
 const apk = process.argv[2];
 const CANARY = "canary9f3a";
@@ -22,8 +22,19 @@ async function step(title, work) {
     results.push({ title, ok: false, error: String(error) });
     console.error(`FAIL ${title}\n${error?.stack ?? error}`);
     shot(`fail-${title}`);
-    throw error;
+    process.exitCode = 1;
+    // Nothing works without a notebook. Later steps start again from the first screen, so
+    // one run shows every problem there is.
+    if (results.length === 1) throw error;
+    await reopen();
   }
+}
+
+async function reopen() {
+  stop();
+  await launch();
+  const first = await see(/^(Unlock|Start my own Pages)$/, { timeout: 40_000 }).catch(() => null);
+  if (first?.text === "Unlock" || first?.label === "Unlock") await tap("Unlock").catch(() => undefined);
 }
 
 function* filesIn(directory) {
@@ -66,6 +77,7 @@ try {
   shell("mkdir -p /sdcard/Documents /sdcard/Pictures");
   shell("screencap -p /sdcard/Pictures/road.png");
   shell("content call --uri content://media --method scan_volume --arg external_primary");
+  useHardwareKeyboard();
   shell("logcat -c");
 
   await step("sets up offline", async () => {
@@ -100,6 +112,7 @@ try {
   });
 
   await step("adds a photo from the gallery", async () => {
+    await tap("My Pages");
     await tap("Night train");
     await tap("Add a photo");
     await tap(/^(Photo|Image)\b/i, { timeout: 40_000, scroll: false });
@@ -168,6 +181,7 @@ try {
   });
 
   await step("restores on a clean install with only the file and the words", async () => {
+    assert.equal(words.length, 24, "There are no recovery words to restore with");
     adb("uninstall", APP);
     adb("install", apk);
     await launch();
