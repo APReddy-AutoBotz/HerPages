@@ -309,5 +309,4 @@ test("the largest text and simple navigation still fit a small phone", async ({ 
   await link(page, /9 leaves and 3 flowers/).click();
   await expect(page.getByRole("heading", { name: "My plant" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await page.screenshot({ path: test.info().outputPath("plant-large.png") });
 });

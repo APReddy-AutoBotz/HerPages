@@ -7,6 +7,7 @@ first n leaves, and OUT/KIND/m-<n>.png, only the part that is new. layers.py tur
 import bpy  # first: it brings bmesh and mathutils
 import bmesh, json, math, os, sys
 from mathutils import Matrix, Vector
+from mathutils.kdtree import KDTree
 
 MODELS, OUT, KIND = sys.argv[1:4]
 H = int(sys.argv[4]) if len(sys.argv) > 4 else 800
@@ -90,7 +91,7 @@ for m in bpy.data.materials:
             else: l.new(mx.outputs[0], out.inputs[0])
 
 # Every loose piece of the leaf meshes, then pieces joined into as many leaves as the plant is to have.
-pieces = []
+pieces, held = [], {}
 for o in leafy:
     bm = bmesh.new(); bm.from_mesh(o.data); weld = {}; group = {}
     key = lambda v: (round(v.co.x, 5), round(v.co.y, 5), round(v.co.z, 5))
@@ -117,9 +118,16 @@ if K.get("core"):  # the middle of the scan that no camera was meant to see
 if K.get("twigs"):  # bare wood belongs to the stem, not to a leaf
     def reach(p): return max(c.z for c in p[2]) - min(c.z for c in p[2])
     wood = [p for p in pieces if reach(p) > .07]; pieces = [p for p in pieces if p not in wood]
-    for o in {p[0] for p in wood}:
-        keep = {i for q, own, _ in wood if q is o for i in own}; c = o.copy(); c.data = o.data.copy(); s.collection.objects.link(c); bm = bmesh.new(); bm.from_mesh(c.data); bm.verts.ensure_lookup_table()
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index not in keep], context="VERTS"); bm.to_mesh(c.data); bm.free(); stems.append(c)
+    tree = KDTree(sum(len(p[2]) for p in wood)); [tree.insert(c, i) for i, p in enumerate(wood) for c in p[2]]; tree.balance()
+    for o, own, pts in pieces:  # each leaf belongs to the twig it is closest to
+        twig = min((tree.find(c)[1:] for c in pts), key=lambda f: f[1])[0]; at = held[o.name, own[0]] = [(twig, sum(c.z for c in pts) / len(pts))]
+        while True:  # and a twig that starts in the air brings the branch it grows from
+            start = min(wood[twig][2], key=lambda c: c.z); below = [i for i, q in enumerate(wood) if min(c.z for c in q[2]) < start.z - .005]
+            if start.z < level + .02 or not below: break
+            twig = min(below, key=lambda i: min((c - start).length for c in wood[i][2])); at.append((twig, start.z + .01))
+    for i, (o, own, _) in enumerate(wood):
+        keep = set(own); c = o.copy(); c.data = o.data.copy(); s.collection.objects.link(c); bm = bmesh.new(); bm.from_mesh(c.data); bm.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index not in keep], context="VERTS"); bm.to_mesh(c.data); bm.free(); c["twig"] = i; stems.append(c)
 units = [dict(parts=[(o, own)], pts=pts[::max(1, len(pts) // 60)]) for o, own, pts in pieces]
 def far(a, b): return min((p - q).length for p in a["pts"][::3] for q in b["pts"][::3]) + .35 * (middle(a["pts"]) - middle(b["pts"])).length
 def size(u): lo = [min(p[i] for p in u["pts"]) for i in range(3)]; hi = [max(p[i] for p in u["pts"]) for i in range(3)]; return (Vector(hi) - Vector(lo)).length
@@ -147,10 +155,10 @@ units.sort(key=lambda u: middle(u["pts"]).z); order, side = [], 1
 while units:
     near = units[:4]; pick = max(near, key=lambda u: side * middle(u["pts"]).x); order.append(pick); units.remove(pick); side = -side
 
-leaves = []
+leaves, carries = [], []
 if K.get("swap"): order[0], order[1] = order[1], order[0]  # the very first leaf has to be one she can see
 for i, u in enumerate(order):
-    made = []
+    made = []; carries.append([t for o, own in u["parts"] if held for t in held[o.name, own[0]]])
     for o in {o.name for o, _ in u["parts"]}:
         src = bpy.data.objects[o]; keep = {i for q, own in u["parts"] if q.name == o for i in own}
         c = src.copy(); c.data = src.data.copy(); s.collection.objects.link(c); bm = bmesh.new(); bm.from_mesh(c.data); bm.verts.ensure_lookup_table()
@@ -179,10 +187,11 @@ def show(n, only_new):
     for i, made in enumerate(leaves):
         for o in made: o.hide_render = i >= n; o.is_holdout = only_new and i < n - 1
     for o in stems:  # a stem is only as tall as the leaves it carries
-        o.hide_render = n == 0
+        o.hide_render = n == 0 or ("twig" in o and all(t != o["twig"] for c in carries[:n] for t, _ in c))
         old = o.modifiers.get("cut")
         if old: o.modifiers.remove(old)
         reach = max([middle([v.co for v in o2.data.vertices]).z for made in leaves[:n] for o2 in made], default=0)
+        if "twig" in o: reach = max([z for c in carries[:n] for t, z in c if t == o["twig"]], default=0)
         if n and n < len(leaves):
             g = o.vertex_groups.get("up") or o.vertex_groups.new(name="up"); g.remove(range(len(o.data.vertices))); g.add([v.index for v in o.data.vertices if v.co.z < reach], 1, "REPLACE")
             m = o.modifiers.new("cut", "MASK"); m.vertex_group = "up"
