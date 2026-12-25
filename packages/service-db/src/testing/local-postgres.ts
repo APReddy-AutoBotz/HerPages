@@ -46,6 +46,9 @@ export interface LocalPostgres {
   worker: ServiceDatabase;
   /** Stands in for the assurance provider and a human operator in tests. */
   privileged: ServiceDatabase;
+  /** For the command-line tools: what a hosted project's owner would use. */
+  ownerUrl: string;
+  bin: string;
   apiUrl: string;
   workerUrl: string;
   /** Superuser connection for arranging and inspecting, never for behaviour under test. */
@@ -54,7 +57,7 @@ export interface LocalPostgres {
 }
 
 /** A real, throwaway PostgreSQL server with the real migrations. Listens on loopback only. */
-export async function startLocalPostgres(): Promise<LocalPostgres> {
+export async function startLocalPostgres({ empty = false } = {}): Promise<LocalPostgres> {
   const bin = binaries();
   const dir = mkdtempSync(join(tmpdir(), "herpages-pg-"));
   const data = join(dir, "data");
@@ -77,7 +80,7 @@ export async function startLocalPostgres(): Promise<LocalPostgres> {
   await admin.connect();
   // A hosted project's owner is not a superuser, so the migrations must not need one.
   await admin.query("create role project_owner login createrole bypassrls; grant create on database postgres to project_owner");
-  for (const { name, sql } of migrationFiles()) {
+  for (const { name, sql } of empty ? [] : migrationFiles()) {
     try {
       await admin.query(`begin; set local role project_owner; ${sql}; commit;`);
     } catch (error) {
@@ -85,7 +88,7 @@ export async function startLocalPostgres(): Promise<LocalPostgres> {
       throw new Error(`Migration ${name} failed: ${(error as Error).message}`, { cause: error });
     }
   }
-  await admin.query(`
+  if (!empty) await admin.query(`
     alter role hp_api_login login;
     alter role hp_worker_login login;
     create role hp_test_privileged login noinherit;
@@ -95,7 +98,8 @@ export async function startLocalPostgres(): Promise<LocalPostgres> {
   const worker = new ServiceDatabase({ connectionString: url("hp_worker_login") });
   const privileged = new ServiceDatabase({ connectionString: url("hp_test_privileged") });
   return {
-    api, worker, privileged, admin,
+    api, worker, privileged, admin, bin,
+    ownerUrl: url("project_owner"),
     apiUrl: url("hp_api_login"),
     workerUrl: url("hp_worker_login"),
     async stop() {

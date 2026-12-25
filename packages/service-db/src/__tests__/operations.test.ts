@@ -48,4 +48,22 @@ describe("the operations page", () => {
       await expect(as(duty, `select ${start}`)).rejects.toMatchObject({ code: "FORBIDDEN" });
     }
   });
+
+  it("cannot lock an account; the owner can, and it takes effect on a sign-in that is still valid", async () => {
+    const person = await newPerson(db);
+    const mine = () => as(person, "select id from hp.principals");
+    const owner = (sql: string) => db.privileged.asOperator((q) => q.rows(sql, [person.principal]));
+    expect(await mine()).toHaveLength(1);
+    await expect(as(duty, `select hp.lock_account('${person.principal}', 'incident')`)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(as(duty, "select hp.sign_everyone_out()")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(owner("select hp.lock_account($1, 'Her name')")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await owner("select hp.lock_account($1, 'stolen_account')");
+    expect(await mine()).toHaveLength(0);
+    await expect(owner("select hp.lock_account($1, 'stolen_account')")).rejects.toMatchObject({ code: "CONFLICT" });
+    await owner("select hp.unlock_account($1)");
+    expect(await mine()).toHaveLength(1);
+    // Sign-ins from before the lock stay useless afterwards.
+    const { rows } = await db.admin.query("select tokens_valid_after > now() - interval '1 minute' as fresh from hp.principals where id = $1", [person.principal]);
+    expect(rows[0].fresh).toBe(true);
+  });
 });
