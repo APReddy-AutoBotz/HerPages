@@ -14,6 +14,8 @@ concurrency:
 env:
   API_LEVEL: '34'
   EVIDENCE_DIR: ${{ github.workspace }}/android-evidence
+  # avdmanager and the emulator otherwise look for the phone in different folders on this runner.
+  ANDROID_AVD_HOME: /home/runner/.android/avd
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -23,6 +25,16 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      # The build takes about 17 minutes, so an app with exactly the same sources is reused.
+      # This runs before anything is installed: the key covers committed files only.
+      - name: Find an app already built from these sources
+        id: built
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: |
+            herpages-preview.apk
+            android-evidence/permissions.txt
+          key: apk-${{ hashFiles('packages/**', 'apps/mobile/**', '!apps/mobile/e2e-android/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json') }}
       - name: Setup Node 24
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
@@ -39,9 +51,11 @@ jobs:
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes | "$tools/sdkmanager" --install platform-tools emulator "system-images;android-$API_LEVEL;google_apis;x86_64" > "$RUNNER_TEMP/sdk.log" 2>&1; echo $? > "$RUNNER_TEMP/sdk.done") &
       - name: Generate the native project
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install
       - name: Build the app for phones and the emulator
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/mobile/android
         # Signed with the public debug key: for testing only, never for a store.
         run: |
@@ -57,15 +71,25 @@ jobs:
           path: herpages-preview.apk
           retention-days: 30
       - name: Start the emulator
+        timeout-minutes: 15
         run: |
           while [ ! -f "$RUNNER_TEMP/sdk.done" ]; do sleep 3; done
-          cat "$RUNNER_TEMP/sdk.log" | tail -5; [ "$(cat "$RUNNER_TEMP/sdk.done")" = 0 ]
+          [ "$(cat "$RUNNER_TEMP/sdk.done")" = 0 ] || { tr '\r' '\n' < "$RUNNER_TEMP/sdk.log" | tail -20; exit 1; }
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          mkdir -p "$ANDROID_AVD_HOME" "$EVIDENCE_DIR"
           echo no | "$tools/avdmanager" create avd -n phone -k "system-images;android-$API_LEVEL;google_apis;x86_64" -d pixel_6 --force
+          "$ANDROID_HOME/emulator/emulator" -list-avds
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-back none > "$EVIDENCE_DIR/emulator.log" 2>&1 &
+          emulator=$!
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          timeout 300 adb wait-for-device
-          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          give_up() { echo "::error::$1"; tail -60 "$EVIDENCE_DIR/emulator.log"; adb devices; exit 1; }
+          deadline=$((SECONDS + 600))
+          until [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+            kill -0 "$emulator" 2>/dev/null || give_up "The emulator stopped by itself"
+            [ "$SECONDS" -lt "$deadline" ] || give_up "The emulator did not finish starting"
+            sleep 3
+          done
+          echo "Started after $SECONDS seconds"
           for name in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $name 0; done
           adb shell settings put secure show_ime_with_hard_keyboard 0
           adb shell input keyevent 82
