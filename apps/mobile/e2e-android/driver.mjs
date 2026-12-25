@@ -68,14 +68,25 @@ export async function type(label, text) {
   await tap(label, { filter: (node) => node.type.endsWith("EditText") });
   // `input text` treats spaces and shell characters specially.
   for (const part of text.match(/.{1,60}/gs) ?? []) shell(`input text '${part.replace(/ /g, "%s").replace(/'/g, "'\\''")}'`);
-  await sleep(300);
-  hideKeyboard();
+  await hideKeyboard();
   await sleep(500);
 }
 
-/** The phone's back button, which closes an open keyboard first. Escape would close a dialog too. */
-export function hideKeyboard() {
-  if (/mInputShown=true/.test(shell("dumpsys input_method"))) shell("input keyevent 4");
+const keyboardShown = () => /isVisible=true/.test(shell("dumpsys window InputMethod"));
+
+/**
+ * The phone's back button closes an open keyboard first. Pressed before the keyboard has
+ * slid in, it would leave the screen instead, so this waits for it.
+ */
+export async function hideKeyboard() {
+  for (let i = 0; i < 12 && !keyboardShown(); i++) await sleep(300);
+  if (!keyboardShown()) {
+    console.log("No keyboard on screen:", shell("dumpsys input_method | grep -E 'mInputShown|mImeWindowVis' || true").replace(/\s+/g, " "));
+    return;
+  }
+  await sleep(500);
+  shell("input keyevent 4");
+  for (let i = 0; i < 12 && keyboardShown(); i++) await sleep(300);
 }
 
 let count = 0;
