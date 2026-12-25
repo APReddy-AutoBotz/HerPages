@@ -29,7 +29,7 @@ jobs:
       # This runs before anything is installed: the key covers committed files only.
       - name: Find an app already built from these sources
         id: built
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
           path: |
             herpages-preview.apk
@@ -60,6 +60,8 @@ jobs:
         # Signed with the public debug key: for testing only, never for a store.
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
+          # Fetching build plugins sometimes fails for a moment. Only this fetch is repeated.
+          for attempt in 1 2 3; do ./gradlew help --no-daemon --quiet && break; [ "$attempt" -lt 3 ] && sleep 20; done
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
           mkdir -p "$EVIDENCE_DIR"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/herpages-preview.apk"
@@ -70,6 +72,15 @@ jobs:
           name: herpages-preview-apk
           path: herpages-preview.apk
           retention-days: 30
+      # Saved now, not at the end, so a failed journey does not cost another build.
+      - name: Remember the app for these sources
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: |
+            herpages-preview.apk
+            android-evidence/permissions.txt
+          key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Start the emulator
         timeout-minutes: 15
         run: |
