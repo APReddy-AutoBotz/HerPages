@@ -73,9 +73,9 @@ export async function type(label, text) {
   await sleep(500);
 }
 
-/** Escape closes the keyboard without going back a screen. */
+/** The phone's back button, which closes an open keyboard first. Escape would close a dialog too. */
 export function hideKeyboard() {
-  if (/mInputShown=true/.test(shell("dumpsys input_method"))) shell("input keyevent 111");
+  if (/mInputShown=true/.test(shell("dumpsys input_method"))) shell("input keyevent 4");
 }
 
 let count = 0;
