@@ -6,8 +6,8 @@
 |---|---|---|---|---|---|
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
 | Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; Android 14 emulator run; physical phone and iPhone NOT RUN; cryptography review NOT DONE | No | No |
-| Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 134 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
-| Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service and phone package; no screens, no storage connected, switched off | 21 journeys with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
+| Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 142 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
+| Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service, phone package and phone screens; the screens are hidden until the app has a service address; no storage connected, switched off | 21 journeys with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
 | Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks, Android 14 emulator run; physical phone NOT RUN | No | No |
 | Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
@@ -52,6 +52,8 @@ The Android app was built by GitHub and used on an Android 14 emulator, offline,
 
 setting up; writing a Page and finding it by a word; adding a photo; keeping a draft when Android ends the app; showing and checking the 24 words; saving an encrypted copy to a folder; restoring on a clean install from the file and the words alone; asking for the phone's own lock; deleting everything with its key; opening help and handing a number to the dialler. After use and again while locked, every file in the app's private folder and the device log were searched for the text that had been typed, in two encodings. Nothing readable was found, the database had no readable header and no temporary file was left.
 
+A twelfth step, the reminder of stage 9, was added later. All twelve passed on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598)). In the run before it the device log did hold typed text. Android's own screen-reading tool, which the test uses to find words, had written it. The check now sets aside that tool's lines only, prints how many there were, and fails on a line from anything else: five came from the tool and none from the app.
+
 Limits that must stay visible: this was an emulator, so nothing is known about hardware key storage, fingerprint prompts, speed or battery on a real phone. Text was entered as from a plugged-in keyboard, so whether the on-screen keyboard leaves room for the buttons was not checked. The file is signed with a public test key and must never go to a store. Nothing has run on an iPhone.
 
 ## Stage 5, 2026-12-25
@@ -80,7 +82,7 @@ What the tests prove, running the phone code against the real API and PostgreSQL
 
 Limits that must stay visible:
 
-- There are no screens for backup or sign-in on the phone yet. They follow once a Supabase project exists.
+- The screens for backup and sign-in were added in stage 10 and stay hidden without a service address.
 - No real storage service has been used. The link format was checked against a local stand-in.
 - The cryptography has not been reviewed by an independent specialist. Use no real private data.
 - HPKE needs a secure random source on the phone; that has not been run on a device.
