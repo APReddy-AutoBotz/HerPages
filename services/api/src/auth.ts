@@ -7,6 +7,8 @@ export interface VerifiedSignIn {
   authUserId: string;
   /** When the person last proved who they are. A silently refreshed token keeps the old time. */
   signedInAt: Date;
+  /** Signed in with a second step, such as an authenticator app. */
+  twoSteps: boolean;
 }
 
 export type TokenVerifier = (token: string) => Promise<VerifiedSignIn>;
@@ -17,6 +19,7 @@ const Claims = z.object({
   sub: z.uuid(),
   role: z.literal("authenticated"),
   is_anonymous: z.literal(false).optional(),
+  aal: z.string().optional(),
   amr: z.array(z.object({ method: z.string(), timestamp: z.number().int().positive() })).optional(),
 });
 
@@ -43,7 +46,7 @@ export function createTokenVerifier(options: {
         .filter((entry) => !NOT_A_SIGN_IN.has(entry.method))
         .map((entry) => entry.timestamp);
       // Without a sign-in time the token still works, but counts as very old.
-      return { authUserId: claims.sub, signedInAt: new Date(Math.max(0, ...signIns) * 1000) };
+      return { authUserId: claims.sub, signedInAt: new Date(Math.max(0, ...signIns) * 1000), twoSteps: claims.aal === "aal2" };
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code === "ERR_JWKS_TIMEOUT" || error instanceof TypeError) {

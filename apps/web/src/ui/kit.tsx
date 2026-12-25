@@ -1,0 +1,53 @@
+import { randomUUID } from "node:crypto";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { Listing } from "@/server/types";
+import { ages, CATEGORY, COST, countries, day, deadline, MODE } from "./words";
+
+/** Marks one intended command, so a double click or a resend happens once. */
+export const CommandKey = () => <input type="hidden" name="command" defaultValue={randomUUID()} />;
+
+export function Field({ label, hint, name, children, ...input }: { label: string; hint?: string; name: string; children?: ReactNode } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "name" | "children">) {
+  const hintId = hint ? `${name}-hint` : undefined;
+  return (
+    <div className="field">
+      <label htmlFor={name}>{label}</label>
+      {hint ? <p id={hintId} className="hint">{hint}</p> : null}
+      {children ?? <input id={name} name={name} aria-describedby={hintId} {...input} />}
+    </div>
+  );
+}
+
+export function Select({ label, name, options, value, hint }: { label: string; name: string; options: Record<string, string>; value?: string | undefined; hint?: string }) {
+  return (
+    <Field label={label} name={name} {...(hint ? { hint } : {})}>
+      <select id={name} name={name} defaultValue={value} aria-describedby={hint ? `${name}-hint` : undefined}>
+        {Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+export const Status = ({ tone, children }: { tone: "plain" | "success" | "warning" | "danger"; children: ReactNode }) =>
+  <span className={`status ${tone}`}>{children}</span>;
+
+export const toneOf = (status: string) =>
+  ({ published: "success", verified: "success", accepted: "success", open: "success", under_review: "warning", pending: "warning", suspended: "danger" } as const)[status] ?? "plain";
+
+export function ListingFacts({ listing }: { listing: Listing }) {
+  return (
+    <dl className="facts">
+      <div><dt>Deadline</dt><dd>{deadline(listing)}</dd></div>
+      <div><dt>Ages</dt><dd>{ages(listing.eligibility)}</dd></div>
+      <div><dt>Who can apply</dt><dd>{listing.eligibility.description}</dd></div>
+      <div><dt>Cost</dt><dd>{COST[listing.cost_status]}</dd></div>
+      <div><dt>Where</dt><dd>{MODE[listing.mode]}, {countries(listing.countries)}</dd></div>
+      <div><dt>Kind</dt><dd>{CATEGORY[listing.category]}</dd></div>
+      {listing.verified_at ? <div><dt>Checked by an editor</dt><dd>{day(listing.verified_at)}</dd></div> : null}
+    </dl>
+  );
+}
+
+export const DemoMark = () => <p className="notice warning">DEMO — not a real opportunity</p>;
+
+export const Back = ({ href, children }: { href: string; children: ReactNode }) => <p className="back"><Link href={href}>{children}</Link></p>;

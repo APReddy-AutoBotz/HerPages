@@ -12,7 +12,7 @@
 | Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
 | Lifecycle/capability engine (HP-004) | Yes | Yes — portable policy + state machines | Vitest golden-policy cases; docs validator | No | No |
-| Editorial catalog and partner workflows (HP-011, HP-016) | Yes | Service side only; the web screens are not built | Included in the service checks above | No | No |
+| Editorial catalog and partner workflows (HP-011, HP-016) | Yes | Yes — service, organization workspace, editors' desk and public list; not hosted, applications switched off | Service checks above and 10 browser journeys against the real API and PostgreSQL, with automated accessibility checks | No | No |
 | Community/mentorship | Gated future scope | No | No | No | No |
 | Cloud AI | Gated future scope | No | No | No | No |
 | Live safety sessions | Gated future scope | No | No | No | No |
@@ -84,6 +84,23 @@ Limits that must stay visible:
 - The cryptography has not been reviewed by an independent specialist. Use no real private data.
 - HPKE needs a secure random source on the phone; that has not been run on a device.
 - No assurance provider exists, so nobody can really be confirmed as the adult a child has become.
+
+## Stage 7, 2026-12-25
+
+**Requirements:** FR-028, FR-029, FR-031, FR-033 to FR-035 (screens). **Screens:** UI-24, UI-25 and the public pages.
+
+`apps/web` has the public pages (home, opportunities, help numbers, how information is handled) and, behind an emailed code and an authenticator app, a workspace for organizations and a desk for editors. The choices are in ADR-019.
+
+Try it with invented content, no account and nothing to configure: `pnpm --filter @herpages/web build`, then `pnpm --filter @herpages/web demo`. It starts a throwaway PostgreSQL (version 16 has to be installed), the real API, a stand-in for the sign-in service that prints its codes, and the website.
+
+What the browser journeys prove: an organization's draft reaches the public list only through a verified organization and a different person; a reader's report comes first on the editors' desk and is not shown to the organization; a change takes a listing out of the list, and the editor sees what changed next to what was approved; another organization, a removed member and a one-step sign-in get nowhere; an organization reads only the answers its program asked for, and opening them is recorded; the pages work without scripts, in light and dark, at 320 pixels wide, and set no cookie for a reader. The journeys found four defects that were fixed: a taken-down listing could linger in a page cache, one visitor's reports used up everybody's limit, the answer to a report was hidden without scripts, and work started before the second sign-in step was lost.
+
+Limits that must stay visible:
+
+- No Supabase project is connected and nothing is hosted. Without one the public pages open and say that listings and sign-in are not open yet.
+- An editor has to compare a listing with the organizer's page personally. No link is fetched automatically (FR-031 is met by re-check dates and reports).
+- Someone who loses their authenticator app needs an administrator, and there is no screen for that yet.
+- Nobody with a screen reader has tried the pages.
 
 ## HP-002
 

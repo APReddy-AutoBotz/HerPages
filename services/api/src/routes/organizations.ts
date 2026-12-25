@@ -4,6 +4,7 @@ import { type Guard, Id, parse } from "../http.js";
 
 const FieldName = z.enum(["display_name", "contact_email", "school_or_employer", "field_of_study",
   "statement", "support_needed", "guardian_contact_email"]);
+const STRONG = { strong: true } as const;
 const Program = z.strictObject({
   title: z.string().trim().min(1).max(180),
   min_age: z.number().int().min(0).max(120).nullable(),
@@ -31,7 +32,7 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
   app.post("/v1/organizations", async (request, reply) => {
     guard.requireFlag("published_catalog");
     const { name } = parse(z.strictObject({ name: z.string().trim().min(2).max(120) }), request.body);
-    const made = await guard.command(request, (q) => q.one("select hp.register_organization($1) as id", [name]));
+    const made = await guard.command(request, (q) => q.one("select hp.register_organization($1) as id", [name]), STRONG);
     return reply.status(201).send(made);
   });
 
@@ -39,7 +40,7 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
     const { id } = parse(Id, request.params);
     const { decision } = parse(z.strictObject({ decision: z.enum(["verified", "suspended"]) }), request.body);
     if (decision === "verified") guard.requireFlag("published_catalog");
-    await guard.command(request, (q) => q.rows("select hp.decide_organization($1, $2)", [id, decision]));
+    await guard.command(request, (q) => q.rows("select hp.decide_organization($1, $2)", [id, decision]), STRONG);
     return reply.status(204).send();
   });
 
@@ -47,20 +48,20 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
     const { id } = parse(Id, request.params);
     return guard.read(request, async (q) => ({
       items: await q.rows("select principal_id, role, status, granted_at from hp.org_memberships where org_id = $1 order by granted_at", [id]),
-    }));
+    }), STRONG);
   });
 
   app.put("/v1/organizations/:id/members/:member", async (request, reply) => {
     guard.requireFlag("published_catalog");
     const { id, member } = parse(Member, request.params);
     const { role } = parse(z.strictObject({ role: z.enum(["owner", "author", "reviewer"]) }), request.body);
-    await guard.command(request, (q) => q.rows("select hp.set_org_member($1, $2, $3)", [id, member, role]), { fresh: true });
+    await guard.command(request, (q) => q.rows("select hp.set_org_member($1, $2, $3)", [id, member, role]), { ...STRONG, fresh: true });
     return reply.status(204).send();
   });
 
   app.post("/v1/organizations/:id/members/:member/revoke", async (request, reply) => {
     const { id, member } = parse(Member, request.params);
-    await guard.command(request, (q) => q.rows("select hp.revoke_org_member($1, $2)", [id, member]));
+    await guard.command(request, (q) => q.rows("select hp.revoke_org_member($1, $2)", [id, member]), STRONG);
     return reply.status(204).send();
   });
 
@@ -77,7 +78,7 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
     const { id } = parse(Id, request.params);
     const body = parse(Program, request.body);
     const made = await guard.command(request, (q) =>
-      q.one(`select ${PROGRAM} from hp.save_program($1, null, $2)`, [id, body]));
+      q.one(`select ${PROGRAM} from hp.save_program($1, null, $2)`, [id, body]), STRONG);
     return reply.status(201).send(made);
   });
 
@@ -88,21 +89,21 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
     return guard.command(request, async (q) => {
       const { org_id } = await q.one<{ org_id: string }>("select org_id from hp.programs where id = $1", [id]);
       return q.one(`select ${PROGRAM} from hp.save_program($1, $2, $3)`, [org_id, id, body]);
-    });
+    }, STRONG);
   });
 
   app.post("/v1/programs/:id/state", async (request, reply) => {
     const { id } = parse(Id, request.params);
     const { state } = parse(z.strictObject({ state: z.enum(["open", "closed"]) }), request.body);
     if (state === "open") guard.requireFlag("partner_applications");
-    await guard.command(request, (q) => q.rows("select hp.set_program_state($1, $2)", [id, state]));
+    await guard.command(request, (q) => q.rows("select hp.set_program_state($1, $2)", [id, state]), STRONG);
     return reply.status(204).send();
   });
 
   app.get("/v1/programs/:id/report", (request) => {
     guard.requireFlag("partner_applications");
     const { id } = parse(Id, request.params);
-    return guard.read(request, async (q) => (await q.one<{ report: object }>("select hp.program_report($1) as report", [id])).report);
+    return guard.read(request, async (q) => (await q.one<{ report: object }>("select hp.program_report($1) as report", [id])).report, STRONG);
   });
 
   // ------------------------------------------------------ applications
@@ -129,7 +130,7 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
         `select a.id, a.state, a.submitted_at, a.retention_until from hp.applications a join hp.programs p on p.id = a.program_id
          where a.program_id = $1 and hp.has_org_role(p.org_id, array['owner', 'reviewer'])
          order by a.submitted_at, a.id limit 200`, [id]),
-    }));
+    }), STRONG);
   });
 
   app.get("/v1/applications", (request) =>
@@ -149,7 +150,7 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
       const rows = await q.rows<{ field_name: string; encrypted_value: Buffer }>("select * from hp.open_application($1)", [id]);
       return { answers: Object.fromEntries(rows.map((r) =>
         [r.field_name, fields.open(r.encrypted_value, context(place.program_id, place.applicant_ref, r.field_name))])) };
-    });
+    }, STRONG);
   });
 
   app.post("/v1/applications/:id/withdraw", async (request, reply) => {
@@ -162,7 +163,7 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
     guard.requireFlag("partner_applications");
     const { id } = parse(Id, request.params);
     const { decision } = parse(z.strictObject({ decision: z.enum(["in_review", "accepted", "declined"]) }), request.body);
-    await guard.command(request, (q) => q.rows("select hp.decide_application($1, $2)", [id, decision]));
+    await guard.command(request, (q) => q.rows("select hp.decide_application($1, $2)", [id, decision]), STRONG);
     return reply.status(204).send();
   });
 }

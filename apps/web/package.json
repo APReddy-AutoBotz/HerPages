@@ -4,24 +4,34 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
+    "demo": "tsx e2e/stack.ts",
     "typecheck": "tsc --noEmit",
-    "test": "echo 'web: no tests yet — shell only for HP-002'",
-    "lint": "next lint",
+    "test:journeys": "playwright test",
     "clean": "rm -rf .next"
   },
   "dependencies": {
+    "@herpages/catalog": "workspace:*",
     "@herpages/contracts": "workspace:*",
     "@herpages/design-tokens": "workspace:*",
+    "@herpages/domain": "workspace:*",
     "next": "16.3.5",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@herpages/api": "workspace:*",
+    "@herpages/service-db": "workspace:*",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.0.0",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
+    "jose": "6.3.1",
+    "pg": "8.23.1",
+    "tsx": "~4.19.0",
     "typescript": "7.0.2"
   }
 }

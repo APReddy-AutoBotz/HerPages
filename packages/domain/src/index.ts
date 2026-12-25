@@ -102,3 +102,4 @@ export function nextAdulthoodTransitionState(
 export * from "./civil-date.js";
 export * from "./storage-label.js";
 export * from "./routine.js";
+export { instantOf, wallTimeOf } from "./zoned-time.js";

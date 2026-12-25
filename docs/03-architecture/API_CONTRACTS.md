@@ -10,7 +10,7 @@ Use UTC RFC3339 timestamps and explicit deadline time zones. Opaque cursor pagin
 
 ## Error contract
 
-Return `code`, human-safe `message`, `request_id`, optional `retry_after_seconds` and allowlisted field errors. Never echo a key, diary excerpt, identity document or provider prompt. Standard codes include UNAUTHENTICATED, FORBIDDEN, ASSURANCE_REQUIRED, CONSENT_REQUIRED, FEATURE_DISABLED, VALIDATION_ERROR, CONFLICT, RATE_LIMITED, DEPENDENCY_UNAVAILABLE and INTEGRITY_FAILURE. Avoid revealing whether a forbidden resource belongs to another user; use consistent not-found/denial behavior.
+Return `code`, human-safe `message`, `request_id`, optional `retry_after_seconds` and allowlisted field errors. Never echo a key, diary excerpt, identity document or provider prompt. Standard codes include UNAUTHENTICATED, FORBIDDEN, ASSURANCE_REQUIRED, CONSENT_REQUIRED, FEATURE_DISABLED, VALIDATION_ERROR, CONFLICT, RATE_LIMITED, SECOND_STEP_REQUIRED, DEPENDENCY_UNAVAILABLE and INTEGRITY_FAILURE. Avoid revealing whether a forbidden resource belongs to another user; use consistent not-found/denial behavior.
 
 A refusal for a missing record and for someone else's record is the same `FORBIDDEN` answer. Ending things (withdrawing consent, suspending a relationship, revoking a phone, exporting, deleting, taking a listing down) never depends on a feature switch.
 

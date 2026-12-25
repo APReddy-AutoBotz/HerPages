@@ -4,6 +4,7 @@
 
 - Repaired the repository, recovered HP-004 and built Pages, goals, routines, activities, Discover, Help, the encrypted copy and recovery words (stages 0 to 3).
 - Added the service database, API and worker, all switched off and not hosted (stage 5). Added encrypted backup, adding and removing phones, handover at 18 and delegated help, also switched off (stage 6). The API contract gained the routes for accounts, relationships, organizations, programs, applications, export and phones.
+- Replaced the web shell with the public website, the organization workspace and the editors' desk, with two-step sign-in (stage 7). The API contract gained listing reports, re-checks, a single workspace listing and the `SECOND_STEP_REQUIRED` answer.
 
 ## 1.0 documentation baseline — 2026-09-16
 

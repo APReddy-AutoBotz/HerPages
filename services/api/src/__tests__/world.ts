@@ -8,6 +8,7 @@ import type { Flags } from "../http.js";
 import type { ObjectStore } from "../object-store.js";
 import { contractCheck } from "./contract.js";
 
+export const WEBSITE_KEY = "website-key-made-up-for-the-tests-only";
 const ISSUER = "https://sign-in.example/auth/v1";
 
 const GATED = ["real_personal_vault", "cloud_vault_backup", "real_child_processing", "minor_participation",
@@ -36,6 +37,7 @@ export async function startWorld(flags: Flags = ON, objects?: ObjectStore) {
       db: db.api,
       flags,
       ...(objects ? { objects } : {}),
+      websiteKey: WEBSITE_KEY,
       fields: new FieldCrypto(new Map([[1, Buffer.alloc(32, 9)]])),
       verifyToken: createTokenVerifier({ issuer: ISSUER, audience: "authenticated", keys }),
     },
@@ -46,7 +48,7 @@ export async function startWorld(flags: Flags = ON, objects?: ObjectStore) {
   async function sign(authId: string, change: { claims?: object; ageSeconds?: number; issuer?: string; audience?: string; expires?: number; key?: CryptoKey } = {}) {
     const now = Math.floor(Date.now() / 1000);
     return new SignJWT({
-      role: "authenticated", is_anonymous: false, session_id: randomUUID(),
+      role: "authenticated", aal: "aal2", is_anonymous: false, session_id: randomUUID(),
       amr: [{ method: "otp", timestamp: now - (change.ageSeconds ?? 0) }], ...change.claims,
     })
       .setProtectedHeader({ alg: "ES256", kid: "test" })

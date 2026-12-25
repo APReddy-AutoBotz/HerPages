@@ -22,6 +22,8 @@ const Environment = z.object({
   ...StorageFields,
   // Number of proxies in front of the API whose client address may be believed.
   TRUSTED_PROXIES: z.coerce.number().int().min(0).max(5).default(0),
+  // Shared with the website, which speaks for many visitors from one address.
+  WEBSITE_KEY: z.string().min(32).optional(),
 });
 
 export type Config = ReturnType<typeof readConfig>;

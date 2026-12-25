@@ -19,7 +19,11 @@ const db = new ServiceDatabase({
 // turn on a gated feature without a code change.
 const storage = storageSettings(config);
 const app = buildApp(
-  { ...(storage ? { objects: s3Store(storage) } : {}), db, verifyToken: supabaseVerifier(SUPABASE_URL), flags: contract.flags, fields: parseFieldKeys(FIELD_KEYS) },
+  {
+    db, verifyToken: supabaseVerifier(SUPABASE_URL), flags: contract.flags, fields: parseFieldKeys(FIELD_KEYS),
+    ...(storage ? { objects: s3Store(storage) } : {}),
+    ...(config.WEBSITE_KEY ? { websiteKey: config.WEBSITE_KEY } : {}),
+  },
   { trustedProxies: config.TRUSTED_PROXIES },
 );
 

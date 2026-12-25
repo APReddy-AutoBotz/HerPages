@@ -16,6 +16,14 @@
     "./object-store": {
       "types": "./src/object-store.ts",
       "default": "./src/object-store.ts"
+    },
+    "./app": {
+      "types": "./src/app.ts",
+      "default": "./src/app.ts"
+    },
+    "./auth": {
+      "types": "./src/auth.ts",
+      "default": "./src/auth.ts"
     }
   },
   "scripts": {

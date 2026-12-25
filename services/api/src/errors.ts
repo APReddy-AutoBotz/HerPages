@@ -1,9 +1,10 @@
 import type { ServiceErrorCode } from "@herpages/service-db";
 
-export type ApiErrorCode = ServiceErrorCode | "UNAUTHENTICATED" | "FEATURE_DISABLED";
+export type ApiErrorCode = ServiceErrorCode | "UNAUTHENTICATED" | "SECOND_STEP_REQUIRED" | "FEATURE_DISABLED";
 
 const STATUS: Readonly<Record<ApiErrorCode, number>> = {
   UNAUTHENTICATED: 401,
+  SECOND_STEP_REQUIRED: 403,
   FORBIDDEN: 403,
   ASSURANCE_REQUIRED: 403,
   CONSENT_REQUIRED: 403,
@@ -17,6 +18,7 @@ const STATUS: Readonly<Record<ApiErrorCode, number>> = {
 
 const MESSAGE: Readonly<Record<ApiErrorCode, string>> = {
   UNAUTHENTICATED: "Sign in to continue.",
+  SECOND_STEP_REQUIRED: "Confirm with your authenticator app to continue.",
   // The same words whether it does not exist or belongs to someone else.
   FORBIDDEN: "This is not available to you.",
   ASSURANCE_REQUIRED: "This needs a completed age or relationship check.",

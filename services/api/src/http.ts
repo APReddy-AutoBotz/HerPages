@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FeatureFlagName } from "@herpages/contracts";
 import type { FeatureGate } from "@herpages/policy";
@@ -19,11 +19,19 @@ export interface Services {
   fields: FieldCrypto;
   /** Not set until private storage is connected. */
   objects?: ObjectStore;
+  /** Lets the website say which visitor it is asking for. Without it, its own address counts. */
+  websiteKey?: string;
 }
 
 export interface Device {
   id: string;
   principal: string;
+}
+
+export interface SignInNeeds {
+  fresh?: boolean;
+  /** Work done for other people: editing, verifying, managing members, reading applications. */
+  strong?: boolean;
 }
 
 /** Sensitive steps need a sign-in this recent, not just a token that still works. */
@@ -39,6 +47,9 @@ export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T
   throw new ApiError("VALIDATION_ERROR", { fields: fields.slice(0, 20) });
 }
 
+const digest = (text: string) => createHash("sha256").update(text).digest();
+const sameText = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+
 export class Guard {
   // Rate buckets are keyed by a digest that changes with every restart.
   readonly #pepper = randomBytes(32);
@@ -50,6 +61,16 @@ export class Guard {
 
   requireFlag(name: FeatureFlagName): void {
     if (this.services.flags[name]?.enabled !== true) throw new ApiError("FEATURE_DISABLED");
+  }
+
+  /** Whose requests are counted together. Only the website may name somebody other than the caller. */
+  visitor(request: FastifyRequest): string {
+    const { "x-website-key": key, "x-visitor": visitor } = request.headers;
+    const expected = this.services.websiteKey;
+    if (expected && typeof key === "string" && typeof visitor === "string" && visitor.length <= 64 && sameText(key, expected)) {
+      return visitor;
+    }
+    return request.ip;
   }
 
   async limit(kind: string, who: string, allowed: number, seconds = 60): Promise<void> {
@@ -68,7 +89,7 @@ export class Guard {
   }
 
   /** The signed-in account, checked against the database on every request. */
-  async principal(request: FastifyRequest, options: { fresh?: boolean } = {}): Promise<string> {
+  async principal(request: FastifyRequest, options: SignInNeeds = {}): Promise<string> {
     const signIn = await this.verified(request);
     const [state] = await this.services.db.asPublic((q) =>
       q.rows<{ principal_id: string; account_status: string; stale: boolean }>(
@@ -82,6 +103,7 @@ export class Guard {
     if (options.fresh && Date.now() - signIn.signedInAt.getTime() > FRESH_SIGN_IN_MS) {
       throw new ApiError("UNAUTHENTICATED", { message: "Sign in again to continue." });
     }
+    if (options.strong && !signIn.twoSteps) throw new ApiError("SECOND_STEP_REQUIRED");
     await this.limit("person", state.principal_id, 240);
     return state.principal_id;
   }
@@ -131,7 +153,7 @@ export class Guard {
     return this.command(request, work, { device });
   }
 
-  async read<T>(request: FastifyRequest, work: (q: Query, me: string) => Promise<T>, options?: { fresh?: boolean }): Promise<T> {
+  async read<T>(request: FastifyRequest, work: (q: Query, me: string) => Promise<T>, options?: SignInNeeds): Promise<T> {
     const me = await this.principal(request, options);
     return this.services.db.asUser(me, (q) => work(q, me));
   }
@@ -143,7 +165,7 @@ export class Guard {
   async command<T>(
     request: FastifyRequest,
     work: (q: Query, me: string) => Promise<T>,
-    options?: { fresh?: boolean; device?: Device },
+    options?: SignInNeeds & { device?: Device },
   ): Promise<T> {
     const key = request.headers["idempotency-key"];
     if (typeof key !== "string" || key.length < 8 || key.length > 128) {
