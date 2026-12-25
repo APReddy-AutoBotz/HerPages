@@ -102,6 +102,9 @@ jobs:
           done
           echo "Started after $SECONDS seconds"
           for name in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $name 0; done
+          # A slow emulator can stall its own launcher. That says nothing about HerPages.
+          adb shell settings put global hide_error_dialogs 1
+          sleep 15
           adb shell settings put secure show_ime_with_hard_keyboard 0
           adb shell input keyevent 82
       - name: Use the app like a person

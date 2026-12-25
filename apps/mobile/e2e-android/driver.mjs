@@ -40,6 +40,13 @@ export async function see(wanted, { timeout = 20_000, scroll = false, filter = (
     nodes = screen();
     const found = nodes.filter(matches(wanted)).filter(filter);
     if (found.length > 0) return found[0];
+    // A slow emulator can stall its own launcher. Only HerPages itself has to keep up.
+    if (nodes.some((node) => /isn't responding|keeps stopping/.test(node.text) && !node.text.startsWith("HerPages"))) {
+      const wait = nodes.find((node) => /^(Wait|Close app)$/.test(node.text));
+      if (wait) shell(`input tap ${wait.x} ${wait.y}`);
+      await sleep(1500);
+      continue;
+    }
     if (scroll && round > 0) shell(round % 8 < 5 ? "input swipe 500 1300 500 700 300" : "input swipe 500 700 500 1500 300");
     await sleep(400);
   }
