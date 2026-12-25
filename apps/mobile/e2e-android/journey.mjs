@@ -230,6 +230,8 @@ try {
     const readable = shell("logcat -d -v threadtime").split("\n").filter((line) => [CANARY, NAME, "Night train"].some((secret) => line.includes(secret)));
     const leaks = readable.filter((line) => !/^\S+ \S+ +\d+ +\d+ [A-Z] AccessibilityNodeInfoDumper *:/.test(line));
     console.log(`Lines in the device log with her words: ${readable.length - leaks.length} from the test tool, ${leaks.length} from anything else`);
+    const aside = readable.find((line) => !leaks.includes(line));
+    if (aside) console.log("One from the test tool:", aside.slice(0, 400));
     assert.deepEqual(leaks, [], "Private text is in the device log");
   });
 
