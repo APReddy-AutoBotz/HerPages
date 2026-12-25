@@ -1,0 +1,255 @@
+// A person's first week on a real Android build, offline, with made-up data.
+// Usage: node e2e-android/journey.mjs path/to/app.apk
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { adb, APP, gone, launch, OUT, screen, see, shell, shot, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
+
+const apk = process.argv[2];
+const CANARY = "canary9f3a";
+const NAME = "Zephyrine";
+const results = [];
+
+async function step(title, work) {
+  const started = Date.now();
+  try {
+    await work();
+    results.push({ title, ok: true, seconds: Math.round((Date.now() - started) / 1000) });
+    console.log(`PASS ${title}`);
+  } catch (error) {
+    results.push({ title, ok: false, error: String(error) });
+    console.error(`FAIL ${title}\n${error?.stack ?? error}`);
+    shot(`fail-${title}`);
+    process.exitCode = 1;
+    // Nothing works without a notebook. Later steps start again from the first screen, so
+    // one run shows every problem there is.
+    if (results.length === 1) throw error;
+    await reopen();
+  }
+}
+
+async function reopen() {
+  stop();
+  await launch();
+  const first = await see(/^(Unlock|Start my own Pages)$/, { timeout: 40_000 }).catch(() => null);
+  if (first?.text === "Unlock" || first?.label === "Unlock") await tap("Unlock").catch(() => undefined);
+}
+
+function* filesIn(directory) {
+  for (const entry of readdirSync(directory)) {
+    const path = join(directory, entry);
+    if (statSync(path).isDirectory()) yield* filesIn(path);
+    else yield path;
+  }
+}
+
+/** Copies the app's whole private folder off the device and searches every byte. */
+function inspect(moment, secrets) {
+  const folder = mkdtempSync(join(tmpdir(), "herpages-"));
+  adb("pull", `/data/data/${APP}`, folder);
+  const found = [];
+  const listing = [];
+  for (const path of filesIn(folder)) {
+    const bytes = readFileSync(path);
+    const name = path.slice(folder.length);
+    listing.push(`${bytes.length}\t${name}`);
+    for (const secret of secrets) {
+      if (bytes.includes(secret) || bytes.includes(Buffer.from(secret, "utf16le"))) found.push(`${secret} in ${name}`);
+    }
+    if (/herpages_vault\.db$/.test(name)) assert.notEqual(bytes.subarray(0, 15).toString("latin1"), "SQLite format 3", "The vault is not encrypted");
+    assert.ok(!/ImagePicker|ImageManipulator|encrypted-copies|herpages_restore/.test(name) || bytes.length === 0, `Temporary file left behind: ${name}`);
+    if (/\/photos\//.test(name)) assert.notEqual(bytes.subarray(0, 3).toString("hex"), "ffd8ff", "A photo is stored readable");
+  }
+  writeFileSync(`${OUT}/files-${moment}.txt`, listing.join("\n"));
+  assert.ok(listing.some((line) => line.endsWith("herpages_vault.db")), "The vault file was not found");
+  assert.deepEqual(found, [], "Readable private text on disk");
+}
+
+const words = [];
+try {
+  adb("install", "-r", apk);
+  adb("root");
+  await sleep(3000);
+  adb("wait-for-device");
+  shell("cmd connectivity airplane-mode enable");
+  shell("mkdir -p /sdcard/Documents /sdcard/Pictures");
+  shell("screencap -p /sdcard/Pictures/road.png");
+  shell("content call --uri content://media --method scan_volume --arg external_primary");
+  useHardwareKeyboard();
+  shell("logcat -c");
+
+  await step("sets up offline", async () => {
+    await launch();
+    await see("Start my own Pages", { timeout: 60_000 });
+    shot("welcome");
+    await tap("Start my own Pages");
+    await see("Your Pages are kept in an encrypted store on this phone. HerPages has no copy.");
+    await tap("Continue");
+    await type("What should we call you?", NAME);
+    await tap("I'm 18 or older");
+    await tap("Continue");
+    await tap("Rise");
+    shot("chapter");
+    await tap("Create my Pages");
+    await see(`Hello, ${NAME}`, { timeout: 40_000 });
+    shot("today");
+  });
+
+  await step("writes a Page and finds it by a word", async () => {
+    await tap("Write a Page");
+    await type("Title", "Night train");
+    await type("Write here", `Shared a blanket ${CANARY}`);
+    await tap("Save Page");
+    await see(new RegExp(CANARY));
+    await see("On this device", { scroll: true });
+    shot("page");
+    await tap("Back");
+    await tap("My Pages");
+    await type("Search your Pages", "blanket");
+    await see("Night train");
+  });
+
+  await step("adds a photo from the gallery", async () => {
+    await tap("My Pages");
+    await tap("Night train");
+    await tap("Add a photo");
+    await tap(/^(Photo|Image)\b/i, { timeout: 40_000, scroll: false });
+    await type("Describe this photo", "The road home");
+    await tap("Add to this Page");
+    await see("Remove: The road home", { scroll: true });
+    shot("photo");
+    await tap("Back");
+  });
+
+  await step("keeps an unfinished Page when Android kills the app", async () => {
+    await tap("Today");
+    await tap("Write a Page");
+    await type("Write here", `Half a thought ${CANARY}`);
+    await sleep(1500);
+    stop();
+    await launch();
+    await see("Your Pages are locked", { timeout: 40_000 });
+    shot("locked");
+    assert.ok(!screen().some((node) => node.text.includes(NAME)));
+    await tap("Unlock");
+    await tap("Carry on writing", { timeout: 40_000 });
+    await see(new RegExp(`Half a thought ${CANARY}`));
+    await tap("Discard it");
+    await tap("Back");
+  });
+
+  await step("shows recovery words once and checks them", async () => {
+    await tap("You");
+    await tap("Privacy and storage");
+    await tap(/^Encrypted copy/);
+    await tap("Show my words");
+    await see("word-1");
+    for (let i = 1; i <= 24; i++) words.push((await see(`word-${i}`, { scroll: true })).text);
+    assert.ok(words.every((word) => /^[a-z]+$/.test(word)));
+    await tap("I've written them down");
+    await see("Check what you wrote");
+    const asked = screen().filter((node) => node.type.endsWith("EditText")).map((node) => node.label);
+    assert.equal(asked.length, 3);
+    for (const label of asked) await type(label, words[Number(label.replace(/\D/g, "")) - 1]);
+    await tap("Check words");
+    await see(/Your recovery words were checked/);
+  });
+
+  await step("saves an encrypted copy to a folder", async () => {
+    await tap("Make a copy");
+    await see(/The copy is ready: 1 Page, 1 photo/, { timeout: 60_000 });
+    await tap("Save to a folder");
+    await tap(/^use this folder$/i, { scroll: false });
+    await tap(/^allow$/i, { scroll: false });
+    await see(/Copy saved/, { timeout: 30_000 });
+    shot("copy-saved");
+    const copy = shell("cat /sdcard/Documents/herpages-*.herpages");
+    assert.match(copy, /24 recovery words/);
+    for (const secret of [CANARY, NAME, "Night train", "The road home"]) assert.ok(!copy.includes(secret), `${secret} is readable in the copy`);
+  });
+
+  await step("leaves nothing readable on the phone", async () => {
+    // The locked copy waits in the app's cache only while its own screen is open.
+    await tap("Back");
+    await see(/^Encrypted copy/);
+    inspect("while-open", [CANARY, NAME, "Night train", "The road home", words.slice(0, 3).join(" ")]);
+    stop();
+    await launch();
+    await see("Your Pages are locked", { timeout: 40_000 });
+    inspect("while-locked", [CANARY, NAME, "Night train", "The road home", words.slice(0, 3).join(" ")]);
+    const log = shell("logcat -d");
+    for (const secret of [CANARY, NAME, "Night train"]) assert.ok(!log.includes(secret), `${secret} is in the device log`);
+  });
+
+  await step("restores on a clean install with only the file and the words", async () => {
+    assert.equal(words.length, 24, "There are no recovery words to restore with");
+    adb("uninstall", APP);
+    adb("install", apk);
+    await launch();
+    await tap(/^Open a saved copy/, { timeout: 60_000 });
+    await tap("Choose the file");
+    await tap(/^herpages-.*/, { timeout: 40_000 });
+    await see(/^Chosen: herpages-/);
+    await type("Your 24 recovery words", words.join(" "));
+    await tap("Open the copy");
+    await see(`Hello, ${NAME}`, { timeout: 60_000 });
+    await tap("My Pages");
+    await tap("Night train");
+    await see(new RegExp(CANARY));
+    await see("Remove: The road home", { scroll: true });
+    shot("restored");
+    await tap("Back");
+  });
+
+  await step("asks for the phone's own lock before opening", async () => {
+    shell("locksettings set-pin 1234");
+    stop();
+    await launch();
+    await tap("Unlock", { timeout: 40_000 });
+    await sleep(2000);
+    shot("phone-lock");
+    shell("input keyevent 4");
+    await sleep(1500);
+    await see("Your Pages are locked");
+    await tap("Unlock");
+    await sleep(2000);
+    shell("input text 1234");
+    shell("input keyevent 66");
+    await see(`Hello, ${NAME}`, { timeout: 40_000 });
+    shell("locksettings clear --old 1234");
+  });
+
+  await step("deletes everything, files and key included", async () => {
+    await tap("You");
+    await tap("Privacy and storage");
+    await tap("Delete everything");
+    await type("Type DELETE to confirm", "DELETE");
+    const buttons = screen().filter((node) => node.label === "Delete everything");
+    const last = buttons.at(-1);
+    shell(`input tap ${last.x} ${last.y}`);
+    await see("Start my own Pages", { timeout: 40_000 });
+    const left = shell(`ls -R /data/data/${APP}/files`);
+    assert.ok(!/herpages_vault|\.photo/.test(left), left);
+    stop();
+    await launch();
+    await see("Start my own Pages", { timeout: 40_000 });
+  });
+
+  await step("opens help and hands over to the dialler", async () => {
+    await tap("I need help now");
+    await tap("Call 181, Women Helpline");
+    await tap("Call 181");
+    await gone("Help");
+    assert.match(shell("dumpsys activity activities | grep -i resumed"), /dialer|contacts|telecom/i);
+    shot("dialler");
+  });
+} catch {
+  process.exitCode = 1;
+} finally {
+  writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
+  try {
+    writeFileSync(`${OUT}/logcat.txt`, execFileSync("adb", ["logcat", "-d", "-t", "3000"], { maxBuffer: 64 * 1024 * 1024 }));
+  } catch {}
+}
