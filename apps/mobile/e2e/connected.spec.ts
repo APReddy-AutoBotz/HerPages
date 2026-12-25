@@ -118,7 +118,7 @@ test("she can save what is held about her, stop backup and leave", async ({ page
   await expect(button(page, "Agree and turn on backup")).toBeVisible();
   await button(page, "Agree and turn on backup").click();
   await expect(page.getByText(/still being finished/)).toBeVisible();
-  await ask("/erase");
+  await ask(`/erase?email=${encodeURIComponent(email)}`);
   await button(page, "Agree and turn on backup").click();
   await expect(page.getByText("Backup saved.")).toBeVisible();
 
@@ -143,7 +143,7 @@ test("a backup that was cut off is made the next time she opens the app", async 
   await button(page, "Turn off and erase backups").click();
   await page.getByRole("dialog").getByRole("button", { name: "Turn off and erase backups" }).click();
   await expect(button(page, "Agree and turn on backup")).toBeVisible();
-  await ask("/erase");
+  await ask(`/erase?email=${encodeURIComponent(email)}`);
   await context.route("**/snapshots", (route) => route.abort());
   await button(page, "Agree and turn on backup").click();
   await expect(page.getByText(/HerPages can't be reached/)).toBeVisible({ timeout: 20_000 });
