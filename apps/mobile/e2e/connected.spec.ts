@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { readFile, writeFile } from "node:fs/promises";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { ask, enterCode, noAccessibilityFaults, openAccount, signIn, someone } from "./account";
+import { CAMERA } from "./camera";
 import { addPhoto, box, button, link, openSample, setUp, showAndProveWords, tab, writePage } from "./helpers";
 
 /** The account and backup screens against the real API and database. Only the email and the age check are played. */
@@ -27,11 +28,25 @@ async function backUp(page: Page) {
   await button(page, "Back up now").click();
   await expect(page.getByText("Backup saved.")).toBeVisible();
 }
-async function newPhone(browser: Browser, email: string, words: string) {
+async function signedInElsewhere(browser: Browser, email: string) {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/");
   await link(page, /Open my backup/).click();
   await signIn(page, email);
+  return page;
+}
+/** Holds the other phone's screen in front of this one's camera. */
+async function pointCameraAt(shown: Locator) {
+  const picture = await shown.page().context().newPage();
+  await picture.setViewportSize({ width: 640, height: 480 });
+  await picture.setContent(`<body style="margin:0;display:grid;place-items:center;height:480px;background:#777"><img src="data:image/png;base64,${(await shown.screenshot()).toString("base64")}" style="height:400px">`);
+  const frame = await picture.screenshot({ type: "jpeg", quality: 95 });
+  await writeFile(CAMERA, Buffer.concat(Array.from({ length: 5 }, () => frame)));
+  await picture.close();
+}
+async function newPhone(browser: Browser, email: string, words: string) {
+  const page = await signedInElsewhere(browser, email);
+  await link(page, /With my 24 recovery words/).click();
   await box(page, "Your 24 recovery words").fill(words);
   await button(page, "Open my backup").click();
   return page;
@@ -70,6 +85,62 @@ test("backup is turned on, saved and opened on a new phone with the written word
   await button(page, "Save this phone's Pages as the newest").click();
   await expect(page.getByText("Backup saved.")).toBeVisible();
   await expect(page.getByText("Another phone", { exact: true })).toBeVisible();
+});
+
+test("a phone she trusts approves a new one by its code, without the words", async ({ page, browser, context }) => {
+  const email = someone();
+  await withBackup(page, email);
+  const second = await signedInElsewhere(browser, email);
+  const sent: string[] = [];
+  second.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
+  await noAccessibilityFaults(second);
+  await link(second, /With my other phone/).click();
+  const code = second.getByRole("img", { name: "The code for your other phone" });
+  await expect(code).toBeVisible();
+  await noAccessibilityFaults(second);
+
+  // Without the camera she is told what else she can do.
+  await pointCameraAt(second.getByText("Waiting for your other phone"));
+  await button(page, "Add a new phone").click();
+  await noAccessibilityFaults(page);
+  await button(page, "Read the code").click();
+  await expect(page.getByText(/HerPages may not use the camera/)).toBeVisible();
+  await context.grantPermissions(["camera"]);
+
+  await button(page, "Read another code").click();
+  await expect(page.getByText("Hold the camera over the code on your new phone.")).toBeVisible();
+  await button(page, "Cancel").click();
+
+  await pointCameraAt(code);
+  await button(page, "Read the code").click();
+  const asked = page.getByRole("dialog");
+  await expect(asked.getByText("Is this your own new phone?")).toBeVisible();
+  await noAccessibilityFaults(page);
+  // Nothing is passed on until she says so.
+  await expect(second.getByText("Waiting for your other phone")).toBeVisible();
+  await asked.getByRole("button", { name: "Approve this phone" }).click();
+  await expect(page.getByText(/Your new phone is opening your backup now/)).toBeVisible();
+
+  await expect(second.getByText("Hello, Asha")).toBeVisible();
+  await tab(second, "My Pages").click();
+  await link(second, /The night train/).click();
+  await expect(second.getByRole("img", { name: "Station lamps" })).toBeVisible();
+  await button(second, "Back").click();
+  await openAccount(second);
+  await backUp(second);
+  expect(sent.length).toBeGreaterThan(5);
+  // What only the two screens know never goes through the service.
+  for (const text of sent) expect(text).not.toMatch(/HP1\.|canary/);
+
+  // A code left on a table stops working.
+  const third = await signedInElsewhere(browser, email);
+  await third.clock.install();
+  await link(third, /With my other phone/).click();
+  await expect(third.getByRole("img", { name: "The code for your other phone" })).toBeVisible();
+  await third.clock.runFor("05:10");
+  await expect(third.getByText("The code is too old now.")).toBeVisible();
+  await button(third, "Back").click();
+  await expect(link(third, /With my 24 recovery words/)).toBeVisible();
 });
 
 test("mistakes are explained and her Pages stay when the connection is gone", async ({ page, context }) => {

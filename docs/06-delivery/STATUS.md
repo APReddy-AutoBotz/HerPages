@@ -1,6 +1,6 @@
 # Implementation status
 
-**As of:** 2026-12-25. **Baseline:** 1.0. **Repository:** APReddy-AutoBotz/HerPages.
+**As of:** 2026-12-26. **Baseline:** 1.0. **Repository:** APReddy-AutoBotz/HerPages.
 
 | Area | Specified | Implemented application | Verified evidence | Specialist approved | Released |
 |---|---|---|---|---|---|
@@ -156,7 +156,7 @@ The phone app has the screens for an account and its backup: sign in with an ema
 Limits that must stay visible:
 
 - These screens have not run on an Android emulator or phone against a service, because there is none it can reach.
-- Approving a phone by reading a code from its screen works in the service and in the tests, but has no screen. A new phone uses the 24 words.
+- Approving a phone by its code got its screens in stage 12.
 - The text she agrees to is a draft without legal review.
 
 ## Stage 11, 2026-12-25
@@ -186,6 +186,16 @@ Limits that must stay visible:
 - **Check-ins cannot remind her,** because there is no push service. The app says so and asks her to set an alarm. Her people also see it only when they open the app. This is not ready for anybody to rely on.
 - The phone does not share a position. The service part exists, unused.
 - The four texts she agrees to are drafts without legal review. English only.
+
+## Stage 12, 2026-12-26
+
+**Requirements:** FR-009, FR-012. **Screens:** UI-15.
+
+A new phone can be opened with the other phone instead of the 24 words. After signing in, the new phone asks how she wants to open her backup and shows a code. On the trusted phone she presses Add a new phone, points the camera at the code and is asked whether that phone is her own. Then the new phone fetches and opens the backup by itself. The words stay as the other way, and the only one when no phone is left. The choices are in ADR-026.
+
+Tested in a browser with two phones, a real QR code and an invented camera, against the real API and PostgreSQL: no camera permission, something that is not a code, a code older than five minutes, nothing passed on before she agrees, and the secret in the code never in a request.
+
+Limits that must stay visible: no real camera has read a code yet, and like everything about backup it stays hidden without a service address.
 
 ## Redesign, 2026-12-25
 

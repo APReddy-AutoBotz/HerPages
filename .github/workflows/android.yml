@@ -31,9 +31,7 @@ jobs:
         id: built
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
-          path: |
-            herpages-preview.apk
-            android-evidence/permissions.txt
+          path: herpages-preview.apk
           key: apk-${{ hashFiles('packages/**', 'apps/mobile/**', '!apps/mobile/e2e-android/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json') }}
       - name: Setup Node 24
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -65,7 +63,6 @@ jobs:
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
           mkdir -p "$EVIDENCE_DIR"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/herpages-preview.apk"
-          "$ANDROID_HOME"/build-tools/*/aapt2 dump permissions "$GITHUB_WORKSPACE/herpages-preview.apk" 2>/dev/null | tee "$EVIDENCE_DIR/permissions.txt" || true
       - name: Keep the app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -77,10 +74,12 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
-          path: |
-            herpages-preview.apk
-            android-evidence/permissions.txt
+          path: herpages-preview.apk
           key: ${{ steps.built.outputs.cache-primary-key }}
+      - name: Check what the app may ask the phone for
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          node apps/mobile/e2e-android/check-app.mjs herpages-preview.apk "$EVIDENCE_DIR/permissions.txt"
       - name: Start the emulator
         timeout-minutes: 15
         run: |
