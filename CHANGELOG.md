@@ -17,6 +17,7 @@
 - Added Telugu as a draft that no person has checked, for everything that works without an account (stage 15). Preview builds offer it with a line that says so; a release cannot until it is approved.
 - `pnpm project:setup`, `project:check`, `project:person`, `project:try` and `project:phone` set up and try out a Supabase project (stage 17). A `Dockerfile` builds the API, the worker and the website. The built API starts again. A database on another computer needs `DATABASE_CA`.
 - A guardian can keep a daughter's Pages in an encrypted notebook of its own, and she takes them over at 18 on her own phone (stage 18). Switched off, and nobody can be confirmed as a guardian yet. In the API contract, `GET /v1/relationships` gained `open` and `assurance_reference`, `GET /v1/transitions` gained `vault_to_take_over`, and a young adult can read a backup that is offered to her before she accepts it.
+- Lists stay fast with many people, damaged values are called wrong instead of "try again later", one visitor cannot use up the website's sign-in codes, links from outside open no screen, and known holes in libraries are closed and watched for every week (stage 19). `pnpm --filter @herpages/api load` measures the API with invented people.
 
 ## 1.0 documentation baseline — 2026-09-16
 

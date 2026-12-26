@@ -55,14 +55,16 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 
 | Check | Result |
 |---|---|
-| Unit and database tests | 495: policy 20, domain 23, phone app 31, design 7, plant 17, contracts 7, catalog 14, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 159, API 68, worker 18, project set-up 17, documents validator separately |
-| Browser journeys | 26 on the phone demo, 20 on the phone app with the real API and PostgreSQL, 15 on the website with the real API and PostgreSQL |
+| Unit and database tests | 498: policy 20, domain 23, phone app 31, design 7, plant 17, contracts 7, catalog 14, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 160, API 70, worker 18, project set-up 17, documents validator separately |
+| Browser journeys | 26 on the phone demo, 20 on the phone app with the real API and PostgreSQL, 16 on the website with the real API and PostgreSQL |
 | Android | Twelve steps on an Android 14 emulator, offline, reminders included, on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598), which keeps the installable file for 30 days) |
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
+| Many people at once | 26 questions, 40 requests at once, 20,000 invented people: 95 of 100 answers within 0.6 seconds on one computer |
+| Known holes in libraries | None without a decision, [checked every week](../04-trust/DEPENDENCIES.md) |
 | Setting up a project | An empty database and a stand-in for Supabase, twice in a row; three server images started on them |
 | Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |
 
-**Not run:** any physical phone; any iPhone; a screen reader with a person; a hosted database; real storage, push, payment or AI providers; load tests; an outside security test; an incident exercise.
+**Not run:** any physical phone; any iPhone; a screen reader with a person; a hosted database; real storage, push, payment or AI providers; load tests on hosted servers; an outside security test; an incident exercise.
 
 ## Undoing a release
 

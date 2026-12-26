@@ -27,7 +27,7 @@ export async function proxy(request: NextRequest) {
   response.headers.set("content-security-policy", policy);
   response.headers.set("x-content-type-options", "nosniff");
   response.headers.set("referrer-policy", isPrivate ? "no-referrer" : "strict-origin-when-cross-origin");
-  response.headers.set("permissions-policy", "camera=(), microphone=(), geolocation=(), browsing-topics=()");
+  response.headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
   response.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   if (isPrivate) response.headers.set("cache-control", "private, no-store");
   for (const [name, value] of session ?? []) {

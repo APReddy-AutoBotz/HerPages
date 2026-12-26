@@ -197,6 +197,19 @@ Tested in a browser with two phones, a real QR code and an invented camera, agai
 
 Limits that must stay visible: no real camera has read a code yet, and like everything about backup it stays hidden without a service address.
 
+## Stage 19, 2026-12-26
+
+**Requirements:** FR-055, NFR-05, NFR-09, NFR-18. **Task:** HP-023.
+
+- **Many people at once.** `pnpm --filter @herpages/api load` fills a throwaway database with 20,000 invented people, 8,000 backups with 96,000 saved states, 60,000 posts and 3,000 listings, and asks the real API 26 questions with 40 requests at once. "What I've agreed to" took more than ten seconds at that size and "My applications" and the editors' queue more than half a second each, because a rule was worked out again for every record. The rules are the same but are worked out once now (`20261226000400_large_tables.sql`), and a test refuses a rule that goes back to that. Every question is answered within 0.6 seconds in 95 of 100 cases on four shared processors. This finds slow questions; it does not say how fast a hosted service is.
+- **Damaged requests.** Every address of the API gets thousands of broken, oversized and hostile values. None makes it fail. A letter cut in half or a number that is too large used to be answered with "try again later"; it is now called a wrong value.
+- **Sign-in on the website.** Supabase counts all partners as one address, so one visitor could have used up everybody's codes. Each visitor now has a limit of their own before that.
+- **Links from outside** open no screen in the phone app.
+- **Libraries.** 73 known holes, five of them critical, are down to 13 in code that HerPages never runs. Next.js, Zod, Fastify and Vitest were moved to repaired versions. A weekly check looks for new ones and for licenses nobody has agreed to: [DEPENDENCIES.md](../04-trust/DEPENDENCIES.md).
+- **A walk through every screen** of the app and page of the website, on a phone-sized and a computer-sized window.
+
+NOT DONE: an outside security test, a load test on hosted servers, a screen that shows the licenses of the libraries in the app.
+
 ## Stage 18, 2026-12-26
 
 **Requirements:** FR-016, FR-017, FR-019, FR-020. **Tasks:** HP-007, HP-009. **Screen:** UI-14. **Decision:** ADR-029.
@@ -267,7 +280,7 @@ New for her: the screen My plant, where every leaf is named, dated and opens wha
 
 **Status:** implemented and repository-verified. The accidental `/project/` nesting was repaired by PR #3 without rewriting history. Fresh GitHub CI passed frozen install, typecheck, 23 executable unit tests, build, Expo compatibility/doctor, and documentation validation.
 
-Selected foundation: Node 24 in CI, pnpm 11.27.0, Expo SDK 57-compatible React Native 0.86.3 / React 19.2.3, Next.js 16.3.5, Fastify 5.12.5, Vitest 5.0.1 and Zod 4.6.5.
+Selected foundation: Node 24 in CI, pnpm 11.27.0, Expo SDK 57-compatible React Native 0.86.3 / React 19.2.3, Next.js, Fastify, Vitest and Zod in the versions of the lockfile.
 
 ## HP-003 — encryption/key/recovery feasibility spike
 
