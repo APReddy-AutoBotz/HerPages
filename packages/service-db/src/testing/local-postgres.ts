@@ -19,6 +19,8 @@ export function migrationFiles(): { name: string; sql: string }[] {
 }
 
 function binaries(): string {
+  // Elsewhere than on Debian and Ubuntu, for example a Mac.
+  if (process.env.POSTGRES_BIN) return process.env.POSTGRES_BIN;
   const root = "/usr/lib/postgresql";
   const versions = existsSync(root) ? readdirSync(root).filter((v) => /^\d+$/.test(v)) : [];
   const newest = versions.map(Number).sort((a, b) => b - a)[0];

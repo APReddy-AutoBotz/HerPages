@@ -53,6 +53,12 @@ export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T
 const digest = (text: string) => createHash("sha256").update(text).digest();
 const sameText = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
+/**
+ * Mobile networks put hundreds of phones behind one address, so a limit per address may only
+ * stop a machine and never a busy evening. What a single person may do is limited per account.
+ */
+export const PER_ADDRESS = { publicReads: 1200, openings: 120 } as const;
+
 export class Guard {
   // Rate buckets are keyed by a digest that changes with every restart.
   readonly #pepper = randomBytes(32);

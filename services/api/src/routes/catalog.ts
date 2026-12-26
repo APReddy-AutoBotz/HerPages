@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { Eligibility, Opportunity } from "@herpages/contracts";
 import { z } from "zod";
 import { ApiError } from "../errors.js";
-import { type Guard, Id, parse } from "../http.js";
+import { type Guard, Id, parse, PER_ADDRESS } from "../http.js";
 
 const STRONG = { strong: true } as const;
 const Draft = Opportunity.omit({ id: true, status: true, verified_at: true })
@@ -38,7 +38,7 @@ export function catalogRoutes(app: FastifyInstance, guard: Guard) {
 
   app.get("/v1/catalog/opportunities", async (request, reply) => {
     guard.requireFlag("published_catalog");
-    await guard.limit("public", guard.visitor(request), 120);
+    await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     const { cursor, limit } = parse(Page, request.query);
     const [after, afterId] = readCursor(cursor);
     const rows = await db.asPublic((q) =>
@@ -56,7 +56,7 @@ export function catalogRoutes(app: FastifyInstance, guard: Guard) {
 
   app.get("/v1/catalog/opportunities/:id", async (request, reply) => {
     guard.requireFlag("published_catalog");
-    await guard.limit("public", guard.visitor(request), 120);
+    await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     const { id } = parse(Id, request.params);
     const item = await db.asPublic((q) => q.one(`select ${PUBLIC} from hp.opportunities where id = $1`, [id]));
     return reply.header("cache-control", "public, max-age=60").send(item);

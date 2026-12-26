@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { ConsentPurpose, type FeatureFlagName } from "@herpages/contracts";
 import { z } from "zod";
-import { accepted, type Guard, Id, parse } from "../http.js";
+import { accepted, type Guard, Id, parse, PER_ADDRESS } from "../http.js";
 
 /** A consent can only be collected for something that is actually switched on. */
 const FLAG_FOR: Readonly<Record<ConsentPurpose, FeatureFlagName>> = {
@@ -28,7 +28,7 @@ const RECEIPT = `id as receipt_id, actor_id, subject_id, purpose, notice_version
 
 export function consentRoutes(app: FastifyInstance, guard: Guard) {
   app.get("/v1/notices", async (request) => {
-    await guard.limit("public", guard.visitor(request), 120);
+    await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     const items = await guard.services.db.asPublic((q) =>
       q.rows("select purpose, version, text_sha256 from hp.notices order by purpose"));
     return { items };

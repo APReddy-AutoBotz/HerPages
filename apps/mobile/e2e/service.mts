@@ -17,7 +17,8 @@ import { startSignInStandIn } from "../../web/e2e/sign-in-stand-in.js";
 // The app is not an ES module package, so its words are loaded the older way.
 const { en } = createRequire(import.meta.url)("../src/copy/en.ts") as typeof import("../src/copy/en.js");
 
-const [API, SIGN_IN, HELPER] = [4191, 4192, 4193];
+// Known numbers, so that an emulator can be given a way to each of them.
+const [API, SIGN_IN, HELPER, FILES] = [4191, 4192, 4193, 4194];
 const codes = new Map<string, string>();
 const db = await startLocalPostgres();
 await publishNotices(db);
@@ -29,12 +30,13 @@ for (const [purpose, words] of Object.entries({
 })) {
   await db.admin.query("update hp.notices set text_sha256 = $1 where purpose = $2 and version = $3", [createHash("sha256").update(words.join("\n")).digest("hex"), purpose, NOTICE]);
 }
-const files = await startFileStore();
+const files = await startFileStore(FILES);
 const signIn = await startSignInStandIn(SIGN_IN, (email, code) => void codes.set(email, code));
 const flags = Object.fromEntries(Object.entries(contract.flags).map(([name, flag]) => [name, { ...flag, enabled: flag.gate.startsWith("G") }]));
 const fields = new FieldCrypto(new Map([[1, Buffer.alloc(32, 9)]]));
 /** What the AI stand-in was sent, so that a test can compare it with what she was shown. */
 const sentToAssistant: string[] = [];
+let paper = "";
 const assistant: AssistantProvider = {
   name: "Stand-in", model: "none", keeps: "Nothing. It is a test on this computer.", micros: { input: 3000, output: 15000 },
   async complete({ disclosed }) {
@@ -105,6 +107,9 @@ const others: Record<string, (asked: (name: string) => string) => Promise<unknow
     await db.privileged.asBilling((q) => q.rows("select hp.record_payment($1, 'family_seat', 'invoice', $2, now() + interval '30 days')", [payer.id, `made-up-${payer.id}`]));
   },
   assistant: async () => sentToAssistant,
+  /** A sheet of paper for a test that cannot carry words from one screen to the next itself. */
+  async keep(asked) { paper = asked("words"); },
+  kept: async () => paper,
   /** One editor writes an activity and another approves it. */
   async activity(asked) {
     const id = (await as(editor.id, "select id from hp.save_activity(null, null, $1)", [activity({ title: asked("title") })]))[0]!.id;
