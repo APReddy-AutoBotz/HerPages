@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, chownSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, chownSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,8 +58,11 @@ export interface LocalPostgres {
   stop(): Promise<void>;
 }
 
-/** A real, throwaway PostgreSQL server with the real migrations. Listens on loopback only. */
-export async function startLocalPostgres({ empty = false, pickPort = freePort } = {}): Promise<LocalPostgres> {
+/**
+ * A real, throwaway PostgreSQL server with the real migrations. Listens on loopback only.
+ * With `passwords`, the two service logins have to prove who they are, as on a hosted project.
+ */
+export async function startLocalPostgres({ empty = false, passwords = false, pickPort = freePort } = {}): Promise<LocalPostgres> {
   const bin = binaries();
   const dir = mkdtempSync(join(tmpdir(), "herpages-pg-"));
   const data = join(dir, "data");
@@ -73,6 +76,10 @@ export async function startLocalPostgres({ empty = false, pickPort = freePort } 
     execFileSync(join(bin, tool), args, { ...owner, cwd: dir, stdio: "pipe", env: { PATH: "/usr/bin:/bin", LC_ALL: "C.UTF-8", NODE_ENV: "test" } });
 
   run("initdb", ["-D", data, "-U", "postgres", "--auth=trust", "--encoding=UTF8", "--no-sync"]);
+  if (passwords) {
+    const rules = join(data, "pg_hba.conf");
+    writeFileSync(rules, `host all hp_api_login,hp_worker_login 127.0.0.1/32 scram-sha-256\n${readFileSync(rules, "utf8")}`);
+  }
   // A port that was free a moment ago can be taken by another test before PostgreSQL has it.
   // Only that is worth another port. Anything else is reported in PostgreSQL's own words.
   const start = async (tries = 5): Promise<number> => {

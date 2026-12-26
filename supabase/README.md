@@ -11,21 +11,45 @@ Plain PostgreSQL migrations that a Supabase project can apply unchanged. No proj
 
 ## Setting up a project
 
-This needs the owner's go-ahead and a region decision first ([release gates](../docs/06-delivery/RELEASE_GATES.md)).
+This needs the owner's go-ahead and a region decision first ([release gates](../docs/06-delivery/RELEASE_GATES.md)). Two commands do the work and can be repeated at any time. They run on Windows, macOS and Linux with Node 22 or newer.
 
-1. Apply the files in `migrations/` in order (`supabase db push`).
-2. As the project owner, give the two logins a password that is stored only in the hosting platform's secrets:
-   `alter role hp_api_login login password '…'; alter role hp_worker_login login password '…';`
-3. Fill in the settings named in [`.env.example`](../.env.example). The worker has the project's secret key; the API must not.
-4. Use asymmetric sign-in keys (ES256). The API refuses tokens signed with a shared secret.
-5. Circles stay read-only until `hp.set_moderation_cover(from, until)` names a period with trained moderators, and AI requests are refused until `hp.set_assistance_budget(...)` is above zero. Both run as `hp_operator`.
-6. Publish a consent notice only after its wording is reviewed. With no row in `hp.notices`, no consent can be recorded.
+1. Make a new, empty project in Supabase. For trying things out with made-up people, make one of its own and never use it for real ones.
+2. Run `pnpm install`, then `pnpm project:setup`. The first time it only makes `.herpages/owner.env`, a file with seven empty values and a note beside each that says where in Supabase to find it. Fill it in and save it. Git ignores that folder.
+3. Run `pnpm project:setup` again. It applies the database steps, gives the two logins new passwords, makes the private storage and writes one settings file each for the API, the worker, the website and the phone app. Then it tries everything out.
+4. Do what the `LOOK` and `PROBLEM` lines say, and run `pnpm project:check` until there is no `PROBLEM` left. The likely ones on a new project:
+   - **Signing keys.** The API refuses sign-ins signed with a shared secret. If the project still uses one: Project Settings, JWT Keys, "Migrate JWT secret", then "Rotate keys" ([Supabase's description](https://supabase.com/docs/guides/auth/signing-keys)).
+   - **The email with the code.** Copy [`email-template.html`](email-template.html) into both "Magic link" and "Confirm signup" under Authentication, Emails. Without it people get a link, and HerPages asks for a code.
+   - **Sending email.** Supabase's own service is only for your own team and sends a few an hour ([limits](https://supabase.com/docs/guides/auth/rate-limits)). Connect your own before anybody else signs in.
+5. Keep a copy of `FIELD_KEYS` from `.herpages/api.env` in a password manager. It is the only key to applicants' answers.
+
+What the check does: signs in a made-up person with a code and deletes that sign-in again, stores and deletes a file, asks for the tables from outside, tries whether each login can do more than its part, and compares the database steps with the repository. It leaves nothing behind and prints no key.
+
+| Command | What it is for |
+|---|---|
+| `pnpm project:person <email> --adult --role editor` | A sign-in for a colleague or a made-up person, with a staff role for 90 days. It prints a code, so no email is needed. `--adult` is your word that this person is one |
+| `pnpm project:try` | Runs the API, the worker and the website on this computer against the project, with the parts that wait for expert reviews switched on. It refuses unless `MADE_UP_PEOPLE_ONLY='yes'` stands in `owner.env`, and only this computer can reach it. Build the website once before: `pnpm --filter @herpages/web build` |
+| `pnpm project:phone` | Points the Android app at the project and lets a phone on a cable reach the API on this computer. Then `pnpm --filter @herpages/mobile android --device` |
+
+By hand instead: `supabase db push` applies the same files, and both ways keep the same list of what was applied.
+
+Circles stay read-only until `hp.set_moderation_cover(from, until)` names a period with trained moderators, and AI requests are refused until `hp.set_assistance_budget(...)` is above zero. Both run as `hp_operator`. With no reviewed row in `hp.notices`, no consent can be recorded. `project:try` adds unreviewed ones, and `project:check` then says that the project must not be used for real people.
 
 Features stay off until `contracts/feature-flags.json` changes in a reviewed pull request.
 
+## Hosting
+
+The `Dockerfile` in the root builds three images: `api`, `worker` and `web`. They hold no setting and no key, run without administrator rights and work with a read-only file system. Give each one its own file from `.herpages`, and nothing else: the worker's has the project's secret key, the API must never see it.
+
+- Set `API_HOST=0.0.0.0` where the host expects it, and `TRUSTED_PROXIES` to the number of proxies in front of the API. Too high a number lets a caller invent an address.
+- Set `API_URL` for the website and `EXPO_PUBLIC_HERPAGES_API` for the phone app to the API's public `https://` address, in `.herpages/web.env` and `.herpages/phone.env`. A later setup keeps them.
+- One API uses up to ten database connections and the worker three. Look at the pool size under Database, Settings before starting a second API.
+- The website signs staff and partners in from the server, so Supabase counts them as one address (30 code requests in five minutes by default). Raise that limit before many partners join.
+
+`services/project/e2e/containers.ts` starts the three images against an empty database, and CI runs it.
+
 ## Storage for encrypted backups
 
-Create one **private** bucket and an S3 access key for storage, then fill in the five `STORAGE_` settings for both the API and the worker. Without them backup answers "not available" and everything else works. Storage must refuse files over 10 MB and must not be public.
+The setup makes one **private** bucket, `herpages-encrypted-backups`, that refuses files over 10 MB. The five `STORAGE_` settings are the same for the API and the worker. Without them backup answers "not available" and everything else works.
 
 ## Backup and restore
 

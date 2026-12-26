@@ -1,0 +1,27 @@
+{
+  "name": "@herpages/project",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:containers": "tsx e2e/containers.ts"
+  },
+  "dependencies": {
+    "@herpages/api": "workspace:*",
+    "@herpages/contracts": "workspace:*",
+    "@herpages/service-db": "workspace:*",
+    "@herpages/worker": "workspace:*",
+    "pg": "8.23.1",
+    "tsx": "~4.19.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "8.23.1",
+    "jose": "6.3.1",
+    "typescript": "7.0.2",
+    "vitest": "5.0.1"
+  }
+}

@@ -15,6 +15,7 @@
 - Added three phone screens: people who help you, your plan, and what you've agreed to (stage 13). In the API contract, `GET /v1/delegations` names the application to the person who shared it, and `GET /v1/plan` gives `seat_id` and whether a seat was `offered`.
 - Activities go through the editors' desk: written by one editor, checked by another, checked again within 180 days (stage 14). The phone shows only checked ones as soon as there is one. The API contract gained `GET /v1/catalog/activities` and the routes under `/v1/editorial/activities`.
 - Added Telugu as a draft that no person has checked, for everything that works without an account (stage 15). Preview builds offer it with a line that says so; a release cannot until it is approved.
+- `pnpm project:setup`, `project:check`, `project:person`, `project:try` and `project:phone` set up and try out a Supabase project (stage 17). A `Dockerfile` builds the API, the worker and the website. The built API starts again. A database on another computer needs `DATABASE_CA`.
 
 ## 1.0 documentation baseline — 2026-09-16
 

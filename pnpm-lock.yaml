@@ -547,6 +547,46 @@ importers:
         specifier: 5.0.1
         version: 5.0.1(@types/node@22.20.3)(vite@8.3.0(@types/node@22.20.3)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.19.4)(yaml@2.9.1))
 
+  services/project:
+    dependencies:
+      '@herpages/api':
+        specifier: workspace:*
+        version: link:../api
+      '@herpages/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@herpages/service-db':
+        specifier: workspace:*
+        version: link:../../packages/service-db
+      '@herpages/worker':
+        specifier: workspace:*
+        version: link:../worker
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      tsx:
+        specifier: ~4.19.0
+        version: 4.19.4
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.3
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      jose:
+        specifier: 6.3.1
+        version: 6.3.1
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.0.1
+        version: 5.0.1(@types/node@22.20.3)(vite@8.3.0(@types/node@22.20.3)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.19.4)(yaml@2.9.1))
+
   services/worker:
     dependencies:
       '@herpages/api':

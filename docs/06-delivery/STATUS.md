@@ -197,6 +197,18 @@ Tested in a browser with two phones, a real QR code and an invented camera, agai
 
 Limits that must stay visible: no real camera has read a code yet, and like everything about backup it stays hidden without a service address.
 
+## Stage 17, 2026-12-26
+
+**Requirements:** FR-064, NFR-09, NFR-10. **Tasks:** HP-007, HP-026. **Decision:** ADR-028.
+
+- **One command sets up a Supabase project** and can be repeated: database steps, passwords for the two logins, the private storage and a settings file for each part. A second one tries it out and says in plain words what is wrong. The steps for the owner are in [supabase/README.md](../../supabase/README.md).
+- **Trying everything out** runs on one computer against a project marked for made-up people. The API that gets hosted cannot do that.
+- **The built API could not start.** The build left the HerPages packages out, which no test had noticed because tests run from the source. It is one complete file now, and CI starts it.
+- **Server images** for the API, the worker and the website, without settings or keys, without administrator rights and with a read-only file system.
+- The API and the worker refuse a database on another computer unless they can check its certificate.
+
+Tested against an empty PostgreSQL that asks for passwords and a stand-in that answers like Supabase: setup twice, every fault the check knows, staff, trying out, and the three images. NOT RUN: a real Supabase project, Windows, a real phone on a cable.
+
 ## Stage 15, 2026-12-26
 
 **Requirement:** FR-060, NFR-12. **Task:** HP-024. **Decision:** ADR-027.
@@ -296,7 +308,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-1. **When there is a Supabase project:** set it up as in [supabase/README.md](../../supabase/README.md), run Supabase's own security check on it, and try the website against it with invented people.
+1. **When there is a Supabase project:** `pnpm project:setup` as in [supabase/README.md](../../supabase/README.md), run Supabase's own security check on it, and try the website and an Android phone against it with invented people.
 2. **Then the phone against that project:** build it with the three addresses above and repeat the account and backup journeys on a real phone, then applications. Circles, check-ins and the AI helper only as their reviews approach. Check-ins also need a push service first.
 3. **On a real Android phone:** the emulator journey by hand, with fingerprint, on-screen keyboard, screen reader and battery.
 4. **With people:** the independent security review (G2), the legal and child-safety reviews (G3, G5), Telugu wording, editors for real listings.

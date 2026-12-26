@@ -15,7 +15,7 @@ import { startFileStore } from "../../../services/api/src/__tests__/file-store.j
 import { startSignInStandIn } from "../../web/e2e/sign-in-stand-in.js";
 
 // The app is not an ES module package, so its words are loaded the older way.
-const { en } = createRequire(import.meta.url)("../src/copy/en.ts") as typeof import("../src/copy/en.js");
+const { agreements } = createRequire(import.meta.url)("../src/copy/notices.ts") as typeof import("../src/copy/notices.js");
 
 // Known numbers, so that an emulator can be given a way to each of them.
 const [API, SIGN_IN, HELPER, FILES] = [4191, 4192, 4193, 4194];
@@ -23,11 +23,7 @@ const codes = new Map<string, string>();
 const db = await startLocalPostgres();
 await publishNotices(db);
 // The fingerprints of the words the app really shows.
-const { programs, helper: assistantWords, checkIns, circles } = en.online;
-for (const [purpose, words] of Object.entries({
-  encrypted_backup: en.account.notice, program_application: programs.notice, adult_ai_selected: assistantWords.notice,
-  adult_safety_session: checkIns.notice, adult_community: circles.notice,
-})) {
+for (const [purpose, words] of Object.entries(agreements)) {
   await db.admin.query("update hp.notices set text_sha256 = $1 where purpose = $2 and version = $3", [createHash("sha256").update(words.join("\n")).digest("hex"), purpose, NOTICE]);
 }
 const files = await startFileStore(FILES);
