@@ -44,7 +44,7 @@ const PULL = { swipe: { start: "50%,40%", end: "50%,25%", duration: 500 } };
  */
 const PASSCODE = [
   { waitForAnimationToEnd: { timeout: 5000 } },
-  { runFlow: { when: { notVisible: "Hello, Asha" }, commands: [{ tapOn: { point: "50%,76%" } }, { tapOn: { point: "87%,88.5%" } }] } },
+  { runFlow: { when: { notVisible: "Hello, Asha" }, commands: [{ tapOn: { point: "50%,76%" } }, { tapOn: { point: "87%,89%" } }] } },
 ];
 const writeAndPull = (label, text) => [...go(label), { inputText: text }, PULL];
 // Maestro keeps pictures in a folder of its own choosing and refuses any other.
