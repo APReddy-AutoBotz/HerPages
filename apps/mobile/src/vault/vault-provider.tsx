@@ -9,6 +9,7 @@ import { DEFAULT_PREFERENCES, ThemeProvider, type Preferences } from "@/theme/th
 import { fillWithSampleData, sampleClock, suggestedChapter, type Persona } from "@/features/personas";
 import type { VaultDatabase } from "@herpages/vault-port";
 import { childBackend, deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend";
+import { awayWatch } from "./away";
 import { borrowChild, type Child, closeChildren, deleteChild, deleteChildren, mayOpen } from "./children";
 import { deps, openNotebook, type OpenVault } from "./notebook";
 
@@ -131,14 +132,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (deviceBackend.kind !== "encrypted_device") return;
-    let leftAt: number | null = null;
+    const away = awayWatch();
+    // Her own notebook only: the sample is not hers and has nothing to protect.
+    const hersIsOpen = () => storeRef.current !== null && !personaRef.current;
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        if (leftAt !== null && Date.now() - leftAt > (pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS) && storeRef.current && !personaRef.current) void lock();
-        leftAt = null;
-      } else {
-        leftAt ??= Date.now();
-      }
+      if (state !== "active") away.left(hersIsOpen(), Date.now());
+      else if (away.back(hersIsOpen(), Date.now(), pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS)) void lock();
     });
     return () => subscription.remove();
   }, [lock]);

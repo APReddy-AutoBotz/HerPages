@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { adb, APP, launch, OUT, screen, see, shell, shot, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
+import { adb, APP, launch, OUT, screen, see, shell, shot, show, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
 
 const apk = process.argv[2];
 const EMAIL = `asha-android-${Date.now()}@example.com`;
@@ -218,8 +218,10 @@ try {
 } catch (error) {
   console.error(`FAIL after ${results.length} steps\n${error?.stack ?? error}`);
   shot("connected-failed");
+  show("connected-failed");
   try { console.error(shell("logcat -d -t 400 *:E").split("\n").slice(-40).join("\n")); } catch { /* the emulator is gone */ }
   process.exitCode = 1;
 } finally {
+  show("connected-account", "connected-discover");
   writeFileSync(`${OUT}/connected.json`, JSON.stringify(results, null, 2));
 }

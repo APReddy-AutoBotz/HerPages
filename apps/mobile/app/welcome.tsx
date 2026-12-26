@@ -5,7 +5,7 @@ import { serviceSettings } from "@/account/settings";
 import { copy, offered } from "@/copy";
 import { useVault } from "@/vault/vault-provider";
 import { Button, Card, Group, PillLink, RowLink, Screen, Txt } from "@/ui/kit";
-import { FirstPlant } from "@/ui/plant";
+import { FirstPlant, useFirstStanding } from "@/ui/plant";
 
 export default function Welcome() {
   const router = useRouter();
@@ -13,18 +13,17 @@ export default function Welcome() {
   const { preferences, setPreferences } = useVault();
   const other = offered().find((id) => id !== preferences.language);
   const { width, height } = useWindowDimensions();
+  const room = { width: Math.min(340, width - 40), height: Math.round(Math.max(210, Math.min(360, height * 0.38))) };
   return (
     <Screen
-      rooted
       head={
-        <>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <Txt variant="heading" plain>{brand.name}</Txt>
-            <PillLink icon="phone" label={t.help} onPress={() => router.push("/help-now")} />
-          </View>
-          <View style={{ alignItems: "center" }}><FirstPlant width={Math.min(320, width - 40)} height={Math.max(190, Math.min(340, height * 0.36))} /></View>
-        </>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <Txt variant="heading" plain>{brand.name}</Txt>
+          <PillLink icon="phone" label={t.help} onPress={() => router.push("/help-now")} />
+        </View>
       }
+      plant={<FirstPlant {...room} />}
+      stand={useFirstStanding(room.width, room.height)}
     >
       <Card>
         <Txt variant="hersTitle">{t.title}</Txt>

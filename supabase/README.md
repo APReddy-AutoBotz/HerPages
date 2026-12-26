@@ -44,6 +44,8 @@ The `Dockerfile` in the root builds three images: `api`, `worker` and `web`. The
 - Set `API_URL` for the website and `EXPO_PUBLIC_HERPAGES_API` for the phone app to the API's public `https://` address, in `.herpages/web.env` and `.herpages/phone.env`. A later setup keeps them.
 - One API uses up to ten database connections and the worker three. Look at the pool size under Database, Settings before starting a second API.
 - The website signs staff and partners in from the server, so Supabase counts them as one address (30 code requests in five minutes by default). Raise that limit before many partners join.
+- The host in front of the website has to write `X-Forwarded-For` and `X-Forwarded-Host` itself and drop what a visitor sent. The website compares where a form comes from with that host name, and limits sign-in codes by that address; a visitor who could set them could get around both.
+- Let that host refuse `TRACE`. The website answers it with an error and sends nothing back, but it cannot refuse it by itself.
 
 `services/project/e2e/containers.ts` starts the three images against an empty database, and CI runs it.
 

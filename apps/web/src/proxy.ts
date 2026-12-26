@@ -3,8 +3,19 @@ import { ACCESS, cookieOptions, peek, RENEW, renew } from "./server/session";
 
 const development = process.env.NODE_ENV === "development";
 
+/** Files that are the same for everyone: the website's own program, lettering and pictures. */
+const FILES = /^\/(_next\/static|_next\/image|icon\.png)/;
+
 /** Security headers for every page, and a renewed sign-in for the private ones. */
 export async function proxy(request: NextRequest) {
+  // People read pages and send forms. Any other way of asking is refused here, in one sentence,
+  // before the framework tries to make sense of it: left alone it answers some of them with a failure.
+  // (TRACE never gets this far. The framework cannot read one and fails by itself, sending nothing back.)
+  const files = FILES.test(request.nextUrl.pathname);
+  const allowed = files ? ["GET", "HEAD"] : ["GET", "HEAD", "POST"];
+  if (!allowed.includes(request.method)) return new NextResponse(null, { status: 405, headers: { allow: allowed.join(", ") } });
+  if (files) return NextResponse.next();
+
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const policy = [
     "default-src 'self'",
@@ -48,4 +59,4 @@ async function renewIfNeeded(request: NextRequest): Promise<[string, string][] |
   return next;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|icon.png).*)"] };
+export const config = { matcher: ["/(.*)"] };

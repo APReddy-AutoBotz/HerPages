@@ -292,6 +292,9 @@ importers:
 
   packages/design-tokens:
     devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.3
       typescript:
         specifier: 7.0.2
         version: 7.0.2

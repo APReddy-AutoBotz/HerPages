@@ -177,8 +177,11 @@ Everything that needs an account is still in English, because the exact words sh
 | plant.title | My plant | నా మొక్క |
 | plant.label | Your plant, with ‹1› leaves and ‹2› flowers | మీ మొక్క: ‹1› ఆకులు, ‹2› పువ్వులు |
 | plant.count | ‹1› leaves and ‹2› flowers | ‹1› ఆకులు, ‹2› పువ్వులు |
+| plant.leavesWord | leaves | ఆకులు |
+| plant.opens | ‹1› leaves, ‹2› flowers. Open my plant | ‹1› ఆకులు, ‹2› పువ్వులు. నా మొక్కను తెరవండి |
 | plant.none | Write your first Page and watch a leaf grow. | మీ మొదటి పేజీ రాయండి, ఒక ఆకు పుట్టడం చూడండి. |
 | plant.newest | Newest, leaf ‹1›: ‹2› | కొత్తది, ఆకు ‹1›: ‹2› |
+| plant.named | Leaf ‹1›: ‹2› | ఆకు ‹1›: ‹2› |
 | plant.press | Press a leaf to see what it stands for. | ఏ ఆకు దేనికి గుర్తో చూడటానికి దాన్ని నొక్కండి. |
 | plant.leaf | Leaf ‹1› | ఆకు ‹1› |
 | plant.kinds.page | Page | పేజీ |

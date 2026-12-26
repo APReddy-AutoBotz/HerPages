@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { Eligibility, Opportunity } from "@herpages/contracts";
 import { z } from "zod";
 import { ApiError } from "../errors.js";
-import { type Guard, Id, parse, PER_ADDRESS } from "../http.js";
+import { type Guard, Id, OPEN, parse, PER_ADDRESS } from "../http.js";
 
 const STRONG = { strong: true } as const;
 const Draft = Opportunity.omit({ id: true, status: true, verified_at: true })
@@ -36,7 +36,7 @@ function readCursor(text: string | undefined): [string, string] {
 export function catalogRoutes(app: FastifyInstance, guard: Guard) {
   const { db } = guard.services;
 
-  app.get("/v1/catalog/opportunities", async (request, reply) => {
+  app.get("/v1/catalog/opportunities", OPEN, async (request, reply) => {
     guard.requireFlag("published_catalog");
     await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     const { cursor, limit } = parse(Page, request.query);
@@ -54,7 +54,7 @@ export function catalogRoutes(app: FastifyInstance, guard: Guard) {
     });
   });
 
-  app.get("/v1/catalog/opportunities/:id", async (request, reply) => {
+  app.get("/v1/catalog/opportunities/:id", OPEN, async (request, reply) => {
     guard.requireFlag("published_catalog");
     await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     const { id } = parse(Id, request.params);
@@ -161,7 +161,7 @@ export function catalogRoutes(app: FastifyInstance, guard: Guard) {
   });
 
   // Anyone may say that something is wrong. Neither the person nor their address is kept.
-  app.post("/v1/catalog/opportunities/:id/reports", async (request, reply) => {
+  app.post("/v1/catalog/opportunities/:id/reports", OPEN, async (request, reply) => {
     guard.requireFlag("published_catalog");
     await guard.limit("report", guard.visitor(request), 5, 3600);
     const { id } = parse(Id, request.params);

@@ -10,7 +10,8 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./pictures/*": "./pictures/*"
+    "./pictures/*": "./pictures/*",
+    "./room/*": "./room/*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

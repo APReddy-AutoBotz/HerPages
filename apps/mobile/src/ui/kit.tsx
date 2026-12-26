@@ -4,15 +4,16 @@ import {
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { room } from "@herpages/design-tokens";
 import { parseCivilDate } from "@herpages/domain";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { copy, PREVIEW } from "@/copy";
-import { useTheme } from "@/theme/theme";
+import { Ground, usePaper, useTheme } from "@/theme/theme";
 import { useVault } from "@/vault/vault-provider";
-import { FrostSource, seeThrough } from "./frost";
+import { FrostSource, Pane } from "./frost";
 import { Icon, type IconName } from "./icon";
+import { Room } from "./room";
 
 /** One family name per weight: Android draws a false bold when `fontWeight` meets a named font file. */
 const APP = "AnekText", APP_BOLD = "AnekTextBold", DISPLAY = "AnekDisplay", HERS = "TiroHers", HERS_ITALIC = "TiroHersItalic";
@@ -36,6 +37,10 @@ const TYPE = {
   hersSmall: { fontFamily: HERS, fontSize: 16, lineHeight: 24 },
   hersAside: { fontFamily: HERS_ITALIC, fontSize: 19, lineHeight: 28 },
   numeral: { fontFamily: DISPLAY, fontSize: 64, lineHeight: 62, letterSpacing: -1 },
+  /** How many leaves she has, on the glass in front of her plant. */
+  score: { fontFamily: DISPLAY, fontSize: 40, lineHeight: 42, letterSpacing: -0.6 },
+  /** The few small words that stand on glass. Bold at this size counts as large lettering, which glass needs. */
+  onGlass: { fontFamily: APP_BOLD, fontSize: 19, lineHeight: 25 },
 } as const satisfies Record<string, TextStyle>;
 
 /** Anek Latin has no Telugu letters. */
@@ -45,6 +50,7 @@ const IN_TELUGU: Record<string, string> = { [APP]: "AnekTelugu", [APP_BOLD]: "An
 const TELUGU_LINE = 1.5;
 
 const PAGE_HEADINGS: readonly string[] = ["display", "title", "hersGreeting", "hersTitle"];
+const FIGURES: readonly string[] = ["numeral", "score"];
 
 export function useType(variant: keyof typeof TYPE): TextStyle {
   const { scale, language } = useTheme();
@@ -54,8 +60,9 @@ export function useType(variant: keyof typeof TYPE): TextStyle {
   const telugu = language === "te";
   // Telugu words are long. Headings give a little so that they break less often.
   const fontSize = base.fontSize * grow * (telugu && base.fontSize > 28 ? 0.82 : 1);
-  const lineHeight = telugu && variant !== "numeral" ? Math.max(base.lineHeight * grow * (fontSize / (base.fontSize * grow)), fontSize * TELUGU_LINE) : base.lineHeight * grow;
-  return { ...base, ...(telugu && variant !== "numeral" ? { fontFamily: IN_TELUGU[base.fontFamily] ?? base.fontFamily, letterSpacing: 0 } : {}), fontSize, lineHeight, includeFontPadding: false } as TextStyle;
+  const figures = FIGURES.includes(variant);
+  const lineHeight = telugu && !figures ? Math.max(base.lineHeight * grow * (fontSize / (base.fontSize * grow)), fontSize * TELUGU_LINE) : base.lineHeight * grow;
+  return { ...base, ...(telugu && !figures ? { fontFamily: IN_TELUGU[base.fontFamily] ?? base.fontFamily, letterSpacing: 0 } : {}), fontSize, lineHeight, includeFontPadding: false } as TextStyle;
 }
 
 interface TxtProps {
@@ -234,7 +241,8 @@ interface FieldProps extends Pick<TextInputProps, "value" | "onChangeText" | "pl
 }
 
 export function Field({ label, hint, error, hideLabel, optional, minHeight, secure, hers, search, ...input }: FieldProps) {
-  const { colors } = useTheme();
+  // The box to write in is paper wherever it lies. Its name above it takes the colour of the ground.
+  const { colors } = usePaper();
   const { ring, handlers } = useFocusRing();
   const type = useType(hers === "title" ? "hersTitle" : hers === "body" ? "hersBody" : "body");
   const id = useId();
@@ -328,14 +336,21 @@ export function Toggle({ label, body, value, onChange }: { label: string; body?:
   );
 }
 
-/** One white card holds one thing. `title` says in a few words what it is. */
+/**
+ * One thing with its words. On a page it is a quiet panel in a breath of the chapter's colour. On the wall or the
+ * table it is a sheet of paper of its own. `title` says in a few words what it is.
+ */
 export function Card({ title, children, style }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors, line, dark } = useTheme();
+  const { ground, grounds, panel, dark, line } = useTheme();
+  const paper = grounds.paper.colors;
+  const look = ground === "wall" ? [styles.sheet, { backgroundColor: dark ? paper.surface : paper.background }] : [{ backgroundColor: panel }, dark && { borderWidth: 1, borderColor: line }];
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: dark ? line : "transparent" }, style]}>
-      {title ? <CardTitle>{title}</CardTitle> : null}
-      {children}
-    </View>
+    <Ground on="paper">
+      <View style={[styles.card, look, style]}>
+        {title ? <CardTitle>{title}</CardTitle> : null}
+        {children}
+      </View>
+    </Ground>
   );
 }
 
@@ -343,7 +358,6 @@ const CardTitle = ({ children }: { children: string }) => <Txt variant="smallStr
 
 /** A card of rows, with a quiet line between them. */
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
-  const { line } = useTheme();
   const rows = Children.toArray(children);
   if (rows.length === 0) return null;
   return (
@@ -351,12 +365,17 @@ export function Group({ title, children }: { title?: string; children: ReactNode
       {title ? <View style={{ paddingTop: 12 }}><CardTitle>{title}</CardTitle></View> : null}
       {rows.map((row, i) => (
         <Fragment key={i}>
-          {i > 0 ? <View aria-hidden style={{ height: 1, backgroundColor: line }} /> : null}
+          {i > 0 ? <Rule /> : null}
           {row}
         </Fragment>
       ))}
     </Card>
   );
+}
+
+function Rule() {
+  const { line } = useTheme();
+  return <View aria-hidden style={{ height: 1, backgroundColor: line }} />;
 }
 
 /** A picture of what a row is about, in a soft circle of the chapter's colour. */
@@ -401,7 +420,11 @@ export function RowLink({ label, detail, onPress, icon, lead }: { lead?: ReactNo
 }
 
 /** A short link at the top of a screen, for what must never need scrolling. */
-export function PillLink({ label, icon, onPress }: { label: string; icon: IconName; onPress: () => void }) {
+export function PillLink(props: { label: string; icon: IconName; onPress: () => void }) {
+  return <Ground on="paper"><Pill {...props} /></Ground>;
+}
+
+function Pill({ label, icon, onPress }: { label: string; icon: IconName; onPress: () => void }) {
   const { colors } = useTheme();
   const { ring, handlers } = useFocusRing();
   return (
@@ -412,7 +435,14 @@ export function PillLink({ label, icon, onPress }: { label: string; icon: IconNa
   );
 }
 
-export function Notice({ tone, children, action }: { tone: "info" | "success" | "warning" | "danger"; children: ReactNode; action?: ReactNode }) {
+interface NoticeProps { tone: "info" | "success" | "warning" | "danger"; children: ReactNode; action?: ReactNode }
+
+/** Its own colour says what kind of news it is, so it is the same wherever it lies. */
+export function Notice(props: NoticeProps) {
+  return <Ground on="paper"><NoticeBox {...props} /></Ground>;
+}
+
+function NoticeBox({ tone, children, action }: NoticeProps) {
   const { colors } = useTheme();
   const look = {
     info: { bg: colors.surface, ink: "text", icon: "info" },
@@ -470,49 +500,44 @@ function ContextBanner() {
   );
 }
 
-/** Soft light in the chapter's colour, melting into the page. There is never a picture or a pattern behind words. */
-function Sky({ height, into }: { height: number; into: string }) {
-  const { sky, reduceMotion } = useTheme();
-  const [[now, before], setColors] = useState<[string, string | null]>([sky, null]);
-  // One wash of the new colour when she picks another chapter, and nothing after it.
-  const [wash] = useState(() => new Animated.Value(1));
-  if (now !== sky) setColors([sky, reduceMotion ? null : now]);
+/**
+ * A space between two pieces of lettering in one link. Nobody sees it. What checks a page for screen readers reads the
+ * pieces of a link as one run of letters, and without the space "10" and "leaves" are the word "10leaves", which is
+ * in nobody's name for the link. A phone reads the pieces one by one and needs none.
+ */
+export const Between = () => (Platform.OS === "web" ? <Text style={styles.between}> </Text> : null);
+
+/** A sheet of glass in front of the wall. What stands on it is pearl, and large enough to read on any light behind it. */
+export function Glass({ children, style, rises }: { children: ReactNode; style?: StyleProp<ViewStyle>; rises?: boolean }) {
+  const { wall, grounds, reduceMotion } = useTheme();
+  // It is set down in front of the pot. Only its place changes: glass that fades would stop showing what is behind it.
+  const [set] = useState(() => new Animated.Value(rises && !reduceMotion ? 0 : 1));
   useEffect(() => {
-    if (before === null) return;
-    wash.setValue(0);
-    const motion = Animated.timing(wash, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== "web" });
+    const motion = Animated.timing(set, { toValue: 1, duration: 460, delay: 260, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" });
     motion.start();
     return () => motion.stop();
-  }, [now, before, wash]);
+  }, [set]);
   return (
-    <View aria-hidden pointerEvents="none" style={[styles.sky, { height }]}>
-      {before !== null ? <SkyLight from={before} into={into} /> : null}
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: before === null ? 1 : wash }]}><SkyLight from={now} into={into} /></Animated.View>
-    </View>
-  );
-}
-
-function SkyLight({ from, into }: { from: string; into: string }) {
-  const id = `sky${useId().replace(/\W/g, "")}`;
-  return (
-    <Svg width="100%" height="100%">
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={from} />
-          <Stop offset="1" stopColor={into} />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
+    <Animated.View style={[styles.glass, { borderColor: grounds.wall.line, transform: [{ translateY: set.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }, style]}>
+      <View style={styles.glassPane}><Pane color={wall} part={room.glass} tone="dark" inFlow /></View>
+      {/* Light on the upper edge of the glass, and a little coming up through it from below. */}
+      <View aria-hidden pointerEvents="none" style={styles.glassShine} />
+      <Ground on="wall">{children}</Ground>
+    </Animated.View>
   );
 }
 
 interface ScreenProps {
   title?: string;
-  /** Stands under the sky in place of a plain title. */
+  /** Stands on the wall in place of a plain title. */
   head?: ReactNode;
-  /** The head ends in a plant, which stands on the first card. */
-  rooted?: boolean;
+  /**
+   * Her plant. With it the screen is her room: the sun falls on the wall behind the plant, the plant stands on the
+   * table, and what follows lies on the table.
+   */
+  plant?: ReactNode;
+  /** How far above the lower edge of the plant the wall meets the table. */
+  stand?: number;
   back?: boolean;
   /** Replaces normal back navigation, for steps inside one screen. */
   onBack?: () => void;
@@ -552,73 +577,106 @@ const ABOVE_KEYBOARD = Platform.OS === "ios" ? "padding" : undefined;
 /** How much of the page the floating tab bar covers. */
 export const TAB_BAR_SPACE = 92;
 
-export function Screen({ title, head, rooted, back, onBack, children, footer, tab, paper }: ScreenProps) {
-  const { colors, sky, dark, line } = useTheme();
+/** How round the upper corners of the sheet are, and how far it reaches up over the wall. */
+const SHEET_TOP = 28;
+/** Where the wall meets the table when a screen does not say: this far above the lower edge of the plant. */
+const STAND = 38;
+/** What lies on the table begins this far under the pot. */
+export const UNDER_POT = 12;
+
+export function Screen({ title, head, plant, stand = STAND, back, onBack, children, footer, tab, paper }: ScreenProps) {
+  const { wall, table, grounds } = useTheme();
   const router = useRouter();
-  const background = paper ? colors.surface : colors.background;
   const { top, bottom } = useSafeAreaInsets();
   useBackStep(onBack);
+  const inRoom = plant !== undefined;
+  // How far down the wall the words reach. The sun stays off that part, so they are always read in calm shade.
+  const [words, setWords] = useState(132);
+  const sheet = paper ? grounds.paper.colors.surface : grounds.paper.colors.background;
   const goBack = back || onBack ? (
     <Button kind="quiet" icon="back" label={copy.common.back} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))} style={styles.back} />
   ) : null;
-  const page = (
-    <View style={[styles.page, rooted && { paddingTop: 0 }, tab && { paddingBottom: TAB_BAR_SPACE + bottom + (footer ? 84 : 24) }]}>
-      <View style={styles.column}>
-        {head || (paper && title) ? null : goBack}
-        {title && paper ? (
-          <View style={styles.paperTop}>
-            {goBack}
-            <Txt variant="heading" level={1}>{title}</Txt>
-          </View>
-        ) : title ? <Txt variant="title">{title}</Txt> : null}
-        {children}
+  const underBar = tab ? { paddingBottom: TAB_BAR_SPACE + bottom + (footer ? 84 : 24) } : null;
+  // Pearl words on the wall: the way back, and what this screen is.
+  const onWall = !paper && (head || title || goBack) ? (
+    <Ground on="wall">
+      <View style={styles.head} onLayout={({ nativeEvent }) => setWords(nativeEvent.layout.height)}>
+        <View style={[styles.column, { gap: 6 }]}>
+          {goBack}
+          {head ?? (title ? <Txt variant="title">{title}</Txt> : null)}
+        </View>
       </View>
+    </Ground>
+  ) : null;
+  const body = inRoom ? (
+    <View role="main" style={{ flexGrow: 1, backgroundColor: table }}>
+      <View>
+        <Room stand={stand} words={onWall ? words : 0} />
+        {onWall}
+        <Ground on="wall"><View style={styles.standing}>{plant}</View></Ground>
+      </View>
+      <Ground on="wall">
+        <View style={[styles.page, { paddingTop: UNDER_POT }, underBar]}><View style={styles.column}>{children}</View></View>
+      </Ground>
+    </View>
+  ) : (
+    <View role="main" style={{ flexGrow: 1 }}>
+      <View style={{ backgroundColor: wall }}>
+        {/* Pulling the page down shows more wall, never a gap above it. */}
+        <View aria-hidden style={[styles.wallAbove, { backgroundColor: wall }]} />
+        {onWall}
+        <View aria-hidden style={{ height: SHEET_TOP + (onWall ? 12 : 4) }} />
+      </View>
+      <Sheet laid={paper} color={sheet}>
+        <View style={[styles.page, underBar]}>
+          <View style={styles.column}>
+            {!paper ? null : title ? (
+              <View style={styles.paperTop}>
+                {goBack}
+                <Txt variant="heading" level={1}>{title}</Txt>
+              </View>
+            ) : goBack}
+            {children}
+          </View>
+        </View>
+      </Sheet>
     </View>
   );
   return (
     // The button at the bottom stays in reach while she writes.
-    <KeyboardAvoidingView behavior={footer && !tab ? ABOVE_KEYBOARD : undefined} style={{ flex: 1, backgroundColor: background }}>
-      <StatusBar style={dark ? "light" : "dark"} />
-      <View style={{ paddingTop: top, backgroundColor: sky }}><ContextBanner /></View>
+    <KeyboardAvoidingView behavior={footer && !tab ? ABOVE_KEYBOARD : undefined} style={{ flex: 1, backgroundColor: inRoom ? table : sheet }}>
+      {/* The wall is behind the top of every screen, by day and by night. */}
+      <StatusBar style="light" />
+      {/* It reaches a hair over the page below, so that no line of another colour shows between the two on any screen. */}
+      <View style={[styles.strip, { paddingTop: top, backgroundColor: wall }]}><Ground on="wall"><ContextBanner /></Ground></View>
       <FrostSource>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }} automaticallyAdjustKeyboardInsets
           // An iPhone has no key that puts the keyboard away. Pulling the page does it, and shows the button below.
           keyboardDismissMode={Platform.OS === "ios" ? "on-drag" : "none"}>
-          <View role="main" style={{ flexGrow: 1 }}>
-            {/* Pulling the page down shows more sky, never a gap above it. */}
-            <View aria-hidden style={[styles.skyAbove, { backgroundColor: sky }]} />
-            <Sky height={rooted ? 440 : head ? 300 : 180} into={background} />
-            {head ? (
-              <View style={[styles.head, rooted && { paddingBottom: 0 }]}>
-                <View style={[styles.column, { gap: 6 }]}>
-                  {goBack}
-                  {head}
-                </View>
-              </View>
-            ) : null}
-            {paper ? <Laid>{page}</Laid> : page}
-          </View>
+          {body}
         </ScrollView>
       </FrostSource>
       {!footer ? null : tab ? (
         <View pointerEvents="box-none" style={[styles.floating, { bottom: TAB_BAR_SPACE + bottom }]}><View style={[styles.column, { alignItems: "flex-end" }]}>{footer}</View></View>
       ) : (
-        <View style={[styles.footer, { backgroundColor: background, borderColor: line, paddingBottom: 12 + bottom }]}><View style={styles.column}>{footer}</View></View>
+        <View style={[styles.footer, { backgroundColor: sheet, borderColor: grounds.paper.line, paddingBottom: 12 + bottom }]}><View style={styles.column}>{footer}</View></View>
       )}
     </KeyboardAvoidingView>
   );
 }
 
-/** A sheet of paper being laid on the table: it comes up from below and settles. */
-function Laid({ children }: { children: ReactNode }) {
+/** The paper that everything to read lies on. It reaches up over the wall with round corners. */
+function Sheet({ laid, color, children }: { laid?: boolean | undefined; color: string; children: ReactNode }) {
   const { reduceMotion } = useTheme();
-  const [down] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
+  // A sheet of her own paper is laid on the table: it comes up from below and settles.
+  const [down] = useState(() => new Animated.Value(laid && !reduceMotion ? 0 : 1));
   useEffect(() => {
+    if (!laid) return;
     const motion = Animated.timing(down, { toValue: 1, duration: reduceMotion ? 0 : 380, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" });
     motion.start();
     return () => motion.stop();
-  }, [down, reduceMotion]);
-  return <Animated.View style={{ flexGrow: 1, transform: [{ translateY: down.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] }}>{children}</Animated.View>;
+  }, [down, laid, reduceMotion]);
+  return <Animated.View style={[styles.sheetOfPaper, { backgroundColor: color, transform: [{ translateY: down.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] }]}>{children}</Animated.View>;
 }
 
 interface DialogProps {
@@ -635,12 +693,14 @@ interface DialogProps {
 }
 
 export function Dialog({ open, title, body, confirm, danger, confirmDisabled, busy, onConfirm, onClose, children }: DialogProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { reduceMotion } = useTheme();
+  const { colors } = usePaper();
   const cancelButton = <Button label={copy.common.cancel} kind="secondary" onPress={onClose} />;
   return (
     <Modal visible={open} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={onClose} aria-label={title}>
       <KeyboardAvoidingView behavior={ABOVE_KEYBOARD} style={styles.scrim}>
         <View style={[styles.dialog, { backgroundColor: colors.surface }]}>
+          <Ground on="paper">
           <ScrollView contentContainerStyle={{ gap: 16, padding: 5 }} keyboardShouldPersistTaps="handled">
             <Txt variant="heading">{title}</Txt>
             <Txt>{body}</Txt>
@@ -650,6 +710,7 @@ export function Dialog({ open, title, body, confirm, danger, confirmDisabled, bu
             <Button label={confirm} kind={danger ? "danger" : "primary"} disabled={confirmDisabled} busy={busy} onPress={onConfirm} />
             {danger ? null : cancelButton}
           </ScrollView>
+          </Ground>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -678,7 +739,12 @@ export const styles = StyleSheet.create({
   toggle: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 60, paddingVertical: 10 },
   track: { width: 54, height: 32, borderRadius: 16, borderWidth: 1.5, padding: 2.5, justifyContent: "center" },
   thumb: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  card: { borderRadius: 24, borderWidth: 1, padding: 19, gap: 12, boxShadow: "0 1px 2px rgba(29,21,40,0.05), 0 14px 32px -18px rgba(29,21,40,0.28)" },
+  card: { borderRadius: 24, padding: 20, gap: 12 },
+  // A sheet of paper of its own, lying on the table.
+  sheet: { boxShadow: "0 1px 2px rgba(0,0,0,0.18), 0 16px 30px -14px rgba(0,0,0,0.5)" },
+  glass: { borderRadius: 34, borderWidth: 1, padding: 18, gap: 14, boxShadow: "0 18px 40px -16px rgba(0,0,0,0.5)" },
+  glassPane: { ...StyleSheet.absoluteFill, borderRadius: 33, overflow: "hidden" },
+  glassShine: { ...StyleSheet.absoluteFill, borderRadius: 33, boxShadow: "inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -10px 24px -14px rgba(255,255,255,0.26)" },
   group: { paddingVertical: 4, gap: 0 },
   disc: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   tile: { alignSelf: "flex-start", marginTop: 2, borderRadius: 16, paddingVertical: 8, alignItems: "center" },
@@ -687,12 +753,15 @@ export const styles = StyleSheet.create({
   banner: { paddingHorizontal: 16, paddingVertical: 7 },
   bannerInner: { flexDirection: "row", alignItems: "center", gap: 8 },
   pill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 24, boxShadow: "0 1px 2px rgba(29,21,40,0.08), 0 8px 20px -10px rgba(29,21,40,0.35)" },
-  head: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6 },
+  head: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
+  standing: { alignItems: "center", paddingHorizontal: 16, paddingTop: 6 },
+  strip: { marginBottom: -1, paddingBottom: 1, zIndex: 1 },
+  between: { position: "absolute", width: 1, height: 1 },
   floating: { position: "absolute", left: 20, right: 20 },
-  skyAbove: { position: "absolute", left: 0, right: 0, bottom: "100%", height: 600 },
-  sky: { position: "absolute", top: 0, left: 0, right: 0 },
+  wallAbove: { position: "absolute", left: 0, right: 0, bottom: "100%", height: 600 },
+  sheetOfPaper: { flexGrow: 1, marginTop: -SHEET_TOP, borderTopLeftRadius: SHEET_TOP, borderTopRightRadius: SHEET_TOP, boxShadow: "0 -8px 24px -10px rgba(0,0,0,0.32)" },
   paperTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 12 },
-  page: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 48 },
+  page: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 22, paddingBottom: 48 },
   column: { width: "100%", maxWidth: 640, alignSelf: "center", gap: 14 },
   footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12 },
   scrim: { flex: 1, backgroundColor: "rgba(23,20,31,0.66)", alignItems: "center", justifyContent: "center", padding: 20 },

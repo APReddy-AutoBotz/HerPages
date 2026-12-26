@@ -1,10 +1,11 @@
+import { publicSite } from "@herpages/catalog";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { callApi, Refusal } from "@/server/api";
 import type { Listing } from "@/server/types";
 import { ActionForm } from "@/ui/form";
-import { Back, DemoMark, ListingFacts } from "@/ui/kit";
+import { Back, DemoMark, ListingFacts, Outside } from "@/ui/kit";
 import { REPORT } from "@/ui/words";
 import { reportListing } from "./actions";
 
@@ -34,10 +35,10 @@ export default async function Opportunity(props: Props) {
       <ListingFacts listing={item} />
       <section className="leaving">
         <h2>Before you go</h2>
-        <p>Applying happens on <strong>{new URL(item.application_url).hostname}</strong>, which HerPages does not run. HerPages is not told whether you applied. A genuine organizer never needs your bank PIN, a one-time code or a payment to a private person.</p>
+        <p>Applying happens on <strong>{publicSite(item.application_url)?.hostname ?? "another website"}</strong>, which HerPages does not run. HerPages is not told whether you applied. A genuine organizer never needs your bank PIN, a one-time code or a payment to a private person.</p>
         <p className="buttons">
-          <a className="button" href={item.application_url} rel="noopener noreferrer nofollow">Continue to {new URL(item.application_url).hostname}</a>
-          <a className="button second" href={item.source_url} rel="noopener noreferrer nofollow">Read the source</a>
+          <Outside to={item.application_url}>{(host) => `Continue to ${host}`}</Outside>
+          <Outside to={item.source_url} kind="button second">{() => "Read the source"}</Outside>
         </p>
       </section>
         <ActionForm summary="Tell the editors something is wrong" action={reportListing.bind(null, item.id)}>

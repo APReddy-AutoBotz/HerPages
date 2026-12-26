@@ -32,16 +32,20 @@ test("each Page adds a leaf, and says so to someone who cannot see it", async ({
   await setUp(page);
   await expect(page.getByRole("img", { name: "Your plant, a pot ready for its first leaf" })).toBeVisible();
   await expect(page.getByText("Write your first Page and watch a leaf grow.")).toBeVisible();
-  const pictures = () => plant(page).locator("img").count();
-  const seedling = await pictures();
+  const leaves = plant(page).getByTestId("leaf");
+  await expect(leaves).toHaveCount(0);
   await writePage(page, "First salary", "A pressure cooker.");
   await button(page, "Back").click();
   await expect(page.getByRole("img", { name: "Your plant, with 1 leaf" })).toBeVisible();
-  expect(await pictures()).toBe(seedling + 1);
+  await expect(leaves).toHaveCount(1);
+  // The newest leaf wears its number and its name on a paper label, and the count stands on the glass.
+  await expect(page.getByRole("link", { name: "Newest, leaf 1: First salary" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "1 leaf. Open my plant" })).toBeVisible();
   await writePage(page, "The night train", "Shared a blanket.");
   await button(page, "Back").click();
   await expect(page.getByRole("img", { name: "Your plant, with 2 leaves" })).toBeVisible();
-  expect(await pictures()).toBe(seedling + 2);
+  await expect(leaves).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Newest, leaf 2: The night train" })).toBeVisible();
 });
 
 test("the plant stands still for someone who asked for less motion", async ({ page }) => {

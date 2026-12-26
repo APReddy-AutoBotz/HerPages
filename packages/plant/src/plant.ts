@@ -5,6 +5,8 @@
  *
  * The plants are photographs of scanned real ones, taken as they gained one leaf at a time
  * (see model/). A leaf's place depends only on its number, so a new one never moves an old one.
+ * Each stands on a table in front of a wall, in sun from the right, and has a picture of the
+ * shade it throws on that wall for every number of leaves.
  */
 import { SHAPES } from "./shapes.js";
 
@@ -14,14 +16,19 @@ type Four = readonly [number, number, number, number];
 export interface KindShape {
   /** Width of the photograph to its height. */
   shape: number;
+  /** How far down the photograph the wall behind the plant meets the table it stands on. */
+  line: number;
   /** Left, top, right and bottom of the pot. */
   pot: Four;
   /** Left, top, width and height of the picture of the pot with its shadow. */
   base: Four;
   /** How high the plant reaches with no leaf, one leaf, two leaves, … */
   tops: readonly number[];
-  /** What each leaf adds, and the middle of what can be seen of it, where its number goes. */
-  leaves: readonly { box: Four; tag: readonly [number, number] }[];
+  /**
+   * What each leaf adds, the middle of what can be seen of it, where its number goes, and how much room
+   * the leaf has around that point, as a part of the photograph's height.
+   */
+  leaves: readonly { box: Four; tag: readonly [number, number]; room: number }[];
 }
 
 export type PlantKind = keyof typeof SHAPES;
@@ -79,6 +86,12 @@ export function placePlant(kind: PlantKind, count: number, space: { width: numbe
   const width = height * shape, needs = Math.min(space.height, (pot[3] - reach + 0.015) * height + foot);
   return { left: (space.width - width) / 2, top: needs - foot - pot[3] * height, width, height, needs };
 }
+
+/** The picture of a plant's shade is this much wider than its photograph and ends at the same right edge, because the shade falls to the left. */
+export const SHADE_WIDER = 1.6;
+
+/** How far above the lower edge of its space the wall behind a placed plant meets the table. */
+export const tableLine = (kind: PlantKind, placed: Placed): number => placed.needs - placed.top - SHAPES[kind].line * placed.height;
 
 /** The leaf whose number is nearest to where she pressed, or null if she pressed beside the plant. */
 export function leafAt(kind: PlantKind, count: number, placed: Placed, x: number, y: number, reach = 44): number | null {

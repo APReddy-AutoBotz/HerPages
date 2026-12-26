@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ServiceError } from "@herpages/service-db";
-import Fastify, { LogController, type FastifyServerOptions } from "fastify";
+import Fastify, { LogController, type FastifyReply, type FastifyServerOptions } from "fastify";
 import { ApiError } from "./errors.js";
 import { Guard, type Services } from "./http.js";
 import { accountRoutes } from "./routes/account.js";
@@ -16,6 +16,21 @@ import { organizationRoutes } from "./routes/organizations.js";
 import { planRoutes } from "./routes/plans.js";
 import { privacyRoutes } from "./routes/privacy.js";
 import { safetyRoutes } from "./routes/safety.js";
+
+declare module "fastify" {
+  interface FastifyContextConfig {
+    /** Anyone may ask here, signed in or not. Every other address asks who is asking before it reads what was sent. */
+    open?: boolean;
+  }
+}
+
+/** On every answer, whoever gives it: the service, or the framework for an address it gives up on. */
+const ALWAYS = {
+  "x-content-type-options": "nosniff",
+  "cache-control": "no-store",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+} as const;
 
 export interface AppOptions {
   trustedProxies?: number;
@@ -34,17 +49,21 @@ export function buildApp(services: Services, options: AppOptions = {}) {
     bodyLimit: 64 * 1024,
     genReqId: () => randomUUID(),
     requestTimeout: 30_000,
+    // An address that is broken or far too long never reaches a route or a hook. Left to itself the framework
+    // would answer in its own words, repeat the address, and leave out every header below.
+    frameworkErrors: (_error, request, reply) => {
+      const refusal = new ApiError("VALIDATION_ERROR");
+      request.log.info({ method: request.method, route: "unknown", status: refusal.status });
+      void (reply as unknown as FastifyReply).headers({ "x-request-id": request.id, ...ALWAYS }).status(refusal.status)
+        .send({ code: refusal.code, message: refusal.message, request_id: request.id });
+    },
   });
   const guard = new Guard(services);
 
   app.addHook("onRequest", async (request, reply) => {
-    reply.headers({
-      "x-request-id": request.id,
-      "x-content-type-options": "nosniff",
-      "cache-control": "no-store",
-      "strict-transport-security": "max-age=31536000; includeSubDomains",
-      "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
-    });
+    reply.headers({ "x-request-id": request.id, ...ALWAYS });
+    // Who is asking comes before what was sent: without a sign-in nothing is read, compared or counted.
+    if (!request.is404 && request.routeOptions.config.open !== true) await guard.verified(request);
   });
 
   // Enough to run the service, nothing about the person: no address, id, header or body.

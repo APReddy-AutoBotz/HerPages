@@ -80,9 +80,12 @@ export const en = {
   plant: {
     title: "My plant",
     label: (leaves: number, flowers: number) => (leaves === 0 ? "Your plant, a pot ready for its first leaf" : `Your plant, with ${leavesAndFlowers(leaves, flowers)}`),
-    count: leavesAndFlowers,
+    count: leavesAndFlowers, leavesWord: (leaves: number) => (leaves === 1 ? "leaf" : "leaves"),
+    /** What the count on Today is called. It begins with what is written there, in that order. */
+    opens: (leaves: number, flowers: number) => `${leaves === 1 ? "1 leaf" : `${leaves} leaves`}${flowers === 0 ? "" : flowers === 1 ? ", 1 flower" : `, ${flowers} flowers`}. Open my plant`,
     none: "Write your first Page and watch a leaf grow.",
     newest: (n: number, name: string) => `Newest, leaf ${n}: ${name}`,
+    named: (n: number, name: string) => `Leaf ${n}: ${name}`,
     press: "Press a leaf to see what it stands for.",
     leaf: (n: number) => `Leaf ${n}`,
     kinds: { page: "Page", step: "Step done", milestone: "Milestone", goal: "Goal reached" },

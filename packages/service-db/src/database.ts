@@ -120,8 +120,9 @@ export class ServiceDatabase {
     return this.#run("hp_billing", null, work);
   }
 
+  /** Closing twice is the same as closing once. */
   async close(): Promise<void> {
-    await this.#pool.end();
+    if (!this.#pool.ending) await this.#pool.end();
   }
 
   async #run<T>(role: Role, principalId: string | null, work: (q: Query) => Promise<T>, deviceId?: string): Promise<T> {

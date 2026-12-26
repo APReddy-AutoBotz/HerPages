@@ -10,6 +10,7 @@ test("anyone can read the public pages without an account, a cookie or an error"
   for (const path of ["/", "/opportunities", "/help", "/privacy"]) {
     const response = await page.goto(path);
     expect(response!.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(response!.headers()["x-frame-options"]).toBe("DENY");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectUsable(page);
   }
@@ -39,6 +40,27 @@ test("a listing says plainly what is invented, what is unknown and where applyin
   await expect(page.getByText("35 and older")).toBeVisible();
   await expect(page.getByRole("link", { name: /Continue to .*example/ })).toHaveAttribute("rel", /noopener/);
   await expectUsable(page);
+});
+
+test("the website's own files carry its protections, and ways of asking that nobody needs are refused", async ({ request }) => {
+  const file = /\/_next\/static\/[^"\\]+\.js/.exec(await (await request.get("/")).text())![0];
+  const sent = await request.get(file);
+  expect(sent.status()).toBe(200);
+  expect(sent.headers()).toMatchObject({ "x-content-type-options": "nosniff", "strict-transport-security": "max-age=31536000; includeSubDomains" });
+  const asked = [
+    ["OPTIONS", file, "GET, HEAD"], ["POST", file, "GET, HEAD"], ["DELETE", file, "GET, HEAD"], ["PUT", "/icon.png", "GET, HEAD"],
+    ["OPTIONS", "/", "GET, HEAD, POST"], ["PUT", "/opportunities", "GET, HEAD, POST"], ["DELETE", "/work", "GET, HEAD, POST"], ["PATCH", "/work/sign-in", "GET, HEAD, POST"],
+  ] as const;
+  for (const [method, path, allow] of asked) {
+    const refused = await request.fetch(path, { method });
+    expect(refused.status(), `${method} ${path}`).toBe(405);
+    expect(refused.headers().allow, `${method} ${path}`).toBe(allow);
+  }
+  // TRACE asks a server to send the request back. The framework cannot even read one and fails on its own,
+  // before this website's code runs. What matters is that nothing that was sent comes back.
+  const traced = await request.fetch("/", { method: "TRACE", headers: { "x-made-up": "canary-4471" } });
+  expect(traced.status()).toBeGreaterThanOrEqual(400);
+  expect(await traced.text()).not.toContain("canary-4471");
 });
 
 test("something that is not there, or is not public, is simply not there", async ({ page }) => {

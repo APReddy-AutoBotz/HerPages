@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { te } from "../src/copy/te.ts";
-import { adb, APP, gone, launch, OUT, screen, see, shell, shot, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
+import { adb, APP, gone, launch, OUT, screen, see, shell, shot, show, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
 
 const apk = process.argv[2];
 const CANARY = "canary9f3a";
@@ -23,6 +23,7 @@ async function step(title, work) {
     results.push({ title, ok: false, error: String(error) });
     console.error(`FAIL ${title}\n${error?.stack ?? error}`);
     shot(`fail-${title}`);
+    show(`fail-${title}`);
     process.exitCode = 1;
     // Nothing works without a notebook. Later steps start again from the first screen, so
     // one run shows every problem there is.
@@ -350,6 +351,8 @@ try {
 } catch {
   process.exitCode = 1;
 } finally {
+  // How it looks on this phone, for whoever reads the run.
+  show("welcome", "today", "page", "plant", "locked", "opening-1", "grown", "my-pages", "telugu");
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
   try {
     writeFileSync(`${OUT}/logcat.txt`, execFileSync("adb", ["logcat", "-d", "-t", "3000"], { maxBuffer: 64 * 1024 * 1024 }));

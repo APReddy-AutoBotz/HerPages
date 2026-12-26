@@ -34,7 +34,8 @@ const commands: Record<string, (args: string[]) => Promise<unknown>> = {
 };
 
 const [name = "", ...args] = process.argv.slice(2).filter((arg) => arg !== "--");
-const command = commands[name];
+// Only a name from the list above: "constructor" is a property of every object, and no command.
+const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
 try {
   if (!command) throw new PleaseFix(`pnpm project:setup, pnpm project:check, pnpm project:try, pnpm project:phone, or ${HOW}`);
   await command(args);

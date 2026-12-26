@@ -122,7 +122,7 @@ test("a goal gets steps, a pause and a finish", async ({ page }) => {
 test("every leaf on her plant says what it stands for and opens it", async ({ page }) => {
   await openSample(page, /forty-four/);
   await expect(page.getByRole("img", { name: "Your plant, with 10 leaves and 2 flowers" }).filter({ visible: true })).toBeVisible();
-  await link(page, /10 leaves and 2 flowers/).click();
+  await link(page, /10 leaves, 2 flowers/).click();
   const list = page.getByRole("link").filter({ visible: true });
   await expect(list.filter({ hasText: /^10/ })).toContainText("The list");
   await expect(list.filter({ hasText: "Swam the whole length" })).toContainText("Milestone");
@@ -138,7 +138,7 @@ test("every leaf on her plant says what it stands for and opens it", async ({ pa
 
 test("what she says matters chooses her plant and nothing else", async ({ page }) => {
   await setUp(page);
-  const pot = () => page.getByTestId("plant").filter({ visible: true }).first().locator("img").first().getAttribute("src");
+  const pot = () => page.getByTestId("plant").filter({ visible: true }).first().getByTestId("pot").locator("img").getAttribute("src");
   const before = await pot();
   await tab(page, "You").click();
   await link(page, "My plant").click();
@@ -325,7 +325,7 @@ test("the largest text and simple navigation still fit a small phone", async ({ 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
   await tab(page, "Today").click();
-  await link(page, /9 leaves and 3 flowers/).click();
+  await link(page, /9 leaves, 3 flowers/).click();
   await expect(page.getByRole("heading", { name: "My plant" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

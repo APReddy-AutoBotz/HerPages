@@ -1,17 +1,18 @@
+import { roomOf } from "@herpages/design-tokens";
 import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "@/copy";
 import { chapterLabel, CHAPTERS } from "@/features/personas";
-import { skyOf, useTheme, type ChapterId } from "@/theme/theme";
+import { useTheme, type ChapterId } from "@/theme/theme";
 import { Icon } from "./icon";
 import { Txt } from "./kit";
 
-/** The two colours of a chapter: its sky, and what can be pressed. */
+/** The two colours of a chapter's room: its wall, and the sun that falls across it from the right. */
 export function Swatch({ chapter, size }: { chapter: ChapterId | null; size: number }) {
   const { dark } = useTheme();
-  const { sky, action } = skyOf(chapter, dark);
+  const { wall, light } = roomOf(chapter, dark);
   return (
-    <View aria-hidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: sky, overflow: "hidden" }}>
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: size / 2, backgroundColor: action }} />
+    <View aria-hidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: wall, overflow: "hidden" }}>
+      <View style={{ position: "absolute", left: size * 0.34, top: -size * 0.3, width: size * 0.34, height: size * 1.6, backgroundColor: light, transform: [{ rotate: "42deg" }] }} />
     </View>
   );
 }

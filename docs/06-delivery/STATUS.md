@@ -271,11 +271,50 @@ Limits that must stay visible: nothing can be bought, there are no prices, and n
 
 **Requirements:** FR-005, FR-023, FR-059. **Task:** HP-005 and HP-010, appearance only. **Screens:** all.
 
-The owner asked for a better interface than the first build, then for more richness and motion, and then for something clean that everybody understands at once. The first pass had chapter covers and the edges of her Pages. The second put live marbled paper behind them; the owner found it confusing and it was never merged. What stands now is one plain colour for each chapter, white cards, one clear button on a screen, and one plant. The first plant was modelled; the owner then asked for a real one with a name or number on every leaf, and for a design that women relate to their own goals. So the plants are now scans of real ones, photographed leaf by leaf, and each leaf has the number and name of a Page or a finished step. The rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md) and the technical choice is ADR-025. It covers every phone screen, the public website, the workspace and the app icon. Names of screens and buttons stayed as they were, so the existing journeys test the new look. The demo sentence at the top is shorter and still says that the tab is a demo or the person is invented.
+The owner asked for a better interface than the first build, then for more richness and motion, and then for something clean that everybody understands at once. The first pass had chapter covers and the edges of her Pages. The second put live marbled paper behind them; the owner found it confusing and it was never merged. What stood on that day was one plain colour for each chapter, white cards, one clear button on a screen, and one plant; the colours and the cards were replaced by the room a day later (next section), and the plant stayed. The first plant was modelled; the owner then asked for a real one with a name or number on every leaf, and for a design that women relate to their own goals. So the plants are now scans of real ones, photographed leaf by leaf, and each leaf has the number and name of a Page or a finished step. The rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md) and the technical choice is ADR-025. It covers every phone screen, the public website, the workspace and the app icon. Names of screens and buttons stayed as they were, so the existing journeys test the new look. The demo sentence at the top is shorter and still says that the tab is a demo or the person is invented.
 
 New for her: the screen My plant, where every leaf is named, dated and opens what she did; the question "What matters most to you now?" in the set-up, which can be left open and changed, and which chooses her plant; the same choice for a goal, which grows its own plant from its steps. The notebook's second version stores what a goal is about and when it was reached. All of it stays on the phone. [Real trees](../01-product/REAL_TREES.md) for remarkable milestones are a plan with a flag that is off. The app says nothing about them.
 
 **Checked:** contrast of every chapter in light and dark by a test, that a leaf never moves or changes its number when more are added by a test, that every leaf has its picture and that numbers do not cover each other by a test, automated accessibility checks on the main screens in light and dark, the largest text at 320 pixels wide, that the plant is at rest within five seconds and stands still with reduced motion, and a look at every main screen. **Not checked:** a physical phone, how smooth it is on an inexpensive one, TalkBack or VoiceOver with a person, and what women of different ages think of it.
+
+## The room, 2026-12-26
+
+**Requirements:** FR-005, FR-023, FR-059. **Task:** HP-005 and HP-010, appearance only. **Screens:** all, and the website. **Decision:** ADR-030.
+
+The owner looked at the clean look again and found it basic, sent two sets of glass widgets to be surpassed, and found the numbered discs on the leaves not good to look at. The look is now one place: her room. Every chapter paints its wall in a deep colour, the sun falls on it through a window, her plant stands on a table in that sun, glass carries what she presses most and paper what she reads. Today, My plant, a goal, the welcome and the lock screen are the room itself; every other screen is a wall-coloured head over one sheet of paper. The website's first page is the same room and its other pages have the wall on top and paper below. A drop of water holds each leaf's number when her Pages open, then dries; the newest or the pressed leaf carries a paper label. The rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md). Names of screens and buttons stayed as they were, so the existing journeys test the new look.
+
+**Checked:** every pair of colours of the eleven rooms by day and by night (190 pairs in `tokens.json`, and the theme tests), that the sun never lies behind words, 27 journeys of the demo and 21 of the connected app in a browser, 16 website journeys, automated accessibility checks in light and dark on the app's main screens and the website's public pages, the largest text and a 320-pixel screen, that everything is at rest within five seconds and still with reduced motion, and a look at every main screen in each state. **Not checked:** a physical phone, how smooth the glass is on an inexpensive one, a screen reader with a person, and what women of different ages think of it. **Open with the owner:** whether the drops should stay on the leaves all the time.
+
+## Security round, 2026-12-26
+
+**Requirements:** FR-055, NFR-09, NFR-18. **Task:** HP-023. Everything here ran against this repository and a service started on the same computer with invented people. Nothing was pointed at anybody else's computer.
+
+**What was run**
+
+- **Hostile requests against the real API and PostgreSQL** (Schemathesis 4.36, from the API contract): about 230,000 requests in three rounds, without a sign-in and with every staff role at once. Only the open addresses answered a request without a sign-in, and no request made the service fail. Who may read whose records is not something this tool can judge; the database tests and the API's own tests do that.
+- **A tool that looks for ways into the database through a web address** (sqlmap 1.10 on the public list, on a form and on the header that marks a repeated request): nothing. Its one claim was the rule that a person may have three organizations waiting at a time; the same values sent by hand were treated as plain text.
+- **A scan of the public website** (Wapiti 3.3, 26 pages, before and after the repairs).
+- **The code read by rule sets** (Semgrep 1.190 with about 2,000 rules over 519 files, njsscan), **the history searched for keys and passwords** (gitleaks over every commit: none), and **the build instructions checked** (zizmor, actionlint).
+- **Supabase's own checks for a database** (splinter) on the migrations: every security check passes. Checked separately: all 59 tables have row-level security, nothing in schema `hp` can be used by the public role, and each of the 214 functions that act with more rights than their caller has a fixed search path.
+- **The phone app's settings read through**: no backup of the app's files, no permission nobody planned, an encrypted store, no screenshots of the recovery words, no link from outside opens a screen.
+
+**What it found, all repaired and covered by tests**
+
+- The API read what was sent, and which features are switched on, before it asked who was calling. A stranger could learn which features are on and how the service answers a broken or very large body. It now asks who is calling first, everywhere except the few addresses that are open to all (the public list, the notices, the two health addresses).
+- An address that was broken or far too long was answered by the framework itself: without the protective headers, and with the address repeated in the answer. It is now refused like everything else.
+- The website's own program files were sent without the header that stops a browser from guessing their type, and a way of asking that nobody needs (`OPTIONS`, `PUT`, `DELETE`, `PATCH`) made the server fail instead of refusing. Both are repaired, and `X-Frame-Options` is sent for browsers that only know the older way of forbidding frames.
+- A link that leaves the website is only a link when its address is a public `https` site. The database already guaranteed that; the website now checks it too.
+- Two references that are emptied when a saved state of a backup or a notice goes had no index, so erasing would have become slower with every person (`20261226000600_cleaning_up_after_a_parent.sql`). A test now refuses such a reference without one.
+- The encryption of single fields states the length of its check value instead of relying on the default. A weekly check could run twice at once. A test left a database server running after every run.
+
+**Looked at and left as it is**
+
+- The API answers "not found" where a stricter reading would say "not allowed this way". It gives nothing away.
+- In about thirty places the API refuses values that the contract would allow, such as control characters in a name or a number beyond what a database can hold. That is the safe direction; the contract can be made as strict as the service later.
+- `TRACE` makes the website's framework fail before the website's own code runs. Nothing that was sent comes back. The host in front should refuse it, and it must write `X-Forwarded-Host` itself: both are in [the hosting notes](../../supabase/README.md#hosting).
+- Three tables have two reading rules each, which costs a little speed and no safety.
+
+NOT RUN: a scan of the signed-in part of the website, a scan of the container images and of the built Android and iPhone apps, anything against a hosted service, and a test by somebody from outside. The outside test stays a condition for a release.
 
 ## HP-002
 

@@ -88,9 +88,11 @@ export const te: InTelugu<Omit<Copy, (typeof STILL_ENGLISH)[number]>> = {
   plant: {
     title: "నా మొక్క",
     label: (leaves, flowers) => (leaves === 0 ? "మీ మొక్క. మొదటి ఆకు కోసం కుండీ సిద్ధంగా ఉంది" : `మీ మొక్క: ${leavesAndFlowers(leaves, flowers)}`),
-    count: leavesAndFlowers,
+    count: leavesAndFlowers, leavesWord: (leaves) => (leaves === 1 ? "ఆకు" : "ఆకులు"),
+    opens: (leaves, flowers) => `${leavesAndFlowers(leaves, flowers)}. నా మొక్కను తెరవండి`,
     none: "మీ మొదటి పేజీ రాయండి, ఒక ఆకు పుట్టడం చూడండి.",
     newest: (n, name) => `కొత్తది, ఆకు ${n}: ${name}`,
+    named: (n, name) => `ఆకు ${n}: ${name}`,
     press: "ఏ ఆకు దేనికి గుర్తో చూడటానికి దాన్ని నొక్కండి.",
     leaf: (n) => `ఆకు ${n}`,
     kinds: { page: "పేజీ", step: "పూర్తయిన అడుగు", milestone: "మైలురాయి", goal: "చేరుకున్న లక్ష్యం" },

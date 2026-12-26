@@ -77,6 +77,15 @@ describe("the database is closed unless something was opened on purpose", () => 
     expect(perRecord).toEqual([["applications.partner_applications", ["hp.partner_may_read("]]]);
   });
 
+  it("finds what points to a row that is erased without reading whole tables", async () => {
+    // A reference that is emptied or removed with its parent is one whose parent is expected to go.
+    const { rows } = await db.admin.query(
+      `select c.conrelid::regclass::text as child, c.conname as reference from pg_constraint c
+       where c.contype = 'f' and c.connamespace = 'hp'::regnamespace and c.confdeltype in ('c', 'n')
+         and not exists (select from pg_index i where i.indrelid = c.conrelid and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] = c.conkey)`);
+    expect(rows).toEqual([]);
+  });
+
   it("does not let the API's login act as the assurance provider, an operator or the worker", async () => {
     await expect(db.api.asAssuranceAdapter((q) => q.rows("select 1"))).rejects.toMatchObject(denied);
     await expect(db.api.asOperator((q) => q.rows("select 1"))).rejects.toMatchObject(denied);
