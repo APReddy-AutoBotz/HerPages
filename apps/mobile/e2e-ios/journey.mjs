@@ -16,6 +16,8 @@ const EMAIL = `asha-iphone-${Date.now()}@example.com`;
 const CANARY = "canary77aa";
 mkdirSync(OUT, { recursive: true });
 
+/** Every picture a flow was asked to take, and those already in the log. */
+const pictures = new Set(), shown = new Set();
 const run = (tool, ...args) => execFileSync(tool, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const simctl = (...args) => run("xcrun", "simctl", ...args);
 const ask = async (path) => {
@@ -38,17 +40,30 @@ const write = (label, text) => [...go(label), { inputText: text }, { pressKey: "
 /** Return begins a new line here, and digits have no return key. Pulling the page puts the keyboard away, slowly enough to count as pulling. */
 const PULL = { swipe: { start: "50%,40%", end: "50%,25%", duration: 500 } };
 /**
- * The phone itself asks for its passcode before the app may open the notebook, on a sheet of its own that takes no
- * text from a test. So a finger presses one letter in the middle of the keyboard and then the return key in its
- * lower right corner. The simulator takes any passcode that is not empty.
+ * The phone itself asks who is holding it before the app may open the notebook. The simulator has a face of its own
+ * for that: it is enrolled once, and shown when the phone asks, the way Simulator's own menu does it.
+ */
+const notify = (...args) => simctl("spawn", PHONE, "notifyutil", ...args);
+const enrolFace = () => { notify("-s", "com.apple.BiometricKit.enrollmentChanged", "1"); notify("-p", "com.apple.BiometricKit.enrollmentChanged"); };
+const showFace = () => notify("-p", "com.apple.BiometricKit_Sim.pearl.match");
+/** The first time, the phone asks whether the app may use the face at all. */
+const ALLOW = { runFlow: { when: { visible: "Allow|OK" }, commands: [{ tapOn: { text: "Allow|OK" } }] } };
+/**
+ * If the phone asks for its passcode instead, on a sheet of its own that takes no text from a test, a finger presses
+ * a letter in the middle of the keyboard three times and then the return key in its lower right corner. The
+ * simulator takes any passcode that is not empty.
  */
 const PASSCODE = [
-  { waitForAnimationToEnd: { timeout: 5000 } },
-  { runFlow: { when: { notVisible: "Hello, Asha" }, commands: [{ tapOn: { point: "50%,76%" } }, { tapOn: { point: "87%,89%" } }] } },
+  { extendedWaitUntil: { visible: "Hello, Asha", timeout: 15_000, optional: true } },
+  { runFlow: { when: { notVisible: "Hello, Asha" }, commands: [picture_("passcode"), { tapOn: { point: "50%,76%" } }, { tapOn: { point: "50%,76%" } }, { tapOn: { point: "50%,76%" } }, picture_("passcode-typed"), { tapOn: { point: "87%,89%" } }] } },
 ];
 const writeAndPull = (label, text) => [...go(label), { inputText: text }, PULL];
 // Maestro keeps pictures in a folder of its own choosing and refuses any other.
-const picture = (name) => ({ takeScreenshot: name });
+function picture_(name) {
+  pictures.add(name);
+  return { takeScreenshot: name };
+}
+const picture = picture_;
 
 /** Runs one flow. JSON is YAML too, so no library is needed to write it. */
 function finger(name, steps, launch) {
@@ -87,6 +102,7 @@ function whatIsOnTheScreen() {
 }
 /** Small copies in the log: whoever reads the run may not be able to open its files. */
 function show(name) {
+  shown.add(name);
   const taken = join(OUT, `${name}.png`);
   if (!statSync(taken, { throwIfNoEntry: false })) {
     const kept = [...filesIn(OUT)].find((path) => basename(path) === `${name}.png`);
@@ -130,6 +146,7 @@ async function step(title, work) {
 
 try {
   simctl("install", PHONE, app);
+  enrolFace();
 
   await step("shows the welcome, Telugu and the help numbers", () => {
     finger("welcome", [
@@ -152,7 +169,10 @@ try {
   });
 
   await step("is locked after a restart and opens the same Page", () => {
-    finger("restart", [see("Your Pages are locked", 60), tap("Unlock"), ...PASSCODE, see("Hello, Asha", 60), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), tap("Back")], true);
+    finger("restart", [see("Your Pages are locked", 60), tap("Unlock"), { waitForAnimationToEnd: { timeout: 3000 } }, ALLOW, picture("asked")], true);
+    show("asked");
+    showFace();
+    finger("unlocked", [...PASSCODE, see("Hello, Asha", 60), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), tap("Back")]);
     nothingReadable([CANARY, "Night train"]);
   });
 
@@ -210,6 +230,8 @@ try {
 } catch (error) {
   console.error(`FAIL after ${results.length} steps\n${error?.stack ?? error}`);
   for (const file of readdirSync(OUT).filter((name) => /^failed-.*\.png$/.test(name))) show(file.replace(/\.png$/, ""));
+  // What the flows saw on the way, where they got that far.
+  for (const name of pictures) if (!shown.has(name)) try { show(name); } catch { /* not taken */ }
   process.exitCode = 1;
 } finally {
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
