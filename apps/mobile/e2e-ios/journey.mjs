@@ -37,6 +37,8 @@ const below = (wanted, other) => ({ tapOn: { text: pattern(wanted), below: { tex
 const write = (label, text) => [...go(label), { inputText: text }, { pressKey: "Enter" }];
 /** Return begins a new line here, and digits have no return key. Pulling the page puts the keyboard away, slowly enough to count as pulling. */
 const PULL = { swipe: { start: "50%,40%", end: "50%,25%", duration: 500 } };
+/** The phone itself asks for its passcode before the app may open the notebook. The simulator takes any that is not empty. */
+const PASSCODE = [{ waitForAnimationToEnd: { timeout: 5000 } }, { inputText: "1234" }, { pressKey: "Enter" }];
 const writeAndPull = (label, text) => [...go(label), { inputText: text }, PULL];
 // Maestro keeps pictures in a folder of its own choosing and refuses any other.
 const picture = (name) => ({ takeScreenshot: name });
@@ -120,7 +122,7 @@ try {
   });
 
   await step("is locked after a restart and opens the same Page", () => {
-    finger("restart", [see("Your Pages are locked", 60), tap("Unlock"), see("Hello, Asha", 60), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), tap("Back")], true);
+    finger("restart", [see("Your Pages are locked", 60), tap("Unlock"), ...PASSCODE, see("Hello, Asha", 60), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), tap("Back")], true);
     nothingReadable([CANARY, "Night train"]);
   });
 
