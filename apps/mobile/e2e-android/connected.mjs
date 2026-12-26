@@ -208,6 +208,7 @@ try {
   await step("deletes the account and keeps the Pages", async () => {
     await tap("Account and backup");
     await tap("Delete my account");
+    await type("Type DELETE to confirm", "DELETE");
     await confirm("Delete my account");
     await see("Your email", { timeout: 40_000 });
     await tap("Back");
