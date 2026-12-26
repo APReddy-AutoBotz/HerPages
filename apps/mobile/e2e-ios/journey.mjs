@@ -37,8 +37,15 @@ const below = (wanted, other) => ({ tapOn: { text: pattern(wanted), below: { tex
 const write = (label, text) => [...go(label), { inputText: text }, { pressKey: "Enter" }];
 /** Return begins a new line here, and digits have no return key. Pulling the page puts the keyboard away, slowly enough to count as pulling. */
 const PULL = { swipe: { start: "50%,40%", end: "50%,25%", duration: 500 } };
-/** The phone itself asks for its passcode before the app may open the notebook. The simulator takes any that is not empty. */
-const PASSCODE = [{ waitForAnimationToEnd: { timeout: 5000 } }, { inputText: "1234" }, { pressKey: "Enter" }];
+/**
+ * The phone itself asks for its passcode before the app may open the notebook, on a sheet of its own that takes no
+ * text from a test. So a finger presses one letter in the middle of the keyboard and then the return key in its
+ * lower right corner. The simulator takes any passcode that is not empty.
+ */
+const PASSCODE = [
+  { waitForAnimationToEnd: { timeout: 5000 } },
+  { runFlow: { when: { notVisible: "Hello, Asha" }, commands: [{ tapOn: { point: "50%,76%" } }, { tapOn: { point: "87%,88.5%" } }] } },
+];
 const writeAndPull = (label, text) => [...go(label), { inputText: text }, PULL];
 // Maestro keeps pictures in a folder of its own choosing and refuses any other.
 const picture = (name) => ({ takeScreenshot: name });
