@@ -136,7 +136,7 @@ test("a listing goes from an organization's draft to the public list only throug
   const publicPage = listing.replace("/work/listings", "/opportunities");
   await visitor.goto(publicPage);
   await expect(visitor.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  await expect(visitor.getByText("31 March 2031 at 11:59 pm (Kolkata time)")).toBeVisible();
+  await expect(visitor.getByText("31 March 2031 at 11:59 pm (India time)")).toBeVisible();
 
   // A reader reports it and the editor sees that first.
   await visitor.getByText("Tell the editors something is wrong").click();
