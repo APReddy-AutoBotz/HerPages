@@ -28,7 +28,7 @@ export default async function Editorial() {
       <h1>Editors&apos; desk</h1>
       {queue ? (
         <>
-          <p><Link className="button second" href="/work/editorial/new">Add a listing you found</Link></p>
+          <p className="buttons"><Link className="button second" href="/work/editorial/new">Add a listing you found</Link> <Link className="button second" href="/work/editorial/activities">Activities</Link></p>
           {groups.map(({ title, items, empty }) => items.length === 0 && empty === null ? null : (
             <section key={title}>
               <h2>{title}</h2>

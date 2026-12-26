@@ -126,6 +126,58 @@ export async function decideListing(id: string, revision: number, _: FormState, 
   return { done: "Your decision is saved." };
 }
 
+// -------------------------------------------------------------- activities
+function readActivity(form: FormData): { activity: object } | { refused: FormState } {
+  const themes = form.getAll("themes").map(String);
+  if (themes.length < 1 || themes.length > 4) return { refused: { problem: "Choose one to four things it is about." } };
+  const steps = text(form, "steps").split("\n").map((step) => step.trim()).filter(Boolean);
+  if (steps.length < 1 || steps.length > 8) return { refused: { problem: "Write one to eight steps, each on its own line." } };
+  const [youngest, oldest] = [number(form, "min_age"), number(form, "max_age")];
+  if (youngest !== null && oldest !== null && youngest > oldest) return { refused: { problem: "The youngest age is higher than the oldest age." } };
+  return {
+    activity: {
+      title: text(form, "title"), purpose: text(form, "purpose"), themes, min_age: youngest, max_age: oldest, minutes: number(form, "minutes"), materials: text(form, "materials"),
+      steps, adaptations: text(form, "adaptations"), safety: text(form, "safety") || null, source: text(form, "source"),
+    },
+  };
+}
+const activityPath = (id: string) => `/v1/editorial/activities/${at(id)}`;
+
+export async function createActivity(_: FormState, form: FormData): Promise<FormState> {
+  const read = readActivity(form);
+  if ("refused" in read) return read.refused;
+  const result = await send<{ id: string }>("/v1/editorial/activities", form, read.activity);
+  if ("refused" in result) return result.refused;
+  redirect(`/work/editorial/activities/${result.answer.id}`);
+}
+
+export async function changeActivity(id: string, revision: number, _: FormState, form: FormData): Promise<FormState> {
+  const read = readActivity(form);
+  if ("refused" in read) return read.refused;
+  const result = await send(activityPath(id), form, { expected_revision: revision, activity: read.activity }, "PUT");
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/editorial/activities/${id}`);
+  return { done: "Saved." };
+}
+
+export async function submitActivity(id: string, revision: number, _: FormState, form: FormData): Promise<FormState> {
+  const result = await send(`${activityPath(id)}/submit`, form, { expected_revision: revision });
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/editorial/activities/${id}`);
+  return { done: "Sent." };
+}
+
+export async function decideActivity(id: string, revision: number, _: FormState, form: FormData): Promise<FormState> {
+  const decision = text(form, "decision");
+  if ((decision === "published" || decision === "rechecked") && ["steps", "safe", "adapt", "words"].some((check) => form.get(`check_${check}`) !== "yes")) {
+    return { problem: "Tick every check first. If one of them fails, send it back." };
+  }
+  const result = await send(`${activityPath(id)}/decide`, form, { expected_revision: revision, decision, reason: text(form, "reason") });
+  if ("refused" in result) return result.refused;
+  revalidatePath(`/work/editorial/activities/${id}`);
+  return { done: "Your decision is saved." };
+}
+
 // ---------------------------------------------------------------- programs
 export async function createProgram(org: string, _: FormState, form: FormData): Promise<FormState> {
   const result = await send<{ id: string }>(`/v1/organizations/${at(org)}/programs`, form, {

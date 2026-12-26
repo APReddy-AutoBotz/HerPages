@@ -1,4 +1,4 @@
-import { DEMO_ACTIVITIES, listingState, suggestActivities } from "@herpages/catalog";
+import { listingState, suggestActivities } from "@herpages/catalog";
 import { addDays, civilDateOf, occurrences, type QuietHours } from "@herpages/domain";
 import { kindOf, plantsOf } from "@herpages/plant";
 import { useRouter } from "expo-router";
@@ -9,6 +9,7 @@ import { chapterLabel, suggestedChapter } from "@/features/personas";
 import { NO_QUIET_HOURS } from "@/features/quiet-hours";
 import { flowersIn, growthName } from "@/features/growth";
 import { ActivityRow } from "@/features/activity-row";
+import { useActivities } from "@/online/activities";
 import { useListings } from "@/online/listings";
 import { useTheme } from "@/theme/theme";
 import { Button, Card, CheckRow, Group, Loading, RowLink, Screen, Txt } from "@/ui/kit";
@@ -27,6 +28,7 @@ export default function Today() {
   const today = civilDateOf(now);
   const yesterday = addDays(today, -1);
   const { listings } = useListings();
+  const { activities } = useActivities();
 
   const data = useVaultData(async (store) => {
     const quiet = (await store.getSetting<QuietHours>("quiet_hours")) ?? NO_QUIET_HOURS;
@@ -39,7 +41,8 @@ export default function Today() {
       due: routines
         .flatMap((routine) => occurrences(routine.rule, quiet, yesterday, 2).filter((o) => o.date === today).map((occurrence) => ({ routine, occurrence })))
         .sort((a, b) => a.occurrence.time.localeCompare(b.occurrence.time)),
-      activity: suggestActivities(DEMO_ACTIVITIES, { interests: await store.getInterests(), age }, await store.getActivityChoices())[0] ?? null,
+      interests: await store.getInterests(),
+      choices: await store.getActivityChoices(),
       saved,
       latest: await store.listPages({ limit: 1 }),
       grown: await store.listGrowth(),
@@ -53,8 +56,9 @@ export default function Today() {
       <Txt variant="hersGreeting">{t.hello(profile.name)}</Txt>
     </>
   );
-  if (!data) return <Screen tab head={words}><Loading /></Screen>;
+  if (!data || !activities) return <Screen tab head={words}><Loading /></Screen>;
   const latest = data.latest[0];
+  const suggested = suggestActivities(activities, { interests: data.interests, age }, data.choices)[0];
   const { grown } = data, flowers = flowersIn(grown), newest = grown.at(-1);
   const plant = plantsOf(kindOf(preferences.matters), grown.map((one) => ({ ...one, title: growthName(one) }))).at(-1)!;
   const label = copy.plant.label(grown.length, flowers);
@@ -143,8 +147,8 @@ export default function Today() {
       ) : null}
 
       <Group title={t.activity}>
-        {data.activity ? (
-          <ActivityRow activity={data.activity.activity} reason={data.activity.reason} onPress={() => router.push(`/activity/${data.activity?.activity.id}`)} />
+        {suggested ? (
+          <ActivityRow activity={suggested.activity} reason={suggested.reason} onPress={() => router.push(`/activity/${suggested.activity.id}`)} />
         ) : <Txt tone="mutedText" style={{ paddingVertical: 12 }}>{t.activityNone}</Txt>}
       </Group>
 

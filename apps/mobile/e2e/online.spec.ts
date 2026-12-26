@@ -179,7 +179,7 @@ test("the published list is read without saying who she is, also later without a
   await expect(course).toBeVisible();
   await expect(page.getByText(/without telling it who you are/)).toBeVisible();
   await noAccessibilityFaults(page);
-  for (const request of sent.filter((r) => r.includes(":4191"))) expect(request).toMatch(/\/v1\/catalog\/opportunities(\?\S*)? $/);
+  for (const request of sent.filter((r) => r.includes(":4191"))) expect(request).toMatch(/\/v1\/catalog\/(opportunities(\?\S*)?|activities) $/);
   await course.click();
   await expect(page.getByText("Anyone curious. No telescope needed.").filter({ visible: true }).first()).toBeVisible();
   await noAccessibilityFaults(page);
@@ -565,4 +565,24 @@ test("one person pays for another's place and learns only that it is used", asyn
   await expect(hers.getByText("Room for backups: 1 GB")).toBeVisible();
   await look(payer);
   await expect(payer.getByText("Not used by anybody")).toBeVisible();
+});
+
+test("reviewed activities take the place of the ones the app came with, also offline", async ({ page, context }) => {
+  const title = unique("Made-up cloud watching");
+  await ask(named("/activity", { title }));
+  const sent = everythingSent(page);
+  await setUp(page);
+  await tab(page, "Discover").click();
+  await page.getByRole("radio", { name: "Activities" }).or(button(page, "Activities")).first().click();
+  await expect(link(page, new RegExp(title))).toBeVisible();
+  await expect(page.getByText("Draw a map of a place you know well")).toHaveCount(0);
+  for (const request of sent.filter((r) => r.includes("/activities"))) expect(request).toMatch(/\/v1\/catalog\/activities $/);
+  await context.route(/:4191/, (route) => route.abort());
+  await link(page, new RegExp(title)).click();
+  await expect(page.getByText(/^A HerPages editor checked it on /)).toBeVisible();
+  await expect(page.getByText("No editor has reviewed it yet", { exact: false })).toHaveCount(0);
+  await noAccessibilityFaults(page);
+  await button(page, "I did this").click();
+  await button(page, "Write about it").click();
+  await expect(box(page, "Title")).toHaveValue(title);
 });

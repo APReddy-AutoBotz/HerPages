@@ -10,7 +10,7 @@
 | Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service, phone package and phone screens; the screens are hidden until the app has a service address; no storage connected, switched off | 21 journeys with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
 | Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks, Android 14 emulator run; physical phone NOT RUN | No | No |
 | Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
-| Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings and unreviewed demo activities | Matching, recurrence and expiry tests; browser journeys | No | No |
+| Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings. Activities can go through the editors' desk; until one has, the app shows its own, marked as unreviewed | Matching, recurrence and expiry tests; browser journeys | No | No |
 | Lifecycle/capability engine (HP-004) | Yes | Yes — portable policy + state machines | Vitest golden-policy cases; docs validator | No | No |
 | Editorial catalog and partner workflows (HP-011, HP-016) | Yes | Yes — service, organization workspace, editors' desk, public list, and applying on the phone; not hosted, applications switched off | Service checks above, 2 phone journeys and 10 browser journeys against the real API and PostgreSQL, with automated accessibility checks | No | No |
 | Adult circles, moderation, mentoring (HP-018, HP-019) | Yes | Service, moderators' desk, mentoring pages and phone screens; switched off | Database, API and worker tests plus 3 browser journeys and 2 phone journeys with two people; no real moderators, no child-safety review | No | No |
@@ -33,7 +33,7 @@ Implemented: onboarding with an under-18 refusal, a guardian explanation without
 Limits that must stay visible:
 
 - The phone build has run on an emulator only (stage 4 below), not on a physical phone, and never on an iPhone.
-- Listings are invented. Activities have no editorial review. Help numbers were read on government pages on 2026-12-25, but nobody has placed a test call.
+- Listings are invented. No activity has been reviewed by a person yet (the desk for it came with stage 14). Help numbers were read on government pages on 2026-12-25, but nobody has placed a test call.
 - Text is English only. Telugu needs a person to review it (FR-060).
 - Reminders for routines were added in stage 9.
 - Automated accessibility checks do not replace a screen-reader session with real users.
@@ -196,6 +196,16 @@ A new phone can be opened with the other phone instead of the 24 words. After si
 Tested in a browser with two phones, a real QR code and an invented camera, against the real API and PostgreSQL: no camera permission, something that is not a code, a code older than five minutes, nothing passed on before she agrees, and the secret in the code never in a request.
 
 Limits that must stay visible: no real camera has read a code yet, and like everything about backup it stays hidden without a service address.
+
+## Stage 14, 2026-12-26
+
+**Requirements:** FR-026, FR-028, FR-029. **Tasks:** HP-011, HP-013. **Screens:** UI-08, UI-24.
+
+- **Editors' desk.** An editor writes an activity or starts from one of the fourteen the app came with. Another editor goes through four checks and publishes it, sends it back or takes it down. Nobody approves their own words, a change takes it off people's phones until it is checked again, and after 180 days without a new check it disappears by itself.
+- **Phone.** Once at least one activity is published, the phone shows only published ones and the date an editor checked each. The request says nothing about her: the phone reads the whole list and matches it to her interests itself. The list also works offline.
+- **AI helper.** It can only suggest activities from the published list.
+
+Limits that must stay visible: no real editor exists, so no activity has been reviewed and the app still shows its own with the words "No editor has reviewed it yet".
 
 ## Stage 13, 2026-12-26
 

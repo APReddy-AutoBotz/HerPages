@@ -68,7 +68,7 @@ export class Worker {
     if (Date.now() - this.#tidiedAt > TIDY_EVERY_MS) {
       this.#tidiedAt = Date.now();
       await db.asWorker((q) => q.rows("select hp.tidy_backups()"));
-      await db.asWorker((q) => q.rows("select hp.run_community_work(), hp.run_plan_work()"));
+      await db.asWorker((q) => q.rows("select hp.run_community_work(), hp.run_plan_work(), hp.run_activity_work()"));
     }
     return events.length + sent + (await this.#eraseFiles());
   }

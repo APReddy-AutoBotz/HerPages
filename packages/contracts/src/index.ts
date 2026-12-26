@@ -7,6 +7,8 @@ export {
 
 export { EventType, DomainEvent } from "./events.js";
 
+export { ActivityContent, ActivityTheme, PublishedActivity } from "./activity.js";
+
 export {
   OpportunityCategory,
   OpportunityMode,

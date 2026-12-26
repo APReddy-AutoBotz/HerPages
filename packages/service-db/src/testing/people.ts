@@ -86,6 +86,14 @@ export async function newOrganization(db: LocalPostgres, verified = true) {
   return { id, owner };
 }
 
+export function activity(changes: Record<string, unknown> = {}) {
+  return {
+    title: "Made-up cloud watching", purpose: "Look up for a while.", themes: ["nature", "science"], min_age: 6, max_age: null, minutes: 20,
+    materials: "A window or a garden.", steps: ["Choose a cloud.", "Watch it until it changes."], adaptations: "Listen to the wind instead.",
+    safety: "Never look straight at the Sun.", source: "Written for a test", ...changes,
+  };
+}
+
 export function listing(changes: Record<string, unknown> = {}) {
   return {
     title: "Made-up science camp",

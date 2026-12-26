@@ -1,4 +1,4 @@
-import { listing } from "@herpages/service-db/testing";
+import { activity, listing } from "@herpages/service-db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WEBSITE_KEY, startWorld, type Visitor, type World } from "./world.js";
 
@@ -116,6 +116,34 @@ describe("an opportunity, from an organization's draft to the public catalog", (
     expect(new Set(seen).size).toBe(seen.length);
     expect(ids.every((id) => seen.includes(id))).toBe(true);
     expect((await w.call("GET", "/v1/catalog/opportunities?cursor=bm9wZQ")).status).toBe(400);
+  });
+});
+
+describe("an activity, from an editor's draft to every phone", () => {
+  it("needs a second editor, and changing it takes it back", async () => {
+    const second = await staff("editor");
+    expect((await post(owner, "/v1/editorial/activities", activity())).status).toBe(403);
+    expect((await get(owner, "/v1/editorial/activities")).status).toBe(403);
+    const made = await post(editor, "/v1/editorial/activities", activity());
+    expect(made).toMatchObject({ status: 201, body: { status: "draft", revision: 1 } });
+    const url = `/v1/editorial/activities/${made.body.id}`;
+    const decide = (who: Visitor, decision: string, expected_revision = 1) => post(who, `${url}/decide`, { expected_revision, decision, reason: "Tried it" });
+    await post(editor, `${url}/submit`, { expected_revision: 1 });
+    expect((await decide(editor, "published")).body.code).toBe("FORBIDDEN");
+    const listed = async () => (await w.call("GET", "/v1/catalog/activities")).body.items.map((a: { id: string }) => a.id);
+    expect(await listed()).not.toContain(made.body.id);
+    expect((await decide(second, "published")).body.status).toBe("published");
+    expect(await listed()).toContain(made.body.id);
+
+    const seen = (await get(second, url)).body;
+    expect(seen).toMatchObject({ yours: false, decisions: [{ decision: "published" }] });
+    expect(JSON.stringify(seen)).not.toMatch(new RegExp(`${editor.principal}|${second.principal}`));
+    expect((await get(editor, url)).body.yours).toBe(true);
+
+    const changed = await w.call("PUT", url, { token: editor.token, body: { expected_revision: 1, activity: activity({ minutes: 25 }) } });
+    expect(changed.body).toMatchObject({ status: "under_review", revision: 2 });
+    expect(await listed()).not.toContain(made.body.id);
+    expect((await post(editor, "/v1/editorial/activities", { ...activity(), author: "me" })).status).toBe(400);
   });
 });
 

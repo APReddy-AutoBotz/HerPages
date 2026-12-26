@@ -1,3 +1,5 @@
+import type { ActivityContent } from "@herpages/contracts";
+
 export interface Listing {
   id: string;
   title: string;
@@ -21,6 +23,21 @@ export interface WorkListing extends Listing {
   next_review_at: string | null;
   updated_at: string;
   reports?: Record<string, number>;
+}
+export interface WorkActivity extends ActivityContent {
+  id: string;
+  status: string;
+  revision: number;
+  verified_at: string | null;
+  next_review_at: string | null;
+  updated_at: string;
+}
+export interface ActivityFile {
+  activity: WorkActivity;
+  /** The person asking wrote a version of it. */
+  yours: boolean;
+  revisions: { revision: number; content: ActivityContent; created_at: string }[];
+  decisions: History["decisions"];
 }
 export interface Organization {
   id: string;

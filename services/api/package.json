@@ -36,6 +36,7 @@
   },
   "dependencies": {
     "@herpages/assistance": "workspace:*",
+    "@herpages/catalog": "workspace:*",
     "@herpages/contracts": "workspace:*",
     "@herpages/policy": "workspace:*",
     "@herpages/service-db": "workspace:*",

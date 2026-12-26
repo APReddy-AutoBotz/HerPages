@@ -485,6 +485,9 @@ importers:
       '@herpages/assistance':
         specifier: workspace:*
         version: link:../../packages/assistance
+      '@herpages/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@herpages/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

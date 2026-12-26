@@ -22,7 +22,7 @@ describe("signing in", () => {
       if (res.statusCode !== 401 && res.statusCode !== 400) open.push(`${o.method} ${o.path}`);
     }
     expect(open.sort()).toEqual([
-      "GET /v1/catalog/opportunities", "GET /v1/catalog/opportunities/{id}", "GET /v1/notices"]);
+      "GET /v1/catalog/activities", "GET /v1/catalog/opportunities", "GET /v1/catalog/opportunities/{id}", "GET /v1/notices"]);
   });
 
   it("refuses tokens that are forged, expired, or made for something else", async () => {

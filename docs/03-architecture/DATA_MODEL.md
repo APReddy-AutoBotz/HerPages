@@ -46,7 +46,7 @@ Birth-date proof, guardian verification and identity evidence are high-risk. Pre
 
 ## 3. Catalog and organization model
 
-`organizations(id,name,verification_state,contact_ref)`; `org_memberships(org_id,principal_id,role,status)`; `opportunities(id,org_id,title,category,eligibility,source_url,application_url,deadline,timezone,review_state,verified_at,next_review_at)`; `content_items(id,type,locale,age_suitability,body,source_refs,reviewer,version,state)`; `catalog_revisions(id,published_at,digest)`; `applications(id,program_id,applicant_ref,consent_id,state,retention_until)`; `application_fields(application_id,field_name,value_class,encrypted_value)`.
+`organizations(id,name,verification_state,contact_ref)`; `org_memberships(org_id,principal_id,role,status)`; `opportunities(id,org_id,title,category,eligibility,source_url,application_url,deadline,timezone,review_state,verified_at,next_review_at)`; `activities(id,status,revision,title,purpose,themes,min_age,max_age,minutes,materials,steps,adaptations,safety,source,verified_at,next_review_at)` with `activity_revisions` and `activity_reviews`; `content_items(id,type,locale,age_suitability,body,source_refs,reviewer,version,state)`; `catalog_revisions(id,published_at,digest)`; `applications(id,program_id,applicant_ref,consent_id,state,retention_until)`; `application_fields(application_id,field_name,value_class,encrypted_value)`.
 
 A partner cannot read non-applicants. Different organization IDs must be checked in every read/export/update, not merely filtered in the UI. Public catalog data excludes internal review evidence and applicant information. Source URL retrieval must pass SSRF and domain controls in the ingestion worker.
 

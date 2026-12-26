@@ -1,10 +1,13 @@
 import { useLocalSearchParams } from "expo-router";
-import { DEMO_ACTIVITIES } from "@herpages/catalog";
 import { PageEditor } from "@/features/page-editor";
+import { useActivities } from "@/online/activities";
+import { Loading, Screen } from "@/ui/kit";
 
 export default function NewPage() {
   // Only a catalogue id travels in the address, never anything someone wrote.
   const { activity } = useLocalSearchParams<{ activity?: string }>();
-  const title = DEMO_ACTIVITIES.find((a) => a.id === activity)?.title;
+  const { activities, find } = useActivities();
+  if (activity && !activities) return <Screen back><Loading /></Screen>;
+  const title = activity && find(activity)?.title;
   return <PageEditor page={null} start={title ? { title } : undefined} />;
 }

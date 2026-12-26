@@ -165,7 +165,7 @@ export const en = {
   activity: {
     minutes: (n: number) => `About ${n} minutes`, ages: (min: number, max: number | null) => (max === null ? `Ages ${min} and over` : `Ages ${min} to ${max}`),
     need: "What you need", steps: "How it goes", adapt: "Another way to do it", safety: "Take care",
-    source: "Source", unreviewed: "Demo content. No editor has reviewed it yet.",
+    source: "Source", unreviewed: "Demo content. No editor has reviewed it yet.", reviewed: (date: string) => `A HerPages editor checked it on ${date}.`,
     did: "I did this", skip: "Not for me", again: "Put it back", doneNote: "Marked as done", skipNote: "Hidden from suggestions",
     reflect: "Write about it", missing: "This activity isn't available",
   },
