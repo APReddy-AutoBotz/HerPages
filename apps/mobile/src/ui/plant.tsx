@@ -19,6 +19,8 @@ const useNativeDriver = Platform.OS !== "web";
  * Everything is at rest well inside five seconds.
  */
 const START = 200, GROWING = 2000, HOLD = 1400, DRYING = 500;
+/** A leaf that opens by itself starts after this long, its label comes down when it is open, and its drop forms after that. */
+const LEAF_OPENS = 450, LABEL_FOLLOWS = 1000, DROP_FORMS = 1250;
 /** The drop in its picture is three quarters of the picture's width. */
 const DROP_PICTURE = 128 / 96;
 const THREAD = "#F3E3C3";
@@ -30,6 +32,8 @@ let grownIn = false;
 
 /** What a leaf has to say for itself. A finished step has no flower, a milestone and a goal she reached have one. */
 export type PlantLeaf = Leaf<Pick<Growth, "id" | "title" | "remarkable">>;
+/** The pictures that open on a plant: every leaf, and the flower of the ones that have one. */
+const partsOf = (leaves: readonly PlantLeaf[]) => leaves.flatMap(({ item }) => (item.remarkable ? [item.id, `flower ${item.id}`] : [item.id]));
 
 /** Marks a milestone wherever a Page is listed, as the flower it is on her plant. */
 export function Flower({ size = 22 }: { size?: number }) {
@@ -85,10 +89,11 @@ export function Plant({ kind, leaves, label, width, height, motion = "hers", dew
   const [dry] = useState(() => new Animated.Value(1));
   const [dewy, setDewy] = useState(growing && dew === "pass");
   const [touched, setTouched] = useState<number | null>(null);
+  const [first] = useState(() => new Set(partsOf(leaves)));
   // Whatever is there when her Pages are opened grows in together. Only what follows opens by itself.
   useState(() => {
     if (motion !== "hers") return;
-    if (!grownIn) for (const { item } of leaves) seen.add(item.id);
+    if (!grownIn) for (const part of partsOf(leaves)) seen.add(part);
     grownIn = true;
   });
   useEffect(() => {
@@ -114,7 +119,7 @@ export function Plant({ kind, leaves, label, width, height, motion = "hers", dew
     if (dew !== "pass" || motion !== "hers" || reduceMotion || newestNow === undefined || leaves.length <= before) return;
     setFresh(newestNow);
     const film = Animated.sequence([
-      Animated.timing(wet, { toValue: 1, duration: 320, delay: 1250, easing: Easing.out(Easing.back(1.6)), useNativeDriver }),
+      Animated.timing(wet, { toValue: 1, duration: 320, delay: DROP_FORMS, easing: Easing.out(Easing.back(1.6)), useNativeDriver }),
       Animated.timing(wet, { toValue: 0, duration: DRYING, delay: 1700, easing: Easing.in(Easing.quad), useNativeDriver }),
     ]);
     film.start(({ finished }) => finished && setFresh(null));
@@ -133,6 +138,8 @@ export function Plant({ kind, leaves, label, width, height, motion = "hers", dew
   const point = ([x, y]: readonly [number, number]) => ({ x: placed.left + x * placed.width, y: placed.top + y * placed.height });
   const count = leaves.length, share = 0.72 / Math.max(1, count);
   const opens = (i: number) => grown.interpolate({ inputRange: [0, i * share + 0.001, i * share + 0.13, i * share + 0.2, 1.01], outputRange: [0, 0, 1.05, 1, 1] });
+  // What is on the plant when it is first drawn grows in together. A leaf or a flower that comes later opens by itself.
+  const together = (id: string, i: number) => (growing && first.has(id) ? opens(i) : null);
   const ready = grown.interpolate({ inputRange: [0, 0.9, 1], outputRange: [0, 0, 1] });
 
   const newest = leaves.at(-1)?.number ?? null;
@@ -171,7 +178,7 @@ export function Plant({ kind, leaves, label, width, height, motion = "hers", dew
             <Image testID="pot" source={PLANTS[kind][0]} style={[styles.layer, at(base)]} />
             {picture(0)}
             {leaves.map(({ item }, i) => [
-              <Opening key={item.id} id={item.id} grow={growing ? opens(i) : null} still={motion !== "hers"} focused={focused} picture={PLANTS[kind][i + 1]!} box={at(places[i]!.box)} foot={{ x: width / 2, y: at(pot).top }} />,
+              <Opening key={item.id} id={item.id} grow={together(item.id, i)} still={motion !== "hers"} focused={focused} picture={PLANTS[kind][i + 1]!} box={at(places[i]!.box)} foot={{ x: width / 2, y: at(pot).top }} />,
               apart ? <View key={`${item.id} apart`}>{picture(i + 1)}</View> : null,
             ])}
             {leaves.map(({ item, number }, i) => {
@@ -179,7 +186,7 @@ export function Plant({ kind, leaves, label, width, height, motion = "hers", dew
               const { x, y } = point(places[i]!.tag), size = Math.max(speaks ? 44 : 16, placed.height * 0.14);
               const box = { left: x - size / 2, top: y - size / 2, width: size, height: size };
               // The flowers of the other leaves step back with them.
-              return <Opening key={`flower ${item.id}`} id={`flower ${item.id}`} grow={growing ? opens(i + 1) : null} still={motion !== "hers"} focused={focused} picture={BLOSSOMS[number % BLOSSOMS.length]!} box={box} foot={{ x: box.left + size / 2, y: box.top + size / 2 }} faint={apart && i !== shown} flower />;
+              return <Opening key={`flower ${item.id}`} id={`flower ${item.id}`} grow={together(`flower ${item.id}`, i + 1)} still={motion !== "hers"} focused={focused} picture={BLOSSOMS[number % BLOSSOMS.length]!} box={box} foot={{ x: box.left + size / 2, y: box.top + size / 2 }} faint={apart && i !== shown} flower />;
             })}
           </View>
           {!speaks ? null : leaves.map(({ item, number }, i) => {
@@ -194,7 +201,8 @@ export function Plant({ kind, leaves, label, width, height, motion = "hers", dew
       {!speaks ? null : named_ ? (
         <Named
           key={named_.item.id} number={named_.number} name={nameOf(named_.item)} said={named_.number === newest ? copy.plant.newest(named_.number, nameOf(named_.item)) : copy.plant.named(named_.number, nameOf(named_.item))}
-          at={point(places[shown]!.tag)} above={above} width={width} reach={Math.max(0, (screen - width) / 2 - 14)} shows={growing ? ready : null} wet={dew === "stay" || apart}
+          at={point(places[shown]!.tag)} above={above} width={width} reach={Math.max(0, (screen - width) / 2 - 14)} shows={growing && first.has(named_.item.id) ? ready : null} wet={dew === "stay" || apart}
+          {...(motion === "hers" ? { opens: named_.item.id } : {})}
           {...(onOpen ? { onPress: () => onOpen(named_.number) } : {})}
         />
       ) : empty && count === 0 ? (
@@ -243,24 +251,29 @@ interface NamedProps {
   shows: Animated.AnimatedInterpolation<number> | null;
   /** There is a drop where the thread ends, so the thread stops short of it. */
   wet: boolean;
+  /** The leaf this label names, if it is one that can open while she watches. Its label comes down once it has. */
+  opens?: string;
   onPress?: () => void;
 }
 
 /** The name of one leaf on a paper label that hangs above the plant, with a thread down to the leaf, as gardeners do it. */
-function Named({ number, name, said, at, above, width, reach, shows, wet, onPress }: NamedProps) {
+function Named({ number, name, said, at, above, width, reach, shows, wet, opens, onPress }: NamedProps) {
   const { colors } = usePaper();
   const { reduceMotion } = useTheme();
   const { ring, handlers } = useFocusRing();
+  const focused = useIsFocused();
   const type = useType("hersSmall");
   const [wide, setWide] = useState(0);
+  // A leaf she has not seen open yet opens first, on the screen she is looking at. Its label follows it.
+  const [waits] = useState(() => opens !== undefined && !reduceMotion && !shows && grownIn && !seen.has(opens));
   // A label that is hung on another leaf comes down onto it.
   const [hung] = useState(() => new Animated.Value(reduceMotion || shows ? 1 : 0));
   useEffect(() => {
-    if (!wide) return;
-    const motion = Animated.timing(hung, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver });
+    if (!wide || (waits && !focused)) return;
+    const motion = Animated.timing(hung, { toValue: 1, duration: 220, delay: waits ? LABEL_FOLLOWS : 0, easing: Easing.out(Easing.cubic), useNativeDriver });
     motion.start();
     return () => motion.stop();
-  }, [hung, wide]);
+  }, [hung, wide, waits, focused]);
   // The label hangs to the side its leaf is on, and never leaves the screen. What is said of an empty pot hangs over its middle.
   const wanted = number === undefined ? at.x - wide / 2 : at.x - (at.x > width * 0.6 ? wide - 70 : 26);
   const left = Math.max(-reach, Math.min(width + reach - wide, wanted));
@@ -318,7 +331,7 @@ function Opening({ id, grow, still, focused, picture, box, foot, faint, flower }
     if (!alone || !focused) return;
     if (seen.has(id)) return open.setValue(1);
     seen.add(id);
-    const motion = Animated.spring(open, { toValue: 1, delay: 450, stiffness: 55, damping: 8, mass: 1, useNativeDriver });
+    const motion = Animated.spring(open, { toValue: 1, delay: LEAF_OPENS, stiffness: 55, damping: 8, mass: 1, useNativeDriver });
     motion.start();
     return () => {
       motion.stop();

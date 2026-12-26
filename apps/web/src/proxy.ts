@@ -15,6 +15,9 @@ export async function proxy(request: NextRequest) {
   const allowed = files ? ["GET", "HEAD"] : ["GET", "HEAD", "POST"];
   if (!allowed.includes(request.method)) return new NextResponse(null, { status: 405, headers: { allow: allowed.join(", ") } });
   if (files) return NextResponse.next();
+  // A form is sent from the page it stands on. One that comes from a page of another website is refused,
+  // even with her sign-in on it. (The framework refuses it too, but as a failure of its own.)
+  if (request.method === "POST" && fromElsewhere(request)) return new NextResponse(null, { status: 403 });
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const policy = [
@@ -45,6 +48,18 @@ export async function proxy(request: NextRequest) {
     response.cookies.set(name, value, value ? cookieOptions() : { ...cookieOptions(), maxAge: 0 });
   }
   return response;
+}
+
+/** A browser always says which website a form comes from when it is sent across websites. */
+function fromElsewhere(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (origin === null) return false;
+  const here = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || request.headers.get("host");
+  try {
+    return new URL(origin).host !== here;
+  } catch {
+    return true;
+  }
 }
 
 async function renewIfNeeded(request: NextRequest): Promise<[string, string][] | null> {

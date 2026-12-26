@@ -153,14 +153,25 @@ function nothingReadable(secrets) {
     for (const secret of secrets) if (bytes.includes(secret)) found.push(`${secret} in ${path.slice(folder.length)}`);
   }
   assert.ok(vault, "The notebook's file was not found");
+  // What the phone kept of the app's own fetching, by address, if that is where something readable was found.
+  if (found.some((line) => line.includes("Cache.db"))) {
+    const cache = join(folder, "Library/Caches", APP, "Cache.db");
+    try { console.log(`Kept by the phone's web cache:\n${run("sqlite3", cache, "select distinct substr(request_key, 1, instr(request_key || '?', '?') - 1) from cfurl_cache_response")}`); } catch (error) { console.log(`The web cache could not be read: ${error.message}`); }
+  }
   assert.deepEqual(found, [], "Readable on disk");
 }
 const results = [];
+/** Something that is wrong but does not stop her. It fails the run at the end, so that one run says everything it found. */
+const findings = [];
+function later(check) {
+  try { check(); } catch (error) { findings.push(error); console.error(`FOUND ${error?.stack ?? error}`); }
+}
 async function step(title, work) {
-  const started = Date.now();
+  const started = Date.now(), before = findings.length;
   await work();
-  results.push({ title, seconds: Math.round((Date.now() - started) / 1000) });
-  console.log(`PASS ${title}`);
+  const found = findings.length > before;
+  results.push({ title, seconds: Math.round((Date.now() - started) / 1000), ...(found ? { found: true } : {}) });
+  console.log(`${found ? "DONE, WITH A FINDING:" : "PASS"} ${title}`);
 }
 
 try {
@@ -219,7 +230,7 @@ try {
     const stored = Buffer.from(await (await ask("/stored")).arrayBuffer()).toString("latin1");
     assert.ok(stored.length > 1000 && !stored.includes(CANARY), "The service holds readable words");
     simctl("terminate", PHONE, APP);
-    nothingReadable([CANARY, "Night train", "eyJhbGciOi", list.slice(0, 3).join(" ")]);
+    later(() => nothingReadable([CANARY, "Night train", "eyJhbGciOi", list.slice(0, 3).join(" ")]));
   });
 
   await step("opens the backup on a new iPhone with the written words, then deletes everything", () => {
@@ -235,6 +246,7 @@ try {
     ]);
     for (const name of ["restored", "asked"]) show(name);
   });
+  if (findings.length) throw findings[0];
 } catch (error) {
   console.error(`FAIL after ${results.length} steps\n${error?.stack ?? error}`);
   for (const file of readdirSync(OUT).filter((name) => /^failed-.*\.png$/.test(name))) show(file.replace(/\.png$/, ""));

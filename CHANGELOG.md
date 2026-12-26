@@ -23,6 +23,8 @@
 - Pressing the name of a field puts the cursor in the field.
 - A security round with hostile requests, scanners and rule sets (see STATUS). The API now asks who is calling before it reads anything, and answers a broken or over-long address itself, with every protective header. The website's own files carry its protections, a way of asking that nobody needs is refused with 405, and `X-Frame-Options` is sent. Nothing in the API contract changed.
 - A notebook no longer locks itself in the moment it opens when the phone took more than a minute to recognise her.
+- A new leaf waits until she is back from the Page she wrote, then opens while she watches, and its label comes down onto it. It used to open behind the Page, unseen.
+- The iPhone app keeps nothing it fetches in a file. The phone's own web cache had kept her sign-in readable. A form sent to the website from a page of another website is refused by the website itself.
 
 ## 1.0 documentation baseline — 2026-09-16
 

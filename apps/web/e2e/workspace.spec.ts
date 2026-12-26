@@ -65,6 +65,23 @@ test("a wrong code, a wrong second code and signing out", async ({ page, context
   for (const cookie of cookies) expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/work" });
 });
 
+test("a form sent from another website is refused, even with her sign-in on it", async ({ browser }) => {
+  const page = await signIn(browser, someone("forged"));
+  await page.goto("/work/organizations/new");
+  // What a page of another website would send: this form, with everything that is hidden in it. Her browser adds her sign-in.
+  const form = page.locator("form").filter({ has: page.getByLabel("Name, as it appears on your website") });
+  const hidden = await form.locator("input[type=hidden]").evaluateAll((all) => all.map((field) => [(field as HTMLInputElement).name, (field as HTMLInputElement).value]));
+  const send = (origin: string, name: string) => page.request.post("/work/organizations/new", { headers: { origin }, multipart: { ...Object.fromEntries(hidden), name }, maxRedirects: 0 });
+  for (const elsewhere of ["https://elsewhere.example", "http://127.0.0.1:4184", "null"]) expect((await send(elsewhere, "Forged Trust")).status(), elsewhere).toBe(403);
+  await page.goto("/work");
+  await expect(page.getByText("Forged Trust")).toHaveCount(0);
+  // The same form from its own page is taken, so it was where it came from that was refused.
+  const own = await send("http://127.0.0.1:4180", "Honest Trust");
+  expect(own.status()).toBe(303);
+  await page.goto(own.headers().location!);
+  await expect(page.getByRole("heading", { name: "Honest Trust" })).toBeVisible();
+});
+
 test("one visitor asking for codes again and again does not stop the others", async ({ browser }) => {
   const from = async (address: string) => (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": address } })).newPage();
   const ask = async (page: Page) => {

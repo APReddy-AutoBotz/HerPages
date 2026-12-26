@@ -48,6 +48,26 @@ test("each Page adds a leaf, and says so to someone who cannot see it", async ({
   await expect(page.getByRole("link", { name: "Newest, leaf 2: The night train" })).toBeVisible();
 });
 
+test("a new leaf waits until she is back, then opens while she watches", async ({ page }) => {
+  await page.clock.install();
+  await setUp(page);
+  await writePage(page, "First salary", "A pressure cooker.");
+  // She reads what she wrote for a while. Her plant is on another screen and must not use that time.
+  await page.clock.runFor(4000);
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 100));
+  await button(page, "Back").click();
+  const leaf = plant(page).getByTestId("leaf");
+  const width = () => leaf.evaluate((picture) => picture.getBoundingClientRect().width);
+  await expect(leaf).toHaveCount(1);
+  expect(await width()).toBe(0);
+  // It opens with a little spring and is at rest within five seconds, like everything that moves by itself.
+  await page.clock.runFor(5000);
+  const open = await width();
+  expect(open).toBeGreaterThan(50);
+  await page.clock.runFor(1000);
+  expect(await width()).toBe(open);
+});
+
 test("the plant stands still for someone who asked for less motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await setUp(page);

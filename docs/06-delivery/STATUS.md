@@ -294,6 +294,9 @@ The owner looked at the clean look again and found it basic, sent two sets of gl
 - **Hostile requests against the real API and PostgreSQL** (Schemathesis 4.36, from the API contract): about 230,000 requests in three rounds, without a sign-in and with every staff role at once. Only the open addresses answered a request without a sign-in, and no request made the service fail. Who may read whose records is not something this tool can judge; the database tests and the API's own tests do that.
 - **A tool that looks for ways into the database through a web address** (sqlmap 1.10 on the public list, on a form and on the header that marks a repeated request): nothing. Its one claim was the rule that a person may have three organizations waiting at a time; the same values sent by hand were treated as plain text.
 - **A scan of the public website** (Wapiti 3.3, 26 pages, before and after the repairs).
+- **A scan of the workspace, signed in** (Wapiti 3.3, as an invented person with every staff role): 227 pages and forms. Uploads, script injection (also the kind that is stored and shown later), links that lead away, header injection and ways of asking that nobody needs were tried on all of them; database injection on 137, command injection on 126 and tricks with file names on 85 before the time allowed for each ran out. Nothing was found that can be used. Its one report, forms without a token against forged requests, is the next heading's last point.
+- **Hostile text typed by hand** into the name of an organization and the title, organizer and conditions of a listing: every page that shows them, for the organization, the editors, the moderators and the operators, shows it as text, and no script ran.
+- **Every file the iPhone app keeps, read after a sign-in and a backup** (the iPhone run does this each time): her Page, her recovery words and her sign-in must not be readable in any of them.
 - **The code read by rule sets** (Semgrep 1.190 with about 2,000 rules over 519 files, njsscan), **the history searched for keys and passwords** (gitleaks over every commit: none), and **the build instructions checked** (zizmor, actionlint).
 - **Supabase's own checks for a database** (splinter) on the migrations: every security check passes. Checked separately: all 59 tables have row-level security, nothing in schema `hp` can be used by the public role, and each of the 214 functions that act with more rights than their caller has a fixed search path.
 - **The phone app's settings read through**: no backup of the app's files, no permission nobody planned, an encrypted store, no screenshots of the recovery words, no link from outside opens a screen.
@@ -306,6 +309,8 @@ The owner looked at the clean look again and found it basic, sent two sets of gl
 - A link that leaves the website is only a link when its address is a public `https` site. The database already guaranteed that; the website now checks it too.
 - Two references that are emptied when a saved state of a backup or a notice goes had no index, so erasing would have become slower with every person (`20261226000600_cleaning_up_after_a_parent.sql`). A test now refuses such a reference without one.
 - The encryption of single fields states the length of its check value instead of relying on the default. A weekly check could run twice at once. A test left a database server running after every run.
+- An iPhone kept a copy of what the app fetched in a readable file of the app's own, its web cache, and her sign-in was in it. Whoever could read the files of her unlocked phone could have used her account until that sign-in ran out; her Pages were never in it, they stay encrypted. The iPhone run's reading of the app's files found it. The app now keeps nothing it fetches (`apps/mobile/plugins/nothing-kept-from-the-network.js`), whatever a service answers. The Android app's files were read in the same way and held nothing.
+- A form sent to the workspace from a page of another website was refused, but only by the framework and as a failure of its own, and no test sent one. The website now refuses it itself, and a test sends the form for a new organization with a valid sign-in from three other places.
 
 **Looked at and left as it is**
 
@@ -314,7 +319,7 @@ The owner looked at the clean look again and found it basic, sent two sets of gl
 - `TRACE` makes the website's framework fail before the website's own code runs. Nothing that was sent comes back. The host in front should refuse it, and it must write `X-Forwarded-Host` itself: both are in [the hosting notes](../../supabase/README.md#hosting).
 - Three tables have two reading rules each, which costs a little speed and no safety.
 
-NOT RUN: a scan of the signed-in part of the website, a scan of the container images and of the built Android and iPhone apps, anything against a hosted service, and a test by somebody from outside. The outside test stays a condition for a release.
+NOT RUN: a scan of the container images and of the built Android and iPhone apps, anything against a hosted service, and a test by somebody from outside. The outside test stays a condition for a release.
 
 ## HP-002
 
