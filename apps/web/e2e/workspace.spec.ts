@@ -65,6 +65,27 @@ test("a wrong code, a wrong second code and signing out", async ({ page, context
   for (const cookie of cookies) expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/work" });
 });
 
+test("one visitor asking for codes again and again does not stop the others", async ({ browser }) => {
+  const from = async (address: string) => (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": address } })).newPage();
+  const ask = async (page: Page) => {
+    await page.goto("/work/sign-in");
+    await page.getByLabel("Work email").fill(someone("asking"));
+    await page.getByRole("button", { name: "Email me a code" }).click();
+  };
+  const busy = await from("10.9.0.1");
+  for (let i = 0; i < 10; i++) {
+    await ask(busy);
+    await expect(busy.getByLabel("Code from the email")).toBeVisible();
+  }
+  await ask(busy);
+  await expect(busy.getByRole("alert").filter({ hasText: "Too many tries" })).toBeVisible();
+  await expect(busy.getByLabel("Work email")).toBeVisible();
+  const other = await from("10.9.0.2");
+  await ask(other);
+  await expect(other.getByLabel("Code from the email")).toBeVisible();
+  await Promise.all([busy.context().close(), other.context().close()]);
+});
+
 test("a listing goes from an organization's draft to the public list only through a different person", async ({ browser, page: visitor }) => {
   const name = `Fictional Science Club ${Date.now()}`;
   const title = `Made-up science week ${Date.now()}`;
