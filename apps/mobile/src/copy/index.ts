@@ -1,32 +1,31 @@
 import { civilDateOf } from "@herpages/domain";
-import { en, type Copy } from "./en";
+import { copy, language } from "./languages";
 
-/** Telugu joins here once a person has reviewed the critical text (FR-060). */
-export const copy: Copy = en;
+export { copy, language, offered, PREVIEW, speak, type Language } from "./languages";
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthOf = (month: number | undefined) => copy.dates.months[(month ?? 1) - 1]!;
 
 /** `2026-08-14` becomes `14 August 2026`. */
 export function longDate(civil: string): string {
   const [year, month, day] = civil.slice(0, 10).split("-").map(Number);
-  return `${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
+  return `${day} ${monthOf(month)} ${year}`;
 }
 
 /** `14 August`, for today, when the year goes without saying. */
 export function dayAndMonth(civil: string): string {
   const [, month, day] = civil.split("-").map(Number);
-  return `${day} ${MONTHS[(month ?? 1) - 1]}`;
+  return `${day} ${monthOf(month)}`;
 }
 
 /** The two short pieces that stand beside a Page or a deadline: `14` and `Aug`. */
 export function dayAndShortMonth(civil: string): { day: string; month: string } {
   const [, month, day] = civil.slice(0, 10).split("-").map(Number);
-  return { day: String(day), month: MONTHS[(month ?? 1) - 1]!.slice(0, 3) };
+  return { day: String(day), month: copy.dates.shortMonths[(month ?? 1) - 1]! };
 }
 
 export function monthAndYear(civil: string): string {
   const [year, month] = civil.split("-").map(Number);
-  return `${MONTHS[(month ?? 1) - 1]} ${year}`;
+  return `${monthOf(month)} ${year}`;
 }
 
 /** `14 August 2026`, from a moment, by this phone's own clock. */
@@ -41,6 +40,8 @@ export function momentOf(iso: string, now = new Date()): string {
 
 /** Deadlines are shown in the listing's own time zone, which is named. */
 export function deadlineText(iso: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso));
-  return `${parts} (${timeZone === "Asia/Kolkata" ? "India time" : timeZone})`;
+  const place = `(${timeZone === "Asia/Kolkata" ? copy.dates.indiaTime : timeZone})`;
+  const at = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone, ...options }).format(new Date(iso));
+  if (language() === "te") return `${longDate(new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso)))}, ${at({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} ${place}`;
+  return `${at({ day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })} ${place}`;
 }

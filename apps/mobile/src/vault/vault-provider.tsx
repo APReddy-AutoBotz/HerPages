@@ -83,7 +83,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setOpen(null);
     setPersona(null);
     setProfileState(NO_PROFILE);
-    setPreferencesState(DEFAULT_PREFERENCES);
+    // Her language stays while the notebook is locked: the lock screen and the help numbers have to be readable.
+    setPreferencesState((last) => ({ ...DEFAULT_PREFERENCES, language: last.language }));
     try {
       const presence = await deviceBackend.presence();
       setBlocked(presence === "key_missing" ? "key_missing" : null);
@@ -101,7 +102,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     // Leftovers are unreadable already, so failing to clear them must not keep anyone out.
     await photos.sweep().catch(() => 0);
     setProfileState((await next.getSetting<Profile>("profile")) ?? NO_PROFILE);
-    setPreferencesState({ ...DEFAULT_PREFERENCES, ...(await next.getSetting<Preferences>("preferences")) });
+    const kept = await next.getSetting<Preferences>("preferences");
+    setPreferencesState((last) => ({ ...DEFAULT_PREFERENCES, language: last.language, ...kept }));
     setOpen({ store: next, photos, photoFiles });
     setStatus("open");
   }, []);

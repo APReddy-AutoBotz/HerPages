@@ -1,5 +1,8 @@
+import { HELP_RESOURCES, INTERESTS, type InterestId } from "@herpages/catalog";
+import type { LifecycleStageId } from "@herpages/contracts";
 import type { GoalArea, GoalStatus } from "@herpages/vault-core";
 import type { StorageLabelId } from "@herpages/domain";
+import lifecycle from "../../../../contracts/lifecycle.json";
 import { online } from "./online";
 
 const leavesAndFlowers = (leaves: number, flowers: number) =>
@@ -7,6 +10,15 @@ const leavesAndFlowers = (leaves: number, flowers: number) =>
 
 /** Every sentence a person reads in the app. Screens never hold their own text. */
 export const en = {
+  dates: {
+    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    shortMonths: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    indiaTime: "India time",
+  },
+  language: {
+    title: "Language", draft: "The Telugu text is a draft. No person has checked it yet, so go back to English if anything is unclear.",
+    partly: "Account, backup and Online with HerPages are still in English.",
+  },
   common: {
     save: "Save", cancel: "Cancel", back: "Back", close: "Close", edit: "Edit", delete: "Delete", remove: "Remove", retry: "Try again",
     loading: "Loading", optional: "optional", continue: "Continue", done: "Done", day: "Day", month: "Month", year: "Year",
@@ -32,7 +44,7 @@ export const en = {
     please: "Please don't enter a child's real name, photos or birthday in the meantime.",
     sample: "See how it will work with sample data",
   },
-  sample: { title: "Choose a sample person", body: "Each one is invented. You can leave at any time from the You tab.", age: (n: number) => `Aged ${n}` },
+  sample: { title: "Choose a sample person", body: "Each one is invented. You can leave at any time from the You tab.", age: (n: number) => `Aged ${n}`, chapter: (label: string) => `${label} chapter`, asGuardian: "Viewed as a guardian" },
   setup: {
     step: (n: number, of: number) => `Step ${n} of ${of}`,
     storageTitle: "Where your Pages live",
@@ -137,7 +149,7 @@ export const en = {
     shared_selected: "Shared with selected people", community_visible: "Community-visible", sent_for_ai: "Sent for AI processing",
   } satisfies Record<StorageLabelId, string>,
   labelDemo: "Demo, not kept",
-  interests: { title: "Interests", body: "Choose what you'd like to see more of. We never work this out from your Pages.", clear: "Clear all", saved: "Interests saved" },
+  interests: { title: "Interests", body: "Choose what you'd like to see more of. We never work this out from your Pages.", clear: "Clear all", saved: "Interests saved", names: Object.fromEntries(INTERESTS.map(({ id, label }) => [id, label])) as Record<InterestId, string> },
   goals: {
     title: "Goals", add: "Add a goal", empty: "No goals yet", emptyBody: "A goal can be small, slow or changed halfway through.",
     name: "What would you like to do?", reason: "Why it matters to you", target: "By when", targetHint: "Leave empty if there's no date.",
@@ -175,6 +187,7 @@ export const en = {
     none: "Nothing matches those filters", noneBody: "Remove a filter to see more.", noneSaved: "Nothing saved yet", noneSavedBody: "Save an opportunity to find it here and see its deadline on Today.",
     localNote: "Your interests and age stay on this device.", clear: "Clear filters",
     categories: { learning: "Learning", scholarship: "Scholarships", career: "Careers", event: "Events", volunteering: "Volunteering", mentoring: "Mentoring" },
+    youChose: (interest: string) => `You chose ${interest}`, ageFits: "Your age is within the published range",
   },
   opportunity: {
     organizer: "Organizer", source: "Source", checked: "Last checked", eligibility: "Who can apply", cost: "Cost", costUnknown: "The organizer hasn't published a cost",
@@ -195,6 +208,7 @@ export const en = {
     cannotCall: (n: string) => `This device can't make calls. Dial ${n} from any phone.`,
     offline: "This list works offline. Calling still needs a phone signal.",
     emergency: "In immediate danger, call 112.",
+    numbers: Object.fromEntries(HELP_RESOURCES.map(({ id, name, description }) => [id, { name, description }])) as Record<string, { name: string; description: string }>,
   },
   you: {
     plant: "My plant",
@@ -208,6 +222,7 @@ export const en = {
     title: "Appearance and reading", chapter: "Chapter", mode: "Light or dark", system: "Match my device", light: "Light", dark: "Dark",
     text: "Text size", sizes: { normal: "Standard", large: "Large", larger: "Larger" }, simple: "Simpler navigation", simpleBody: "Shows Today, My Pages and Help. Everything else moves under Today.",
     motion: "Reduce movement", moreOnToday: "More", more: { discover: "Discover", you: "You" },
+    chapters: Object.fromEntries(lifecycle.stages.map(({ id, label }) => [id, label])) as Record<LifecycleStageId, string>,
   },
   photos: {
     title: "Photos", add: "Add a photo", adding: "Encrypting the photo", describe: "Describe this photo", describeHint: "For anyone who can't see it, and for you in twenty years.",

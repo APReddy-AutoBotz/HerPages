@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { canHaveAccount } from "@/account/settings";
 import { copy, dayAndShortMonth, dayOf, deadlineText } from "@/copy";
-import { StateLabel } from "@/features/listing-state";
+import { StateLabel, whyShown } from "@/features/listing-state";
 import { ActivityRow } from "@/features/activity-row";
 import { useActivities } from "@/online/activities";
 import { useListings } from "@/online/listings";
@@ -15,7 +15,8 @@ type View_ = (typeof VIEWS)[number];
 const CATEGORIES = Object.keys(copy.discover.categories) as Listing["category"][];
 
 function ListingRow({ match, onPress }: { match: Match; onPress: () => void }) {
-  const { listing, state, reasons } = match;
+  const { listing, state } = match;
+  const reasons = whyShown(match);
   const open = listing.deadline && state !== "expired";
   // The last day in the listing's own country, not in this phone's.
   const last = listing.deadline ? dayAndShortMonth(new Intl.DateTimeFormat("en-CA", { timeZone: listing.timezone }).format(new Date(listing.deadline))) : null;
@@ -82,8 +83,8 @@ export default function Discover() {
       {view === "activities" ? (
         <Group>
           {activities.length === 0 ? <Txt tone="mutedText" style={{ paddingVertical: 12 }}>{copy.today.activityNone}</Txt> : null}
-          {activities.map(({ activity, reason }) => (
-            <ActivityRow key={activity.id} activity={activity} reason={reason} purpose onPress={() => router.push(`/activity/${activity.id}`)} />
+          {activities.map(({ activity, shared }) => (
+            <ActivityRow key={activity.id} activity={activity} shared={shared} purpose onPress={() => router.push(`/activity/${activity.id}`)} />
           ))}
         </Group>
       ) : matches.length === 0 ? (

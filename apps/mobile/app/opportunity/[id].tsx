@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { copy, deadlineText, longDate } from "@/copy";
-import { StateLabel } from "@/features/listing-state";
+import { StateLabel, whyShown } from "@/features/listing-state";
 import { canHaveAccount, serviceSettings } from "@/account/settings";
 import { useListings } from "@/online/listings";
 import { Button, Chip, ChipRow, Dialog, Empty, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
@@ -34,7 +34,8 @@ export default function Opportunity() {
   const now = new Date();
   const match = browseListings(listings, { interests: data.interests, age }, {}, now).find((m) => m.listing.id === id);
   if (!match) return <Screen back><Empty title={t.missing} body="" /></Screen>;
-  const { listing, state, ageFit: fit, reasons } = match;
+  const { listing, state, ageFit: fit } = match;
+  const reasons = whyShown(match);
   const handoff = handoffFor(listing, now);
   const ageNote = { fits: null, outside: t.ageOutside, not_published: t.ageUnknown, age_not_given: t.ageNotGiven }[fit];
 

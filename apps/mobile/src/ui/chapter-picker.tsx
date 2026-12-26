@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "@/copy";
-import { CHAPTERS } from "@/features/personas";
+import { chapterLabel, CHAPTERS } from "@/features/personas";
 import { skyOf, useTheme, type ChapterId } from "@/theme/theme";
 import { Icon } from "./icon";
 import { Txt } from "./kit";
@@ -19,7 +19,7 @@ export function Swatch({ chapter, size }: { chapter: ChapterId | null; size: num
 /** Every chapter is open to everyone; a suggestion is only a label. */
 export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId | null; suggested: ChapterId | null; onChange: (id: ChapterId | null) => void }) {
   const { colors, line, scale } = useTheme();
-  const options: { id: ChapterId | null; label: string }[] = [{ id: null, label: copy.setup.neutral }, ...CHAPTERS];
+  const options: { id: ChapterId | null; label: string }[] = [{ id: null, label: copy.setup.neutral }, ...CHAPTERS.map(({ id }) => ({ id, label: chapterLabel(id) }))];
   return (
     <View role="radiogroup" aria-label={copy.appearance.chapter} style={grid.wrap}>
       {options.map(({ id, label }) => {

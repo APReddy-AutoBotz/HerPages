@@ -68,14 +68,14 @@ function Drop({ at, size, color }: { at: number; size: number; color: string }) 
 }
 
 function IndexTab({ icon, label, selected, onPress }: { icon: IconName; label: string; selected: boolean; onPress: () => void }) {
-  const { colors, scale } = useTheme();
+  const { colors, scale, language } = useTheme();
   const { ring, handlers } = useFocusRing();
   // Five labels share one row, so growth is capped here and nowhere else.
   const grow = Math.min(scale, 1.15);
   return (
     <Pressable role="tab" aria-selected={selected} aria-label={label} onPress={onPress} {...handlers} style={[bar.tab, ring]}>
       <Icon name={icon} color={selected ? colors.onAction : colors.mutedText} />
-      <Txt variant="tab" tone={selected ? "onAction" : "mutedText"} numberOfLines={1} style={{ fontSize: 13.5 * grow, lineHeight: 17 * grow }}>{label}</Txt>
+      <Txt variant="tab" tone={selected ? "onAction" : "mutedText"} numberOfLines={1} style={{ fontSize: 13.5 * grow, lineHeight: (language === "te" ? 21 : 17) * grow }}>{label}</Txt>
     </Pressable>
   );
 }

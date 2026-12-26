@@ -34,7 +34,7 @@ Limits that must stay visible:
 
 - The phone build has run on an emulator only (stage 4 below), not on a physical phone, and never on an iPhone.
 - Listings are invented. No activity has been reviewed by a person yet (the desk for it came with stage 14). Help numbers were read on government pages on 2026-12-25, but nobody has placed a test call.
-- Text is English only. Telugu needs a person to review it (FR-060).
+- Telugu exists as an unchecked draft since stage 15; a person has to review it (FR-060).
 - Reminders for routines were added in stage 9.
 - Automated accessibility checks do not replace a screen-reader session with real users.
 
@@ -196,6 +196,16 @@ A new phone can be opened with the other phone instead of the 24 words. After si
 Tested in a browser with two phones, a real QR code and an invented camera, against the real API and PostgreSQL: no camera permission, something that is not a code, a code older than five minutes, nothing passed on before she agrees, and the secret in the code never in a request.
 
 Limits that must stay visible: no real camera has read a code yet, and like everything about backup it stays hidden without a service address.
+
+## Stage 15, 2026-12-26
+
+**Requirement:** FR-060, NFR-12. **Task:** HP-024. **Decision:** ADR-027.
+
+- **Telugu as a draft.** Everything that works without an account can be read in Telugu: setting up, Pages, goals, routines, Discover, the help numbers, recovery words, copies and deletion. She chooses it on the first screen or under Appearance and reading. Dates and lettering follow.
+- **Marked as unchecked.** A line on every screen says that nobody has checked the Telugu. A release build cannot offer it until a named person has approved it; a test holds that.
+- **For the reviewer:** every sentence beside its English one in [TELUGU_REVIEW.md](../02-design/TELUGU_REVIEW.md), the ones that can do harm first.
+
+Tested in a browser at 360 and 320 pixels, also with the largest letters: set up, write, search, find help, make recovery words, lock and go back to English, with automated accessibility checks. NOT RUN: a phone, a screen reader in Telugu, a person who reads Telugu.
 
 ## Stage 14, 2026-12-26
 

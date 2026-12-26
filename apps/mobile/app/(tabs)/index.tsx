@@ -148,7 +148,7 @@ export default function Today() {
 
       <Group title={t.activity}>
         {suggested ? (
-          <ActivityRow activity={suggested.activity} reason={suggested.reason} onPress={() => router.push(`/activity/${suggested.activity.id}`)} />
+          <ActivityRow activity={suggested.activity} shared={suggested.shared} onPress={() => router.push(`/activity/${suggested.activity.id}`)} />
         ) : <Txt tone="mutedText" style={{ paddingVertical: 12 }}>{t.activityNone}</Txt>}
       </Group>
 

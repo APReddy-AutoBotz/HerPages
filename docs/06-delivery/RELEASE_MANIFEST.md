@@ -46,7 +46,7 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 | FR-045, FR-048, FR-049 | Refusals and clean logs, tested |
 | FR-058, FR-064 | This repository and this file |
 | FR-059 | Contrast, text size, reduced motion and automated checks pass. **Nobody has used it with a screen reader** |
-| FR-060 | Phone wording is in one file. **There is no Telugu yet**; a person has to write or check it |
+| FR-060 | A Telugu draft for everything that works without an account. **No person has checked it**, so a release build cannot offer it. The table for the reviewer is [TELUGU_REVIEW.md](../02-design/TELUGU_REVIEW.md) |
 | FR-061 | The runbook has tried steps. **No people are assigned, there is no private reporting address and no exercise was held** |
 | FR-062 | **Not done.** It needs conversations with real people |
 
@@ -54,8 +54,8 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 
 | Check | Result |
 |---|---|
-| Unit and database tests | 471: policy 20, domain 23, phone app 25, design 7, plant 17, contracts 7, catalog 14, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 158, API 68, worker 18, documents validator separately |
-| Browser journeys | 25 on the phone demo, 17 on the phone app with the real API and PostgreSQL, 15 on the website with the real API and PostgreSQL |
+| Unit and database tests | 477: policy 20, domain 23, phone app 31, design 7, plant 17, contracts 7, catalog 14, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 158, API 68, worker 18, documents validator separately |
+| Browser journeys | 26 on the phone demo, 17 on the phone app with the real API and PostgreSQL, 15 on the website with the real API and PostgreSQL |
 | Android | Twelve steps on an Android 14 emulator, offline, reminders included, on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598), which keeps the installable file for 30 days) |
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
 | Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |

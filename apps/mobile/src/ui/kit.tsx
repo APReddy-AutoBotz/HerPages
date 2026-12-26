@@ -8,7 +8,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { parseCivilDate } from "@herpages/domain";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { copy } from "@/copy";
+import { copy, PREVIEW } from "@/copy";
 import { useTheme } from "@/theme/theme";
 import { useVault } from "@/vault/vault-provider";
 import { FrostSource, seeThrough } from "./frost";
@@ -38,14 +38,23 @@ const TYPE = {
   numeral: { fontFamily: DISPLAY, fontSize: 64, lineHeight: 62, letterSpacing: -1 },
 } as const satisfies Record<string, TextStyle>;
 
+/** Anek Latin has no Telugu letters. */
+const IN_TELUGU: Record<string, string> = { [APP]: "AnekTelugu", [APP_BOLD]: "AnekTeluguBold", [DISPLAY]: "AnekTeluguBold", [HERS_ITALIC]: HERS };
+/** Telugu letters stand on top of each other, so tight headings would cut them off. */
+const TELUGU_LINE = 1.45;
+
 const PAGE_HEADINGS: readonly string[] = ["display", "title", "hersGreeting", "hersTitle"];
 
 export function useType(variant: keyof typeof TYPE): TextStyle {
-  const { scale } = useTheme();
+  const { scale, language } = useTheme();
   const base = TYPE[variant];
   // Large lettering already reads easily, so it grows less than the words people need enlarged.
   const grow = base.fontSize > 28 ? 1 + (scale - 1) * 0.5 : scale;
-  return { ...base, fontSize: base.fontSize * grow, lineHeight: base.lineHeight * grow, includeFontPadding: false } as TextStyle;
+  const telugu = language === "te";
+  // Telugu words are long. Headings give a little so that they break less often.
+  const fontSize = base.fontSize * grow * (telugu && base.fontSize > 28 ? 0.82 : 1);
+  const lineHeight = telugu && variant !== "numeral" ? Math.max(base.lineHeight * grow * (fontSize / (base.fontSize * grow)), fontSize * TELUGU_LINE) : base.lineHeight * grow;
+  return { ...base, ...(telugu ? { fontFamily: IN_TELUGU[base.fontFamily] ?? base.fontFamily, letterSpacing: 0 } : {}), fontSize, lineHeight, includeFontPadding: false } as TextStyle;
 }
 
 interface TxtProps {
@@ -438,12 +447,12 @@ export function Loading() {
 /** Persistent, plain statement of what kind of data is on screen. */
 function ContextBanner() {
   const { persona, storageKind, status } = useVault();
-  const { colors } = useTheme();
+  const { colors, language } = useTheme();
   const text = persona
     ? `${persona.guardianView ? `${copy.you.childContext}. ` : ""}${copy.banner.demoPersona(persona.label)}`
     : storageKind === "demo_memory"
       ? copy.banner.demoBrowser
-      : status === "open"
+      : status === "open" && PREVIEW
         ? copy.banner.preview
         : null;
   if (!text) return null;
@@ -451,7 +460,7 @@ function ContextBanner() {
     <View style={styles.banner}>
       <View style={[styles.column, styles.bannerInner]}>
         <Icon name="info" size={16} color={colors.mutedText} />
-        <Txt variant="small" tone="mutedText" style={{ flex: 1, fontSize: 14, lineHeight: 19 }}>{text}</Txt>
+        <Txt variant="small" tone="mutedText" style={{ flex: 1, fontSize: 14, lineHeight: language === "te" ? 22 : 19 }}>{text}</Txt>
       </View>
     </View>
   );

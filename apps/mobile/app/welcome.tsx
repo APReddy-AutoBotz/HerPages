@@ -2,13 +2,16 @@ import { useRouter } from "expo-router";
 import { useWindowDimensions, View } from "react-native";
 import { brand } from "@herpages/design-tokens";
 import { serviceSettings } from "@/account/settings";
-import { copy } from "@/copy";
+import { copy, offered } from "@/copy";
+import { useVault } from "@/vault/vault-provider";
 import { Button, Card, Group, PillLink, RowLink, Screen, Txt } from "@/ui/kit";
 import { FirstPlant } from "@/ui/plant";
 
 export default function Welcome() {
   const router = useRouter();
   const t = copy.welcome;
+  const { preferences, setPreferences } = useVault();
+  const other = offered().find((id) => id !== preferences.language);
   const { width, height } = useWindowDimensions();
   return (
     <Screen
@@ -30,6 +33,7 @@ export default function Welcome() {
         <Txt variant="small" tone="mutedText" style={{ textAlign: "center" }}>{t.startHint}</Txt>
       </Card>
       <Group>
+        {other ? <RowLink icon="letters" label={other === "te" ? "తెలుగులో చూడండి" : "English"} detail={other === "te" ? "Telugu. A draft that no person has checked yet." : copy.language.draft} onPress={() => void setPreferences({ language: other })} /> : null}
         <RowLink icon="eye" label={t.sample} detail={t.sampleHint} onPress={() => router.push("/sample")} />
         <RowLink icon="people" label={t.guardian} detail={t.guardianHint} onPress={() => router.push("/guardian")} />
         <RowLink icon="key" label={copy.openCopy.link} detail={copy.openCopy.linkHint} onPress={() => router.push("/open-copy")} />

@@ -59,6 +59,8 @@
             "./assets/fonts/AnekText.ttf",
             "./assets/fonts/AnekTextBold.ttf",
             "./assets/fonts/AnekDisplay.ttf",
+            "./assets/fonts/AnekTelugu.ttf",
+            "./assets/fonts/AnekTeluguBold.ttf",
             "./assets/fonts/TiroHers.ttf",
             "./assets/fonts/TiroHersItalic.ttf"
           ]

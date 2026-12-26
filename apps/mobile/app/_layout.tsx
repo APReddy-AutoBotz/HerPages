@@ -24,8 +24,8 @@ export default function RootLayout() {
 /** Private screens exist only while a vault is open, so a deep link can never reach one. */
 function Navigator() {
   const { status } = useVault();
-  const { colors, reduceMotion } = useTheme();
-  const lettering = useLettering();
+  const { colors, language, reduceMotion } = useTheme();
+  const lettering = useLettering(language);
   if (status === "loading" || !lettering) {
     return <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.background }}><Loading /></View>;
   }
