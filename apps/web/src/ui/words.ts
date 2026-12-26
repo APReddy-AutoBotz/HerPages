@@ -7,6 +7,7 @@ export const MODE: Record<string, string> = { remote: "From anywhere", onsite: "
 export const COST: Record<string, string> = { free: "Free", paid: "Costs money", unknown: "Cost not stated" };
 export const STATUS: Record<string, string> = {
   draft: "Draft", under_review: "With an editor", published: "Published", suspended: "Taken down", expired: "Deadline passed", archived: "Archived" };
+export const ACTIVITY_STATUS: Record<string, string> = { ...STATUS, under_review: "Waiting for another editor" };
 export const DECISION: Record<string, string> = {
   published: "Published", changes_requested: "Sent back", suspended: "Taken down", archived: "Archived", rechecked: "Checked again" };
 export const REPORT: Record<string, string> = {
@@ -26,6 +27,8 @@ export function ages({ min_age, max_age }: Listing["eligibility"]): string {
   if (min_age === null) return `Up to ${max_age}`;
   return max_age === null ? `${min_age} and older` : `${min_age} to ${max_age}`;
 }
+
+export const activityAges = (a: { min_age: number; max_age: number | null }) => (a.max_age === null ? `${a.min_age} and older` : `${a.min_age} to ${a.max_age}`);
 
 export function moment(iso: string, timeZone = "Asia/Kolkata", withTime = true): string {
   return new Intl.DateTimeFormat("en-IN", { dateStyle: "long", ...(withTime ? { timeStyle: "short" } : {}), timeZone }).format(new Date(iso));

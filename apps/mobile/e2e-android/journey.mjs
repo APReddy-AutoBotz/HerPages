@@ -78,7 +78,8 @@ try {
   adb("install", "-r", apk);
   const asks = shell(`dumpsys package ${APP}`).split(/install permissions:|runtime permissions:/)[0].match(/[\w.]+\.(?:permission|launcher)\.[\w.]+/g) ?? [];
   console.log("The app may ask for:", [...new Set(asks)].join(", "));
-  assert.deepEqual(asks.filter((name) => /LOCATION|CONTACTS|CAMERA|RECORD_AUDIO|EXACT_ALARM|ALERT_WINDOW|C2D|c2dm|badge|launcher/i.test(name)), [], "The app asks for something it does not need");
+  assert.deepEqual(asks.filter((name) => /LOCATION|CONTACTS|RECORD_AUDIO|EXACT_ALARM|ALERT_WINDOW|C2D|c2dm|badge|launcher/i.test(name)), [], "The app asks for something it does not need");
+  assert.match(shell(`dumpsys package ${APP}`), /android\.permission\.CAMERA: granted=false/, "The camera is allowed before she was asked");
   adb("root");
   await sleep(3000);
   adb("wait-for-device");

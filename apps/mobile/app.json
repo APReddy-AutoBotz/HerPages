@@ -21,8 +21,10 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.READ_CONTACTS",
+        "android.permission.READ_MEDIA_IMAGES",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.VIBRATE",
+        "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
         "com.google.android.c2dm.permission.RECEIVE",
         "com.sec.android.provider.badge.permission.READ",
         "com.sec.android.provider.badge.permission.WRITE",
@@ -85,8 +87,16 @@
         "expo-image-picker",
         {
           "photosPermission": "Choose a photo to add to a Page",
-          "cameraPermission": false,
+          "cameraPermission": "Read the code on your new phone. Nothing is recorded.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Read the code on your new phone. Nothing is recorded.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -108,7 +118,8 @@
           "color": "#5443B4"
         }
       ],
-      "./plugins/no-device-transfer.js"
+      "./plugins/no-device-transfer.js",
+      "./plugins/code-scanner.js"
     ],
     "icon": "./assets/icon.png"
   }

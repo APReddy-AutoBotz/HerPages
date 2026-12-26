@@ -222,7 +222,10 @@ export function backupRoutes(app: FastifyInstance, guard: Guard) {
   app.get("/v1/delegations", (request: FastifyRequest) =>
     guard.read(request, async (q) => ({
       items: await q.rows(
-        `select id, scope, state, expires_at, principal_id = hp.principal_id() as you_gave_it from hp.delegations order by created_at desc limit 100`),
+        // Which application it is stays with the person whose application it is.
+        `select id, scope, state, expires_at, principal_id = hp.principal_id() as you_gave_it,
+           case when principal_id = hp.principal_id() then resource_id end as application_id
+         from hp.delegations order by created_at desc limit 100`),
       progress: await q.rows("select delegation_id, application_state from hp.delegated_progress()"),
     })));
 

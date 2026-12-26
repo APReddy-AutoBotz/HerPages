@@ -6,6 +6,7 @@ import { Guard, type Services } from "./http.js";
 import { accountRoutes } from "./routes/account.js";
 import { assistanceRoutes } from "./routes/assistance.js";
 import { backupRoutes } from "./routes/backup.js";
+import { activityRoutes } from "./routes/activities.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { communityRoutes } from "./routes/community.js";
 import { consentRoutes } from "./routes/consent.js";
@@ -82,7 +83,7 @@ export function buildApp(services: Services, options: AppOptions = {}) {
   app.setNotFoundHandler((request, reply) =>
     reply.status(404).send({ code: "FORBIDDEN", message: "This is not available to you.", request_id: request.id }));
 
-  for (const routes of [healthRoutes, accountRoutes, consentRoutes, catalogRoutes, organizationRoutes, privacyRoutes, backupRoutes,
+  for (const routes of [healthRoutes, accountRoutes, consentRoutes, catalogRoutes, activityRoutes, organizationRoutes, privacyRoutes, backupRoutes,
     communityRoutes, safetyRoutes, planRoutes, assistanceRoutes, operationsRoutes]) {
     routes(app, guard);
   }

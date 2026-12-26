@@ -188,6 +188,7 @@ function SignedIn({ account, email, onSignIn }: { account: Account; email: strin
               </View>
             );
           })}
+          {on && thisPhone?.state === "active" ? <Button kind="secondary" label={t.addPhone} onPress={() => router.push("/add-phone")} /> : null}
         </View>
       ) : null}
 

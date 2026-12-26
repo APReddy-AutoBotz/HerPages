@@ -15,11 +15,11 @@ export function publishedListing(record: unknown): Listing | null {
 }
 
 /** The public list, without saying who asks. Throws if any part of it cannot be fetched. */
-export async function fetchPublished(apiUrl: string, fetch: (url: string) => Promise<Response>): Promise<{ open: boolean; items: unknown[] }> {
+export async function fetchPublished(apiUrl: string, list: "opportunities" | "activities", fetch: (url: string) => Promise<Response>): Promise<{ open: boolean; items: unknown[] }> {
   const items: unknown[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MOST_PAGES; page++) {
-    const response = await fetch(`${apiUrl}/v1/catalog/opportunities?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    const response = await fetch(`${apiUrl}/v1/catalog/${list}${list === "activities" ? "" : `?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`}`);
     const answer = (await response.json()) as { items?: unknown[]; next_cursor?: string | null; code?: string };
     if (answer.code === "FEATURE_DISABLED") return { open: false, items: [] };
     if (!response.ok || !Array.isArray(answer.items)) throw new Error(`The list could not be fetched (${response.status})`);

@@ -1,8 +1,8 @@
-import { DEMO_ACTIVITIES } from "@herpages/catalog";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
-import { copy } from "@/copy";
-import { Button, Empty, Notice, Screen, Txt } from "@/ui/kit";
+import { copy, dayOf } from "@/copy";
+import { useActivities } from "@/online/activities";
+import { Button, Empty, Loading, Notice, Screen, Txt } from "@/ui/kit";
 import { useStore, useVaultData } from "@/vault/vault-provider";
 
 export default function ActivityDetail() {
@@ -11,7 +11,9 @@ export default function ActivityDetail() {
   const router = useRouter();
   const { run } = useStore();
   const choice = useVaultData(async (store) => (await store.getActivityChoices()).get(id) ?? null, id);
-  const activity = DEMO_ACTIVITIES.find((a) => a.id === id);
+  const { activities, find } = useActivities();
+  if (!activities) return <Screen back><Loading /></Screen>;
+  const activity = find(id);
   if (!activity) return <Screen back><Empty title={t.missing} body="" /></Screen>;
   const choose = (value: "done" | "skipped" | null) => void run((store) => store.setActivityChoice(id, value));
 
@@ -39,7 +41,7 @@ export default function ActivityDetail() {
       {activity.safety ? <Notice tone="warning">{`${t.safety}: ${activity.safety}`}</Notice> : null}
       <View>
         <Txt variant="small" tone="mutedText">{`${t.source}: ${activity.source}`}</Txt>
-        {activity.review.state === "demo" ? <Txt variant="small" tone="mutedText">{t.unreviewed}</Txt> : null}
+        <Txt variant="small" tone="mutedText">{activity.review.state === "demo" ? t.unreviewed : t.reviewed(dayOf(activity.review.reviewedOn))}</Txt>
       </View>
       {choice ? (
         <Notice tone={choice === "done" ? "success" : "info"} action={<Button kind="secondary" label={t.again} onPress={() => choose(null)} />}>{choice === "done" ? t.doneNote : t.skipNote}</Notice>

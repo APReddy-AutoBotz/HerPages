@@ -16,7 +16,7 @@ A refusal for a missing record and for someone else's record is the same `FORBID
 
 ## Core command semantics
 
-`GET /v1/catalog/opportunities`: only published, reviewed metadata. Coarse public filtering; baseline personal matching stays local. `GET /v1/me/capabilities`: current versioned capability response with expiry; a client cache cannot authorize a server action.
+`GET /v1/catalog/activities`: the whole published list, never filtered by the service, so a request says nothing about interests or age. `GET /v1/catalog/opportunities`: only published, reviewed metadata. Coarse public filtering; baseline personal matching stays local. `GET /v1/me/capabilities`: current versioned capability response with expiry; a client cache cannot authorize a server action.
 
 `POST /v1/consents`: records a purpose-specific receipt after approved assurance and correct actor-subject authority. It is not a bypass for creating a guardian relationship. `POST /v1/consents/{id}/withdraw`: reevaluates dependent grants and queued disclosures, without deleting evidence needed for lawful audit.
 
@@ -24,7 +24,7 @@ A refusal for a missing record and for someone else's record is the same `FORBID
 
 `POST /v1/devices/{id}/revoke`: fresh-auth operation; invalidates future grants and refresh/session routes as designed. It cannot erase an offline device or recipient copy. `POST /v1/privacy/deletions`: purpose-aware workflow with separate receipt, state and hold information.
 
-`POST /v1/organizations/{id}/opportunities`: tenant-scoped draft only. `POST /v1/opportunities/{id}/publish`: editor authorization plus review state; organization authors cannot self-approve.
+`POST /v1/editorial/activities` and `/{id}/submit`, `/{id}/decide`: editors only; whoever wrote any version since the last approval cannot approve. `POST /v1/organizations/{id}/opportunities`: tenant-scoped draft only. `POST /v1/opportunities/{id}/publish`: editor authorization plus review state; organization authors cannot self-approve.
 
 `POST /v1/ai/previews` shows the exact text, the supplier and what it keeps, and sends nothing. `POST /v1/ai/requests`: off by default; adult-only explicit selected disclosure, bounded purpose and approved provider. It must repeat the approval from the preview. It must reject a request before forwarding content when eligibility, consent or budget fails. The response states sources and uncertainty; it never grants a permission or triggers an application.
 

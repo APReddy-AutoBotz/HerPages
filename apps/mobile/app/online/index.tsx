@@ -20,6 +20,11 @@ export default function Online() {
         <RowLink icon="shield" label={t.checkIns.link} detail={t.checkIns.linkHint} onPress={() => router.push("/online/check-ins")} />
         <RowLink icon="pen" label={t.helper.link} detail={t.helper.linkHint} onPress={() => router.push("/online/helper")} />
       </Group>
+      <Group>
+        <RowLink icon="people" label={t.helpers.link} detail={t.helpers.linkHint} onPress={() => router.push("/online/helpers")} />
+        <RowLink icon="cloud" label={t.plan.link} detail={t.plan.linkHint} onPress={() => router.push("/online/plan")} />
+        <RowLink icon="check" label={t.agreements.link} detail={t.agreements.linkHint} onPress={() => router.push("/online/agreements")} />
+      </Group>
     </Screen>
   );
 }

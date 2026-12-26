@@ -1,4 +1,4 @@
-import { DEMO_ACTIVITIES } from "@herpages/catalog";
+import { type Activity, DEMO_ACTIVITIES } from "@herpages/catalog";
 import { z } from "zod";
 
 export const TEMPLATE_VERSION = "2026-12-1";
@@ -70,7 +70,10 @@ export interface PreparedRequest {
 /** Angle brackets in the material would let it pretend to end the block it is in. */
 const quote = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e");
 
-export function prepare(request: AssistanceRequest, listing: ListingSource | null): PreparedRequest {
+const MOST_ACTIVITIES = 40;
+
+/** `offered` are the activities it may point to: the reviewed ones where there are any. */
+export function prepare(request: AssistanceRequest, listing: ListingSource | null, offered: readonly Activity[] = DEMO_ACTIVITIES): PreparedRequest {
   if (request.purpose === "explain_opportunity") {
     if (!listing || listing.id !== request.opportunity_id) throw new Error("The listing does not match the request");
     const { id, title, organizer, category, countries, mode, eligibility, cost_status, deadline, timezone } = listing;
@@ -81,7 +84,7 @@ export function prepare(request: AssistanceRequest, listing: ListingSource | nul
       maxOutputTokens: 700, listing, activityIds: [],
     };
   }
-  const activities = DEMO_ACTIVITIES.filter((a) => a.maxAge === null).map((a) => ({ id: a.id, title: a.title, purpose: a.purpose, minutes: a.minutes }));
+  const activities = offered.filter((a) => a.maxAge === null).slice(0, MOST_ACTIVITIES).map((a) => ({ id: a.id, title: a.title, purpose: a.purpose, minutes: a.minutes }));
   return {
     purpose: request.purpose,
     system: `${SYSTEM}\nAnswer with ${SHAPES.plan_goal}`,

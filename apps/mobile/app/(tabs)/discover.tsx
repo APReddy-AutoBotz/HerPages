@@ -1,10 +1,11 @@
-import { browseListings, DEMO_ACTIVITIES, suggestActivities, type Listing, type Match } from "@herpages/catalog";
+import { browseListings, suggestActivities, type Listing, type Match } from "@herpages/catalog";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { canHaveAccount } from "@/account/settings";
 import { copy, dayAndShortMonth, dayOf, deadlineText } from "@/copy";
 import { StateLabel } from "@/features/listing-state";
 import { ActivityRow } from "@/features/activity-row";
+import { useActivities } from "@/online/activities";
 import { useListings } from "@/online/listings";
 import { Button, Chip, DateTile, Disc, Empty, Field, FilterRow, Group, Loading, Notice, RowButton, RowLink, Screen, Switcher, Txt } from "@/ui/kit";
 import { useVault, useVaultData } from "@/vault/vault-provider";
@@ -34,6 +35,7 @@ export default function Discover() {
   const router = useRouter();
   const { age, persona } = useVault();
   const { listings, from, state, at } = useListings();
+  const { activities: offered } = useActivities();
   const [view, setView] = useState<View_>("opportunities");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Listing["category"] | null>(null);
@@ -50,13 +52,13 @@ export default function Discover() {
       <Switcher label={t.title} value={view} onChange={setView} options={VIEWS.map((id) => ({ id, label: t[id] }))} />
     </>
   );
-  if (!data || !listings) return <Screen tab head={head}><Loading /></Screen>;
+  if (!data || !listings || !offered) return <Screen tab head={head}><Loading /></Screen>;
 
   const prefs = { interests: data.interests, age };
   const filters = view === "saved" ? {} : { query, remoteOnly, freeOnly, ...(category ? { category } : {}) };
   const matches = browseListings(listings, prefs, filters, now).filter((m) => view !== "saved" || data.saved.has(m.listing.id));
   const filtering = Boolean(query || category || remoteOnly || freeOnly);
-  const activities = suggestActivities(DEMO_ACTIVITIES, prefs, data.choices);
+  const activities = suggestActivities(offered, prefs, data.choices);
 
   return (
     <Screen tab head={head}>

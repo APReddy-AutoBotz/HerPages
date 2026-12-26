@@ -38,6 +38,16 @@
 | 9 Handover | HP-023, HP-026 | Runbooks, redacted logging, release manifest, clean-room setup check | Fresh-clone run |
 | 10 The phone meets the service | HP-007, HP-008 | Sign-in, account and backup screens, hidden without a service address | Journeys with two phones against the real API and PostgreSQL |
 | 11 The other phone screens | HP-016 to HP-019, HP-021 | Programs, published listings, AI helper, check-ins, circles and mentoring on the phone, hidden in the same way | The same, with two people at once |
+| 12 A new phone by its code | HP-008 | The code on the new phone, the camera on the trusted one | Two phones in a browser with an invented camera |
+| 13 People and plans | HP-009, HP-014, HP-022 | People who help her, plan and paid places, what she agreed to, on the phone | Journeys with two people |
+| 14 Reviewed activities | HP-011, HP-013 | Activities written and approved at the editors' desk, read by the phone | Database tests and a website journey |
+| 15 Telugu | HP-024 | A language choice and a draft for the critical texts, labelled as unchecked | Tests for missing texts and for layout |
+| 16 Phones that meet the service | HP-003, HP-008 | The connected app on an Android emulator; the first run on an iPhone simulator | CI runs |
+| 17 Ready for Supabase | HP-007, HP-026 | One command that sets up a project, one that checks it, packages to host | The commands run against an empty database |
+| 18 A daughter's Pages | HP-007, HP-009 | A guardian's request, a separate notebook for each child, and the handover at 18, all switched off | Journeys with a guardian and a young adult |
+| 19 Hardening | HP-023 | Load, dependency and security checks; a person's walk through everything | Written results and fixes |
+
+Stages 12 to 18 are the owner's instruction of 2026-12-26: finish everything that does not need the Supabase project, so that connecting it is a short, written step. What needs an answer from the owner is collected and not guessed. Stages that turn out to need a specialist or a provider stop at the switch.
 
 HP-025 (customer research) needs real conversations with people and cannot be completed by code.
 

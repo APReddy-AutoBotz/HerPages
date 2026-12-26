@@ -3,10 +3,12 @@ import {
   type AssistantProvider, AssistanceRequest, check, cost, LIMITATIONS, type ListingSource, mostItCanCost, prepare,
   type PreparedRequest, screenTyped, TEMPLATE_VERSION,
 } from "@herpages/assistance";
+import { publishedActivity } from "@herpages/catalog";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { ApiError } from "../errors.js";
 import { type Guard, parse } from "../http.js";
+import { publishedActivities } from "./activities.js";
 
 const WAIT_MS = 20_000;
 const LISTING = `id, title, organizer, source_url, category, countries, mode,
@@ -29,7 +31,9 @@ export function assistanceRoutes(app: FastifyInstance, guard: Guard) {
   async function ready(request: AssistanceRequest): Promise<PreparedRequest | "help_first" | "about_someone_else" | "private_details"> {
     if (request.purpose === "plan_goal") {
       const found = screenTyped(request.goal);
-      return found === "ok" ? prepare(request, null) : found;
+      if (found !== "ok") return found;
+      const reviewed = (await publishedActivities(guard)).flatMap((record) => publishedActivity(record) ?? []);
+      return prepare(request, null, reviewed.length > 0 ? reviewed : undefined);
     }
     const listing = await guard.services.db.asPublic((q) =>
       q.one<Omit<ListingSource, "deadline"> & { deadline: Date | string | null }>(`select ${LISTING} from hp.opportunities where id = $1`, [request.opportunity_id]));

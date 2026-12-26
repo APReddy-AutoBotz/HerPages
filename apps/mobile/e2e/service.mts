@@ -9,7 +9,7 @@ import { buildApp } from "@herpages/api/app";
 import { supabaseVerifier } from "@herpages/api/auth";
 import { FieldCrypto } from "@herpages/api/field-crypto";
 import type { AssistantProvider } from "@herpages/assistance";
-import { listing, NOTICE, publishNotices, startLocalPostgres } from "@herpages/service-db/testing";
+import { activity, listing, NOTICE, publishNotices, startLocalPostgres } from "@herpages/service-db/testing";
 import contract from "../../../contracts/feature-flags.json" with { type: "json" };
 import { startFileStore } from "../../../services/api/src/__tests__/file-store.js";
 import { startSignInStandIn } from "../../web/e2e/sign-in-stand-in.js";
@@ -94,7 +94,23 @@ const others: Record<string, (asked: (name: string) => string) => Promise<unknow
       return opened && Object.fromEntries(opened.map((f) => [f.field_name, fields.open(f.encrypted_value, ["application", program, applicant_ref, f.field_name])]));
     }));
   },
+  /** The organization starts reading. */
+  async "read-application"(asked) {
+    const { rows } = await db.admin.query("select id from hp.applications where program_id = $1", [asked("id")]);
+    for (const { id } of rows) await as(owner.id, "select hp.decide_application($1, 'in_review')", [id]);
+  },
+  /** What the payment provider's message would do. Nothing was really paid. */
+  async seat(asked) {
+    const { rows: [payer] } = await db.admin.query("select id from hp.principals where auth_user_id = $1", [signIn.userFor(asked("email")).id]);
+    await db.privileged.asBilling((q) => q.rows("select hp.record_payment($1, 'family_seat', 'invoice', $2, now() + interval '30 days')", [payer.id, `made-up-${payer.id}`]));
+  },
   assistant: async () => sentToAssistant,
+  /** One editor writes an activity and another approves it. */
+  async activity(asked) {
+    const id = (await as(editor.id, "select id from hp.save_activity(null, null, $1)", [activity({ title: asked("title") })]))[0]!.id;
+    await as(editor.id, "select hp.submit_activity($1, 1)", [id]);
+    await as(staff.id, "select hp.decide_activity($1, 1, 'published', 'Invented for a test')", [id]);
+  },
   async circle(asked) {
     const id = (await as(moderator.id, "select hp.save_circle(null, $1) as id", [{ name: asked("name"), about: "An invented circle for a test.", rules: "Be kind. Keep other people's stories here." }]))[0]!.id;
     await as(moderator.id, "select hp.set_circle_state($1, 'open')", [id]);

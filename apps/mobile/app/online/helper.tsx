@@ -1,9 +1,9 @@
 import { CONSTRAINTS, QUESTIONS } from "@herpages/assistance/request";
-import { DEMO_ACTIVITIES } from "@herpages/catalog";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy, deadlineText } from "@/copy";
+import { useActivities } from "@/online/activities";
 import { useListings } from "@/online/listings";
 import { AgreeFirst, type Allowed, Permission, StopUsing } from "@/online/permission";
 import { post, Trouble, useCommand } from "@/online/requests";
@@ -43,6 +43,7 @@ function Asking(allowed: Allowed) {
 }
 
 function Conversation({ allowed, goal, listing }: { allowed: Allowed; goal: { id: string; title: string } | null; listing: { id: string; title: string } | null }) {
+  const { find } = useActivities();
   const { account, signInAgain } = allowed;
   const router = useRouter();
   const { run } = useStore();
@@ -105,7 +106,7 @@ function Conversation({ allowed, goal, listing }: { allowed: Allowed; goal: { id
             ))}
             {draft.activity_ids.length > 0 ? (
               <Group title={t.activities}>
-                {DEMO_ACTIVITIES.filter((a) => draft.activity_ids.includes(a.id)).map((a) => <RowLink key={a.id} label={a.title} detail={a.purpose} onPress={() => router.push(`/activity/${a.id}`)} />)}
+                {draft.activity_ids.flatMap((id) => find(id) ?? []).map((a) => <RowLink key={a.id} label={a.title} detail={a.purpose} onPress={() => router.push(`/activity/${a.id}`)} />)}
               </Group>
             ) : null}
           </>

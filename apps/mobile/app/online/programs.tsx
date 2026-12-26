@@ -39,6 +39,7 @@ function List({ account, signInAgain }: Allowed) {
                   {a.state === "withdrawn" ? null : (
                     <>
                       <Txt variant="small" tone="mutedText">{t.until(dayOf(a.retention_until))}</Txt>
+                      <Button kind="secondary" label={t.follow} accessibilityLabel={`${t.follow}: ${a.program_title}`} onPress={() => router.push(`/online/helpers?application=${a.id}`)} />
                       <Button kind="danger" label={t.takeBack} accessibilityLabel={`${t.takeBack}: ${a.program_title}`} busy={busy === a.id} onPress={() => setAsking(a)} />
                     </>
                   )}

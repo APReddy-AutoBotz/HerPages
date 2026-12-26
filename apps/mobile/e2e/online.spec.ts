@@ -179,7 +179,7 @@ test("the published list is read without saying who she is, also later without a
   await expect(course).toBeVisible();
   await expect(page.getByText(/without telling it who you are/)).toBeVisible();
   await noAccessibilityFaults(page);
-  for (const request of sent.filter((r) => r.includes(":4191"))) expect(request).toMatch(/\/v1\/catalog\/opportunities(\?\S*)? $/);
+  for (const request of sent.filter((r) => r.includes(":4191"))) expect(request).toMatch(/\/v1\/catalog\/(opportunities(\?\S*)?|activities) $/);
   await course.click();
   await expect(page.getByText("Anyone curious. No telescope needed.").filter({ visible: true }).first()).toBeVisible();
   await noAccessibilityFaults(page);
@@ -451,4 +451,138 @@ test("no screen is wider than a small phone, and samples have none of this", asy
   await tab(page, "You").click();
   await expect(link(page, "Privacy and storage")).toBeVisible();
   await expect(link(page, "Online with HerPages")).toHaveCount(0);
+});
+
+test("somebody she trusts follows one application, and sees nothing but how far it is", async ({ page: hers, browser }) => {
+  const friend = await another(browser);
+  const title = unique("Made-up pottery course");
+  const program = await (await ask(named("/program", { title }))).text();
+  const seen: string[] = [];
+  friend.on("response", (response) => { if (response.url().includes(":4191")) void response.text().then((text) => seen.push(text), () => undefined); });
+  await arrive(friend, "People who help you", "Meera");
+  await noAccessibilityFaults(friend);
+  await expect(friend.getByText("Nobody has asked you.")).toBeVisible();
+  const code = await friend.getByTestId("your-code").innerText();
+
+  await arrive(hers, "Programs");
+  await link(hers, new RegExp(title)).click();
+  await box(hers, "Statement").fill("canary-77cd");
+  await button(hers, "See what will be sent").click();
+  await button(hers, "Agree and send").click();
+  await button(hers, "Your applications").click();
+  await button(hers, `Let somebody follow this: ${title}`).click();
+  await expect(hers.getByText(/They don't see your answers/)).toBeVisible();
+  await button(hers, "Ask them").click();
+  await expect(hers.getByText(/That isn't a complete code/)).toBeVisible();
+  await expect(hers.getByText(/Write a name/)).toBeVisible();
+  await noAccessibilityFaults(hers);
+  // Her own code, and one that belongs to nobody, get the same answer.
+  for (const wrong of [await hers.getByTestId("your-code").innerText(), "00000000-0000-4000-8000-000000000000"]) {
+    await box(hers, "Their code").fill(wrong);
+    await box(hers, "What do you call them?").fill("Meera K");
+    await button(hers, "Ask them").click();
+    await expect(hers.getByText(/That code can't be used/)).toBeVisible();
+  }
+  await box(hers, "Their code").fill(code);
+  await button(hers, "Ask them").click();
+  await expect(hers.getByText("Asked. They have to accept on their phone.")).toBeVisible();
+  await expect(hers.getByText(new RegExp(`For "${title}"\\. Asked, not answered yet`))).toBeVisible();
+
+  const look = async (page: Page) => { await back(page); await link(page, "People who help you").click(); };
+  await look(friend);
+  await box(friend, "What do you call them?").fill("Asha");
+  await button(friend, "Accept").click();
+  await expect(friend.getByText(/^Their application: Sent\. Can see it, until /)).toBeVisible();
+  await noAccessibilityFaults(friend);
+  await ask(named("/read-application", { id: program }));
+  await look(friend);
+  await expect(friend.getByText(/^Their application: Being read\./)).toBeVisible();
+  expect(seen.join("\n")).not.toMatch(new RegExp(`canary-77cd|${title}|${program}`));
+
+  await back(hers);
+  await button(hers, `Let somebody follow this: ${title}`).click();
+  await button(hers, "Stop: Meera K").click();
+  await inDialog(hers, "Stop");
+  await expect(hers.getByText("Nobody does.")).toBeVisible();
+  await look(friend);
+  await expect(friend.getByText("Nobody has asked you.")).toBeVisible();
+
+  // What she agreed to on the way is on record, with the place to end it.
+  await back(hers);
+  await back(hers);
+  await link(hers, "What you've agreed to").click();
+  await expect(hers.getByText("An application to a program")).toBeVisible();
+  await expect(hers.getByText("Nothing is waiting to be erased.")).toBeVisible();
+  await noAccessibilityFaults(hers);
+  await button(hers, "Where you can end it: An application to a program").click();
+  await button(hers, `Take back: ${title}`).click();
+  await inDialog(hers, "Take back");
+  await expect(hers.getByText("Your application was taken back.")).toBeVisible();
+  await back(hers);
+  await expect(hers.getByText("You haven't agreed to anything.")).toBeVisible();
+  await expect(hers.getByRole("heading", { name: "Ended" })).toBeVisible();
+});
+
+test("one person pays for another's place and learns only that it is used", async ({ page: hers, browser }) => {
+  const payer = await another(browser);
+  const paying = await arrive(payer, "Your plan", "Meera");
+  await arrive(hers, "Your plan");
+  await expect(hers.getByText("Room for backups: 1 GB")).toBeVisible();
+  await expect(hers.getByText("AI helper: 0 of 10 answers used this month")).toBeVisible();
+  await expect(hers.getByText("Plans can't be bought yet, and there are no prices yet.")).toBeVisible();
+  await noAccessibilityFaults(hers);
+  const code = await hers.getByTestId("your-code").innerText();
+
+  const look = async (page: Page) => { await back(page); await link(page, "Your plan").click(); };
+  await ask(named("/seat", { email: paying }));
+  await look(payer);
+  await expect(payer.getByText("Not used by anybody")).toBeVisible();
+  await button(payer, "Offer it to somebody").click();
+  await button(payer, "Offer").click();
+  await expect(payer.getByText(/That isn't a complete code/)).toBeVisible();
+  await box(payer, "Their code").fill(code);
+  await noAccessibilityFaults(payer);
+  await button(payer, "Offer").click();
+  await expect(payer.getByText("Offered. They decide on their phone.")).toBeVisible();
+  await expect(payer.getByText("Offered, not answered yet")).toBeVisible();
+
+  await look(hers);
+  await expect(hers.getByText(/They would see only that the place is in use/)).toBeVisible();
+  await noAccessibilityFaults(hers);
+  await button(hers, "Accept").click();
+  await expect(hers.getByText("Accepted. The new limits apply now.")).toBeVisible();
+  await expect(hers.getByText("Room for backups: 10 GB")).toBeVisible();
+  const told: string[] = [];
+  payer.on("response", (response) => { if (response.url().endsWith("/v1/plan")) void response.text().then((text) => told.push(text)); });
+  await look(payer);
+  await expect(payer.getByText("In use", { exact: true })).toBeVisible();
+  await expect.poll(() => told.join()).toContain("in_use");
+  expect(told.join()).not.toContain(code);
+
+  await button(hers, "Give up this place").click();
+  await inDialog(hers, "Give up this place");
+  await expect(hers.getByText("You gave up the place.")).toBeVisible();
+  await expect(hers.getByText("Room for backups: 1 GB")).toBeVisible();
+  await look(payer);
+  await expect(payer.getByText("Not used by anybody")).toBeVisible();
+});
+
+test("reviewed activities take the place of the ones the app came with, also offline", async ({ page, context }) => {
+  const title = unique("Made-up cloud watching");
+  await ask(named("/activity", { title }));
+  const sent = everythingSent(page);
+  await setUp(page);
+  await tab(page, "Discover").click();
+  await page.getByRole("radio", { name: "Activities" }).or(button(page, "Activities")).first().click();
+  await expect(link(page, new RegExp(title))).toBeVisible();
+  await expect(page.getByText("Draw a map of a place you know well")).toHaveCount(0);
+  for (const request of sent.filter((r) => r.includes("/activities"))) expect(request).toMatch(/\/v1\/catalog\/activities $/);
+  await context.route(/:4191/, (route) => route.abort());
+  await link(page, new RegExp(title)).click();
+  await expect(page.getByText(/^A HerPages editor checked it on /)).toBeVisible();
+  await expect(page.getByText("No editor has reviewed it yet", { exact: false })).toHaveCount(0);
+  await noAccessibilityFaults(page);
+  await button(page, "I did this").click();
+  await button(page, "Write about it").click();
+  await expect(box(page, "Title")).toHaveValue(title);
 });

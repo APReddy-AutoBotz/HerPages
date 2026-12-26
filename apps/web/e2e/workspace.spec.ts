@@ -211,3 +211,49 @@ test("an organization reads only what its program asked for", async ({ browser }
   await owner.getByRole("link", { name: "Back to the program" }).click();
   await expect(owner.getByText("Accepted").first()).toBeVisible();
 });
+
+test("an activity reaches people's phones only after a second editor went through it", async ({ browser, request }) => {
+  const title = `Made-up shadow walk ${Date.now()}`;
+  const [writer, checker] = [await signIn(browser, someone("writer"), ["editor"]), await signIn(browser, someone("checker"), ["editor"])];
+  const onPhones = async () => (await (await request.get("http://127.0.0.1:4181/v1/catalog/activities")).json()).items.map((a: { title: string }) => a.title);
+  await writer.goto("/work/editorial");
+  await writer.getByRole("link", { name: "Activities" }).click();
+  await expectUsable(writer);
+  // Starts from one the app came with, so the words are there already.
+  await writer.getByRole("link", { name: "Make a shadow clock" }).click();
+  await expect(writer.getByLabel("What needs care")).toHaveValue("Never look straight at the Sun.");
+  await writer.getByLabel("Title").fill(title);
+  await writer.getByRole("checkbox", { name: "Science" }).uncheck();
+  await writer.getByRole("button", { name: "Save as a draft" }).click();
+  await expect(writer.getByText("Choose one to four things it is about.")).toBeVisible();
+  await expect(writer.getByLabel("Title")).toHaveValue(title);
+  await writer.getByRole("checkbox", { name: "Nature and gardening" }).check();
+  await expectUsable(writer);
+  await writer.getByRole("button", { name: "Save as a draft" }).click();
+  await expect(writer.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  const page = new URL(writer.url()).pathname;
+  await writer.getByRole("button", { name: "Send to another editor" }).click();
+  await expect(writer.getByText("You wrote a version of this", { exact: false })).toBeVisible();
+  await expect(writer.getByRole("button", { name: "Publish" })).toHaveCount(0);
+  expect(await onPhones()).not.toContain(title);
+
+  await checker.goto("/work/editorial/activities");
+  await checker.getByRole("link", { name: title }).click();
+  await checker.getByLabel("What you found").fill("Did it with a bottle on the balcony.");
+  await checker.getByRole("button", { name: "Publish" }).click();
+  await expect(checker.getByText("Tick every check first")).toBeVisible();
+  for (const box of await checker.getByRole("group", { name: "I went through it and" }).getByRole("checkbox").all()) await box.check();
+  await expectUsable(checker);
+  await checker.getByRole("button", { name: "Publish" }).click();
+  await expect(checker.getByRole("button", { name: "Still right" })).toBeVisible();
+  expect(await onPhones()).toContain(title);
+
+  await writer.goto(page);
+  await writer.getByText("Change this activity").click();
+  await writer.getByLabel("Minutes it takes").fill("50");
+  await writer.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(writer.getByText("Waiting for another editor")).toBeVisible();
+  await checker.goto(page);
+  await expect(checker.getByRole("table").getByRole("row")).toHaveCount(2);
+  await expect(checker.getByRole("cell", { name: "50 minutes" })).toBeVisible();
+});

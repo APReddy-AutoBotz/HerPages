@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { CAMERA } from "./e2e/camera";
 
 const phone = devices["Pixel 7"];
 const CONNECTED = ["connected.spec.ts", "online.spec.ts"];
@@ -16,7 +17,7 @@ export default defineConfig({
       // The same app built with a service address. A phone app isn't bound by a browser's
       // same-origin rule, so it is off here and only here.
       name: "connected", testMatch: CONNECTED,
-      use: { ...phone, baseURL: "http://127.0.0.1:4190", launchOptions: { args: ["--disable-web-security"] } },
+      use: { ...phone, baseURL: "http://127.0.0.1:4190", channel: "chromium", launchOptions: { args: ["--disable-web-security", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${CAMERA}`] } },
     },
   ],
   webServer: [

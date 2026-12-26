@@ -1,3 +1,4 @@
+import { PublishedActivity } from "@herpages/contracts";
 import type { InterestId } from "./interests.js";
 
 export interface Activity {
@@ -13,8 +14,8 @@ export interface Activity {
   adaptations: string;
   safety: string | null;
   source: string;
-  /** Content is "demo" until a named editor reviews it (FR-026). */
-  review: { state: "demo" } | { state: "reviewed"; reviewer: string; reviewedOn: string; nextReviewOn: string };
+  /** "demo" for those that ship with the app. Only the service hands out reviewed ones (FR-026), and it never says who reviewed them. */
+  review: { state: "demo" } | { state: "reviewed"; reviewedOn: string; nextReviewOn: string };
 }
 
 const demo = { source: "Written for the HerPages demo", review: { state: "demo" } } as const;
@@ -106,6 +107,14 @@ export const DEMO_ACTIVITIES: readonly Activity[] = [
   },
 ];
 
-export function activityById(id: string): Activity | undefined {
-  return DEMO_ACTIVITIES.find((activity) => activity.id === id);
+/** An activity from the service, checked again here. Null if this app doesn't understand it. */
+export function publishedActivity(record: unknown): Activity | null {
+  const { success, data: a } = PublishedActivity.safeParse(record);
+  return success ? {
+    id: a.id, title: a.title, purpose: a.purpose, interests: a.themes, minAge: a.min_age, maxAge: a.max_age, minutes: a.minutes, materials: a.materials,
+    steps: a.steps, adaptations: a.adaptations, safety: a.safety, source: a.source, review: { state: "reviewed", reviewedOn: a.verified_at, nextReviewOn: a.next_review_at },
+  } : null;
 }
+
+/** An old copy on a phone cannot keep an activity going after its next check was due. */
+export const activityIsCurrent = ({ review }: Activity, now: Date) => review.state === "demo" || Date.parse(review.nextReviewOn) > now.getTime();
