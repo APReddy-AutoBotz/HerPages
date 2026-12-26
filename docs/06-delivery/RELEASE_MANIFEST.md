@@ -11,7 +11,8 @@
 | API, worker, service database | Built and tested | The same |
 | Sign-in and backup on the phone | Built and tested, hidden until the app is given a service address | A browser, against the real API on a developer's computer |
 | Applications, circles, mentoring, check-ins, AI helper and the published list on the phone | Built and tested, hidden in the same way. **Check-ins have no reminders and no push messages** | The same |
-| Plans and paid seats | Service side only, no screens | Nowhere |
+| A daughter's Pages and the handover at 18 | Built and tested with made-up people, hidden in the same way. Nobody can be confirmed as a guardian yet | The same |
+| Plans and paid seats | Service and phone screens, hidden in the same way. Nothing can be bought | The same |
 
 ## Switches
 
@@ -21,7 +22,7 @@ All switches in [feature-flags.json](../../contracts/feature-flags.json) are off
 
 | Integration | State | Needed from the owner |
 |---|---|---|
-| Hosting, database, sign-in, file storage | None. Tests use PostgreSQL 16, a local sign-in stand-in and local storage | A Supabase project, its region and a domain |
+| Hosting, database, sign-in, file storage | None. Commands to set up and check a Supabase project and three server images are ready and tried against a stand-in | A Supabase project, its region and a domain, then the steps in [supabase/README.md](../../supabase/README.md) |
 | Age and guardian checks | None, so nobody can become a confirmed adult or guardian | A provider and legal review |
 | Push messages | None. The worker marks them as not sent | An approved provider |
 | AI model | None. Tests use a stand-in | A provider, prices, retention terms |
@@ -35,10 +36,10 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 | Requirements | State |
 |---|---|
 | FR-001 to FR-008, FR-015, FR-021, FR-023 to FR-025, FR-027, FR-030, FR-032, FR-041, FR-042 | Built on the phone. FR-014's key change and FR-008's refusal are tested with stand-ins for the phone's key store |
-| FR-009 to FR-013, FR-019 | Built in the service and on the phone, hidden. No real camera has read the code of a new phone yet |
-| FR-014, FR-016, FR-017, FR-020, FR-053 to FR-056 | Built in the service. No phone screens |
+| FR-009 to FR-013, FR-017, FR-019, FR-020 | Built in the service and on the phone, hidden. No real camera has read the code of a new phone yet |
+| FR-014, FR-016, FR-053 to FR-056 | Built in the service; the phone follows its answers |
 | FR-022, FR-057, FR-063 | Built in the service and on the phone, hidden. Nothing can be bought |
-| FR-018 | Built in the service and, for an adult's own agreements, on the phone |
+| FR-018 | Built in the service and on the phone, for an adult's own agreements and a guardian's for a child |
 | FR-028, FR-029, FR-031, FR-033, FR-034, FR-050 to FR-052 | Built in the service and on the website |
 | FR-026 | Listings and activities need a second person's approval. **No person has reviewed an activity yet**; until then the app shows its own, marked as unreviewed |
 | FR-035 | No partner statistics are offered at all, so none can identify a person |
@@ -46,7 +47,7 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 | FR-045, FR-048, FR-049 | Refusals and clean logs, tested |
 | FR-058, FR-064 | This repository and this file |
 | FR-059 | Contrast, text size, reduced motion and automated checks pass. **Nobody has used it with a screen reader** |
-| FR-060 | Phone wording is in one file. **There is no Telugu yet**; a person has to write or check it |
+| FR-060 | A Telugu draft for everything that works without an account. **No person has checked it**, so a release build cannot offer it. The table for the reviewer is [TELUGU_REVIEW.md](../02-design/TELUGU_REVIEW.md) |
 | FR-061 | The runbook has tried steps. **No people are assigned, there is no private reporting address and no exercise was held** |
 | FR-062 | **Not done.** It needs conversations with real people |
 
@@ -54,13 +55,16 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 
 | Check | Result |
 |---|---|
-| Unit and database tests | 471: policy 20, domain 23, phone app 25, design 7, plant 17, contracts 7, catalog 14, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 158, API 68, worker 18, documents validator separately |
-| Browser journeys | 25 on the phone demo, 17 on the phone app with the real API and PostgreSQL, 15 on the website with the real API and PostgreSQL |
+| Unit and database tests | 556: policy 20, domain 23, phone app 82, design 10, plant 17, contracts 7, catalog 14, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 161, API 73, worker 18, project set-up 17, documents validator separately |
+| Browser journeys | 28 on the phone demo, 21 on the phone app with the real API and PostgreSQL, 18 on the website with the real API and PostgreSQL |
 | Android | Twelve steps on an Android 14 emulator, offline, reminders included, on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598), which keeps the installable file for 30 days) |
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
+| Many people at once | 26 questions, 40 requests at once, 20,000 invented people: 95 of 100 answers within 0.6 seconds on one computer |
+| Known holes in libraries | None without a decision, [checked every week](../04-trust/DEPENDENCIES.md) |
+| Setting up a project | An empty database and a stand-in for Supabase, twice in a row; three server images started on them |
 | Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |
 
-**Not run:** any physical phone; any iPhone; a screen reader with a person; a hosted database; real storage, push, payment or AI providers; load tests; an outside security test; an incident exercise.
+**Not run:** any physical phone; any iPhone; a screen reader with a person; a hosted database; real storage, push, payment or AI providers; load tests on hosted servers; an outside security test; an incident exercise.
 
 ## Undoing a release
 

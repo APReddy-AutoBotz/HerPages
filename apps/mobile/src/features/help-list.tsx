@@ -31,10 +31,10 @@ export function HelpList() {
         <Card key={resource.id}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16 }}>
             <Txt variant="numeral">{resource.number}</Txt>
-            <Txt variant="heading" style={{ flexShrink: 1 }}>{resource.name}</Txt>
+            <Txt variant="heading" style={{ flexShrink: 1 }}>{t.numbers[resource.id]!.name}</Txt>
           </View>
-          <Txt>{resource.description}</Txt>
-          <Button kind={resource.emergency ? "primary" : "secondary"} icon="phone" label={t.call(resource.number)} accessibilityLabel={`${t.call(resource.number)}, ${resource.name}`} onPress={() => setChosen(resource)} style={resource.emergency ? undefined : { alignSelf: "flex-start" }} />
+          <Txt>{t.numbers[resource.id]!.description}</Txt>
+          <Button kind={resource.emergency ? "primary" : "secondary"} icon="phone" label={t.call(resource.number)} accessibilityLabel={`${t.call(resource.number)}, ${t.numbers[resource.id]!.name}`} onPress={() => setChosen(resource)} style={resource.emergency ? undefined : { alignSelf: "flex-start" }} />
           <Txt variant="small" tone="mutedText">{t.source(resource.sourceName, longDate(resource.checkedOn))}</Txt>
           {isReviewOverdue(resource, today) ? <Txt variant="small" tone="warning">{t.overdue}</Txt> : null}
         </Card>
@@ -42,7 +42,7 @@ export function HelpList() {
       <Txt variant="small" tone="mutedText">{t.offline}</Txt>
       <Dialog
         open={chosen !== null}
-        title={chosen ? `${chosen.name}. ${t.handoffTitle(chosen.number)}` : ""}
+        title={chosen ? `${t.numbers[chosen.id]!.name}. ${t.handoffTitle(chosen.number)}` : ""}
         body={t.handoffBody}
         confirm={chosen ? t.call(chosen.number) : ""}
         onClose={() => setChosen(null)}

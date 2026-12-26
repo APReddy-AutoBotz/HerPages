@@ -24,8 +24,8 @@ export default function RootLayout() {
 /** Private screens exist only while a vault is open, so a deep link can never reach one. */
 function Navigator() {
   const { status } = useVault();
-  const { colors, reduceMotion } = useTheme();
-  const lettering = useLettering();
+  const { colors, language, reduceMotion } = useTheme();
+  const lettering = useLettering(language);
   if (status === "loading" || !lettering) {
     return <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.background }}><Loading /></View>;
   }
@@ -51,6 +51,10 @@ function Navigator() {
           <Stack.Screen name="encrypted-copy" options={{ title: copy.copies.title }} />
           <Stack.Screen name="account" options={{ title: copy.account.title }} />
           <Stack.Screen name="add-phone" options={{ title: copy.addPhone.title }} />
+          <Stack.Screen name="family/index" options={{ title: copy.family.title }} />
+          <Stack.Screen name="family/[id]" options={{ title: copy.family.title }} />
+          <Stack.Screen name="family/copy/[id]" options={{ title: copy.copies.title }} />
+          <Stack.Screen name="family/hand-over/[id]" options={{ title: copy.family.reading.title }} />
           <Stack.Screen name="online/index" options={{ title: copy.online.title }} />
           <Stack.Screen name="online/programs" options={{ title: copy.online.programs.title }} />
           <Stack.Screen name="online/program/[id]" options={{ title: copy.online.programs.title }} />

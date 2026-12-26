@@ -1,15 +1,23 @@
 "use server";
 import { redirect } from "next/navigation";
-import { callApi, Refusal } from "@/server/api";
+import { callApi, Refusal, visitorAddress } from "@/server/api";
+import { Brake } from "@/server/brake";
 import { askProvider, saveSession, SignInProblem, type Tokens } from "@/server/session";
 
 export interface SignInState { step: "email" | "code"; email?: string; problem?: string }
+
+// An office behind one address can still sign in together.
+const emails = new Brake(10, 10 * 60_000), codes = new Brake(30, 10 * 60_000);
 
 export async function signIn(_: SignInState, form: FormData): Promise<SignInState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const step = form.get("step");
   if (step === "restart") return { step: "email", email };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return { step: "email", email, problem: "Enter an email address, like name@example.com." };
+  // Without a host in front there is no address, as on a developer's computer. Then all count as one.
+  if (!(step === "code" ? codes : emails).passes((await visitorAddress()) ?? "nobody")) {
+    return { step: step === "code" ? "code" : "email", email, problem: "Too many tries. Wait ten minutes, then ask for a new code." };
+  }
   try {
     if (step !== "code") {
       await askProvider("/otp", { body: { email, create_user: true } });

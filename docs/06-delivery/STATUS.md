@@ -7,7 +7,7 @@
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
 | Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; Android 14 emulator run; physical phone and iPhone NOT RUN; cryptography review NOT DONE | No | No |
 | Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 142 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
-| Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service, phone package and phone screens; the screens are hidden until the app has a service address; no storage connected, switched off | 21 journeys with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
+| Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service, phone package and phone screens; the screens are hidden until the app has a service address; no storage connected, switched off | 20 browser journeys on the phone app with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
 | Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks, Android 14 emulator run; physical phone NOT RUN | No | No |
 | Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings. Activities can go through the editors' desk; until one has, the app shows its own, marked as unreviewed | Matching, recurrence and expiry tests; browser journeys | No | No |
@@ -34,7 +34,7 @@ Limits that must stay visible:
 
 - The phone build has run on an emulator only (stage 4 below), not on a physical phone, and never on an iPhone.
 - Listings are invented. No activity has been reviewed by a person yet (the desk for it came with stage 14). Help numbers were read on government pages on 2026-12-25, but nobody has placed a test call.
-- Text is English only. Telugu needs a person to review it (FR-060).
+- Telugu exists as an unchecked draft since stage 15; a person has to review it (FR-060).
 - Reminders for routines were added in stage 9.
 - Automated accessibility checks do not replace a screen-reader session with real users.
 
@@ -197,6 +197,54 @@ Tested in a browser with two phones, a real QR code and an invented camera, agai
 
 Limits that must stay visible: no real camera has read a code yet, and like everything about backup it stays hidden without a service address.
 
+## Stage 19, 2026-12-26
+
+**Requirements:** FR-055, NFR-05, NFR-09, NFR-18. **Task:** HP-023.
+
+- **Many people at once.** `pnpm --filter @herpages/api load` fills a throwaway database with 20,000 invented people, 8,000 backups with 96,000 saved states, 60,000 posts and 3,000 listings, and asks the real API 26 questions with 40 requests at once. "What I've agreed to" took more than ten seconds at that size and "My applications" and the editors' queue more than half a second each, because a rule was worked out again for every record. The rules are the same but are worked out once now (`20261226000400_large_tables.sql`), and a test refuses a rule that goes back to that. Every question is answered within 0.6 seconds in 95 of 100 cases on four shared processors. This finds slow questions; it does not say how fast a hosted service is.
+- **Damaged requests.** Every address of the API gets thousands of broken, oversized and hostile values. None makes it fail. A letter cut in half or a number that is too large used to be answered with "try again later"; it is now called a wrong value.
+- **Sign-in on the website.** Supabase counts all partners as one address, so one visitor could have used up everybody's codes. Each visitor now has a limit of their own before that.
+- **Links from outside** open no screen in the phone app.
+- **Libraries.** 73 known holes, five of them critical, are down to 13 in code that HerPages never runs. Next.js, Zod, Fastify and Vitest were moved to repaired versions. A weekly check looks for new ones and for licenses nobody has agreed to: [DEPENDENCIES.md](../04-trust/DEPENDENCIES.md).
+- **Open-source licenses** can be read in the app under Privacy and storage: 93 parts. The Java and Swift libraries that come with an installed app are still missing there.
+- **A walk through every screen** of the app and page of the website, on a phone-sized and a computer-sized window.
+
+NOT DONE: an outside security test, a load test on hosted servers.
+
+## Stage 18, 2026-12-26
+
+**Requirements:** FR-016, FR-017, FR-019, FR-020. **Tasks:** HP-007, HP-009. **Screen:** UI-14. **Decision:** ADR-029.
+
+- **A guardian can ask to be confirmed,** agree separately to what is stored for a child, and take that back. No provider checks anybody yet, so nobody can get further than asking.
+- **Each child has a notebook of her own** on the guardian's phone: its own encrypted file, its own key and its own photo folder. A line on every screen says whose Pages are open. Closing the app closes them.
+- **At 18 her Pages close for the guardian.** The young adult signs in on her own phone, shows a code, and the guardian passes the key on once. She restores the Pages first and accepts afterwards, so a broken connection cannot leave her without them. Then she is asked to make recovery words of her own; until she has, no new backup is made, because somebody else knows the old words.
+- **Either of them can stop a handover that looks wrong.** So can the young adult, on her own phone, before she takes over. It then waits for a person at HerPages, and her phone says so when she comes back later.
+- A child's vault is no longer mistaken for the guardian's own when their account is read.
+
+Tested in a browser against the real API and PostgreSQL, with a made-up guardian and a made-up young adult: keeping both notebooks apart, stopping, the handover with a camera reading the code, and stopping it. NOT RUN: a real phone, a real age or guardian check, legal and child-safety review. The switches stay off.
+
+## Stage 17, 2026-12-26
+
+**Requirements:** FR-064, NFR-09, NFR-10. **Tasks:** HP-007, HP-026. **Decision:** ADR-028.
+
+- **One command sets up a Supabase project** and can be repeated: database steps, passwords for the two logins, the private storage and a settings file for each part. A second one tries it out and says in plain words what is wrong. The steps for the owner are in [supabase/README.md](../../supabase/README.md).
+- **Trying everything out** runs on one computer against a project marked for made-up people. The API that gets hosted cannot do that.
+- **The built API could not start.** The build left the HerPages packages out, which no test had noticed because tests run from the source. It is one complete file now, and CI starts it.
+- **Server images** for the API, the worker and the website, without settings or keys, without administrator rights and with a read-only file system.
+- The API and the worker refuse a database on another computer unless they can check its certificate.
+
+Tested against an empty PostgreSQL that asks for passwords and a stand-in that answers like Supabase: setup twice, every fault the check knows, staff, trying out, and the three images. NOT RUN: a real Supabase project, Windows, a real phone on a cable.
+
+## Stage 15, 2026-12-26
+
+**Requirement:** FR-060, NFR-12. **Task:** HP-024. **Decision:** ADR-027.
+
+- **Telugu as a draft.** Everything that works without an account can be read in Telugu: setting up, Pages, goals, routines, Discover, the help numbers, recovery words, copies and deletion. She chooses it on the first screen or under Appearance and reading. Dates and lettering follow.
+- **Marked as unchecked.** A line on every screen says that nobody has checked the Telugu. A release build cannot offer it until a named person has approved it; a test holds that.
+- **For the reviewer:** every sentence beside its English one in [TELUGU_REVIEW.md](../02-design/TELUGU_REVIEW.md), the ones that can do harm first.
+
+Tested in a browser at 360 and 320 pixels, also with the largest letters: set up, write, search, find help, make recovery words, lock and go back to English, with automated accessibility checks. NOT RUN: a phone, a screen reader in Telugu, a person who reads Telugu.
+
 ## Stage 14, 2026-12-26
 
 **Requirements:** FR-026, FR-028, FR-029. **Tasks:** HP-011, HP-013. **Screens:** UI-08, UI-24.
@@ -223,17 +271,61 @@ Limits that must stay visible: nothing can be bought, there are no prices, and n
 
 **Requirements:** FR-005, FR-023, FR-059. **Task:** HP-005 and HP-010, appearance only. **Screens:** all.
 
-The owner asked for a better interface than the first build, then for more richness and motion, and then for something clean that everybody understands at once. The first pass had chapter covers and the edges of her Pages. The second put live marbled paper behind them; the owner found it confusing and it was never merged. What stands now is one plain colour for each chapter, white cards, one clear button on a screen, and one plant. The first plant was modelled; the owner then asked for a real one with a name or number on every leaf, and for a design that women relate to their own goals. So the plants are now scans of real ones, photographed leaf by leaf, and each leaf has the number and name of a Page or a finished step. The rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md) and the technical choice is ADR-025. It covers every phone screen, the public website, the workspace and the app icon. Names of screens and buttons stayed as they were, so the existing journeys test the new look. The demo sentence at the top is shorter and still says that the tab is a demo or the person is invented.
+The owner asked for a better interface than the first build, then for more richness and motion, and then for something clean that everybody understands at once. The first pass had chapter covers and the edges of her Pages. The second put live marbled paper behind them; the owner found it confusing and it was never merged. What stood on that day was one plain colour for each chapter, white cards, one clear button on a screen, and one plant; the colours and the cards were replaced by the room a day later (next section), and the plant stayed. The first plant was modelled; the owner then asked for a real one with a name or number on every leaf, and for a design that women relate to their own goals. So the plants are now scans of real ones, photographed leaf by leaf, and each leaf has the number and name of a Page or a finished step. The rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md) and the technical choice is ADR-025. It covers every phone screen, the public website, the workspace and the app icon. Names of screens and buttons stayed as they were, so the existing journeys test the new look. The demo sentence at the top is shorter and still says that the tab is a demo or the person is invented.
 
 New for her: the screen My plant, where every leaf is named, dated and opens what she did; the question "What matters most to you now?" in the set-up, which can be left open and changed, and which chooses her plant; the same choice for a goal, which grows its own plant from its steps. The notebook's second version stores what a goal is about and when it was reached. All of it stays on the phone. [Real trees](../01-product/REAL_TREES.md) for remarkable milestones are a plan with a flag that is off. The app says nothing about them.
 
 **Checked:** contrast of every chapter in light and dark by a test, that a leaf never moves or changes its number when more are added by a test, that every leaf has its picture and that numbers do not cover each other by a test, automated accessibility checks on the main screens in light and dark, the largest text at 320 pixels wide, that the plant is at rest within five seconds and stands still with reduced motion, and a look at every main screen. **Not checked:** a physical phone, how smooth it is on an inexpensive one, TalkBack or VoiceOver with a person, and what women of different ages think of it.
 
+## The room, 2026-12-26
+
+**Requirements:** FR-005, FR-023, FR-059. **Task:** HP-005 and HP-010, appearance only. **Screens:** all, and the website. **Decision:** ADR-030.
+
+The owner looked at the clean look again and found it basic, sent two sets of glass widgets to be surpassed, and found the numbered discs on the leaves not good to look at. The look is now one place: her room. Every chapter paints its wall in a deep colour, the sun falls on it through a window, her plant stands on a table in that sun, glass carries what she presses most and paper what she reads. Today, My plant, a goal, the welcome and the lock screen are the room itself; every other screen is a wall-coloured head over one sheet of paper. The website's first page is the same room and its other pages have the wall on top and paper below. A drop of water holds each leaf's number when her Pages open, then dries; the newest or the pressed leaf carries a paper label. The rules are in [DESIGN_SYSTEM.md](../02-design/DESIGN_SYSTEM.md). Names of screens and buttons stayed as they were, so the existing journeys test the new look.
+
+**Checked:** every pair of colours of the eleven rooms by day and by night (190 pairs in `tokens.json`, and the theme tests), that the sun never lies behind words, 27 journeys of the demo and 21 of the connected app in a browser, 16 website journeys, automated accessibility checks in light and dark on the app's main screens and the website's public pages, the largest text and a 320-pixel screen, that everything is at rest within five seconds and still with reduced motion, and a look at every main screen in each state. **Not checked:** a physical phone, how smooth the glass is on an inexpensive one, a screen reader with a person, and what women of different ages think of it. **Open with the owner:** whether the drops should stay on the leaves all the time.
+
+## Security round, 2026-12-26
+
+**Requirements:** FR-055, NFR-09, NFR-18. **Task:** HP-023. Everything here ran against this repository and a service started on the same computer with invented people. Nothing was pointed at anybody else's computer.
+
+**What was run**
+
+- **Hostile requests against the real API and PostgreSQL** (Schemathesis 4.36, from the API contract): about 230,000 requests in three rounds, without a sign-in and with every staff role at once. Only the open addresses answered a request without a sign-in, and no request made the service fail. Who may read whose records is not something this tool can judge; the database tests and the API's own tests do that.
+- **A tool that looks for ways into the database through a web address** (sqlmap 1.10 on the public list, on a form and on the header that marks a repeated request): nothing. Its one claim was the rule that a person may have three organizations waiting at a time; the same values sent by hand were treated as plain text.
+- **A scan of the public website** (Wapiti 3.3, 26 pages, before and after the repairs).
+- **A scan of the workspace, signed in** (Wapiti 3.3, as an invented person with every staff role): 227 pages and forms. Uploads, script injection (also the kind that is stored and shown later), links that lead away, header injection and ways of asking that nobody needs were tried on all of them; database injection on 137, command injection on 126 and tricks with file names on 85 before the time allowed for each ran out. Nothing was found that can be used. Its one report, forms without a token against forged requests, is the next heading's last point.
+- **Hostile text typed by hand** into the name of an organization and the title, organizer and conditions of a listing: every page that shows them, for the organization, the editors, the moderators and the operators, shows it as text, and no script ran.
+- **Every file the iPhone app keeps, read after a sign-in and a backup** (the iPhone run does this each time): her Page, her recovery words and her sign-in must not be readable in any of them.
+- **The code read by rule sets** (Semgrep 1.190 with about 2,000 rules over 519 files, njsscan), **the history searched for keys and passwords** (gitleaks over every commit: none), and **the build instructions checked** (zizmor, actionlint).
+- **Supabase's own checks for a database** (splinter) on the migrations: every security check passes. Checked separately: all 59 tables have row-level security, nothing in schema `hp` can be used by the public role, and each of the 214 functions that act with more rights than their caller has a fixed search path.
+- **The phone app's settings read through**: no backup of the app's files, no permission nobody planned, an encrypted store, no screenshots of the recovery words, no link from outside opens a screen.
+
+**What it found, all repaired and covered by tests**
+
+- The API read what was sent, and which features are switched on, before it asked who was calling. A stranger could learn which features are on and how the service answers a broken or very large body. It now asks who is calling first, everywhere except the few addresses that are open to all (the public list, the notices, the two health addresses).
+- An address that was broken or far too long was answered by the framework itself: without the protective headers, and with the address repeated in the answer. It is now refused like everything else.
+- The website's own program files were sent without the header that stops a browser from guessing their type, and a way of asking that nobody needs (`OPTIONS`, `PUT`, `DELETE`, `PATCH`) made the server fail instead of refusing. Both are repaired, and `X-Frame-Options` is sent for browsers that only know the older way of forbidding frames.
+- A link that leaves the website is only a link when its address is a public `https` site. The database already guaranteed that; the website now checks it too.
+- Two references that are emptied when a saved state of a backup or a notice goes had no index, so erasing would have become slower with every person (`20261226000600_cleaning_up_after_a_parent.sql`). A test now refuses such a reference without one.
+- The encryption of single fields states the length of its check value instead of relying on the default. A weekly check could run twice at once. A test left a database server running after every run.
+- An iPhone kept a copy of what the app fetched in a readable file of the app's own, its web cache, and her sign-in was in it. Whoever could read the files of her unlocked phone could have used her account until that sign-in ran out; her Pages were never in it, they stay encrypted. The iPhone run's reading of the app's files found it. The app now keeps nothing it fetches (`apps/mobile/plugins/nothing-kept-from-the-network.js`), whatever a service answers. The Android app's files were read in the same way and held nothing.
+- A form sent to the workspace from a page of another website was refused, but only by the framework and as a failure of its own, and no test sent one. The website now refuses it itself, and a test sends the form for a new organization with a valid sign-in from three other places.
+
+**Looked at and left as it is**
+
+- The API answers "not found" where a stricter reading would say "not allowed this way". It gives nothing away.
+- In about thirty places the API refuses values that the contract would allow, such as control characters in a name or a number beyond what a database can hold. That is the safe direction; the contract can be made as strict as the service later.
+- `TRACE` makes the website's framework fail before the website's own code runs. Nothing that was sent comes back. The host in front should refuse it, and it must write `X-Forwarded-Host` itself: both are in [the hosting notes](../../supabase/README.md#hosting).
+- Three tables have two reading rules each, which costs a little speed and no safety.
+
+NOT RUN: a scan of the container images and of the built Android and iPhone apps, anything against a hosted service, and a test by somebody from outside. The outside test stays a condition for a release.
+
 ## HP-002
 
 **Status:** implemented and repository-verified. The accidental `/project/` nesting was repaired by PR #3 without rewriting history. Fresh GitHub CI passed frozen install, typecheck, 23 executable unit tests, build, Expo compatibility/doctor, and documentation validation.
 
-Selected foundation: Node 24 in CI, pnpm 11.27.0, Expo SDK 57-compatible React Native 0.86.3 / React 19.2.3, Next.js 16.3.5, Fastify 5.12.5, Vitest 5.0.1 and Zod 4.6.5.
+Selected foundation: Node 24 in CI, pnpm 11.27.0, Expo SDK 57-compatible React Native 0.86.3 / React 19.2.3, Next.js, Fastify, Vitest and Zod in the versions of the lockfile.
 
 ## HP-003 — encryption/key/recovery feasibility spike
 
@@ -286,7 +378,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-1. **When there is a Supabase project:** set it up as in [supabase/README.md](../../supabase/README.md), run Supabase's own security check on it, and try the website against it with invented people.
+1. **When there is a Supabase project:** `pnpm project:setup` as in [supabase/README.md](../../supabase/README.md), run Supabase's own security check on it, and try the website and an Android phone against it with invented people.
 2. **Then the phone against that project:** build it with the three addresses above and repeat the account and backup journeys on a real phone, then applications. Circles, check-ins and the AI helper only as their reviews approach. Check-ins also need a push service first.
 3. **On a real Android phone:** the emulator journey by hand, with fingerprint, on-screen keyboard, screen reader and battery.
 4. **With people:** the independent security review (G2), the legal and child-safety reviews (G3, G5), Telugu wording, editors for real listings.

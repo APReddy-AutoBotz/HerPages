@@ -1,17 +1,18 @@
+import { roomOf } from "@herpages/design-tokens";
 import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "@/copy";
-import { CHAPTERS } from "@/features/personas";
-import { skyOf, useTheme, type ChapterId } from "@/theme/theme";
+import { chapterLabel, CHAPTERS } from "@/features/personas";
+import { useTheme, type ChapterId } from "@/theme/theme";
 import { Icon } from "./icon";
 import { Txt } from "./kit";
 
-/** The two colours of a chapter: its sky, and what can be pressed. */
+/** The two colours of a chapter's room: its wall, and the sun that falls across it from the right. */
 export function Swatch({ chapter, size }: { chapter: ChapterId | null; size: number }) {
   const { dark } = useTheme();
-  const { sky, action } = skyOf(chapter, dark);
+  const { wall, light } = roomOf(chapter, dark);
   return (
-    <View aria-hidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: sky, overflow: "hidden" }}>
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: size / 2, backgroundColor: action }} />
+    <View aria-hidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: wall, overflow: "hidden" }}>
+      <View style={{ position: "absolute", left: size * 0.34, top: -size * 0.3, width: size * 0.34, height: size * 1.6, backgroundColor: light, transform: [{ rotate: "42deg" }] }} />
     </View>
   );
 }
@@ -19,7 +20,7 @@ export function Swatch({ chapter, size }: { chapter: ChapterId | null; size: num
 /** Every chapter is open to everyone; a suggestion is only a label. */
 export function ChapterPicker({ value, suggested, onChange }: { value: ChapterId | null; suggested: ChapterId | null; onChange: (id: ChapterId | null) => void }) {
   const { colors, line, scale } = useTheme();
-  const options: { id: ChapterId | null; label: string }[] = [{ id: null, label: copy.setup.neutral }, ...CHAPTERS];
+  const options: { id: ChapterId | null; label: string }[] = [{ id: null, label: copy.setup.neutral }, ...CHAPTERS.map(({ id }) => ({ id, label: chapterLabel(id) }))];
   return (
     <View role="radiogroup" aria-label={copy.appearance.chapter} style={grid.wrap}>
       {options.map(({ id, label }) => {

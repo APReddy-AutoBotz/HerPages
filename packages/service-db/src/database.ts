@@ -47,6 +47,9 @@ function translate(error: unknown): unknown {
   if (/^(08|53|57)/.test(code) || code === "ECONNREFUSED" || code === "ECONNRESET") {
     return new ServiceError("DEPENDENCY_UNAVAILABLE");
   }
+  // 22: a value the database cannot hold, such as a letter cut in half or a number that is too long.
+  // Trying again with the same value would never work, so it is not "unavailable". 22012 divides by zero: our mistake.
+  if (code.startsWith("22") && code !== "22012") return new ServiceError("VALIDATION_ERROR");
   return error;
 }
 
@@ -60,6 +63,17 @@ export interface Query {
 type Role = "hp_public" | "hp_user" | "hp_worker" | "hp_assurance" | "hp_operator" | "hp_billing";
 
 /**
+ * How to reach a database. Across a network the server has to prove who it is with a certificate
+ * we know; without one, passwords and records could be read on the way, so it is refused.
+ */
+export function connection(url: string, ca?: string): pg.ClientConfig {
+  if (ca) return { connectionString: url, ssl: { ca, rejectUnauthorized: true } };
+  const { hostname } = new URL(url);
+  if (["127.0.0.1", "localhost", "[::1]"].includes(hostname)) return { connectionString: url };
+  throw new Error("DATABASE_CA is needed for a database on another computer. See supabase/README.md.");
+}
+
+/**
  * Every piece of work runs in one transaction, as one narrow database role. The login
  * itself can do nothing: it owns no tables and has to choose a role each time.
  */
@@ -68,11 +82,10 @@ export class ServiceDatabase {
 
   constructor(options: { connectionString: string; maxConnections?: number; ca?: string }) {
     this.#pool = new pg.Pool({
-      connectionString: options.connectionString,
+      ...connection(options.connectionString, options.ca),
       max: options.maxConnections ?? 10,
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
-      ...(options.ca ? { ssl: { ca: options.ca, rejectUnauthorized: true } } : {}),
     });
     // An idle connection dropping is normal; the next query opens a new one.
     this.#pool.on("error", () => undefined);
@@ -107,8 +120,9 @@ export class ServiceDatabase {
     return this.#run("hp_billing", null, work);
   }
 
+  /** Closing twice is the same as closing once. */
   async close(): Promise<void> {
-    await this.#pool.end();
+    if (!this.#pool.ending) await this.#pool.end();
   }
 
   async #run<T>(role: Role, principalId: string | null, work: (q: Query) => Promise<T>, deviceId?: string): Promise<T> {

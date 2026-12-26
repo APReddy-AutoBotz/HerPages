@@ -2,8 +2,9 @@ import type { Tabs } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { room } from "@herpages/design-tokens";
 import { useTheme } from "@/theme/theme";
-import { Frost } from "./frost";
+import { Pane } from "./frost";
 import { Icon, type IconName } from "./icon";
 import { Txt, useFocusRing } from "./kit";
 
@@ -12,16 +13,16 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 const ICONS: Record<string, IconName> = { index: "today", pages: "pages", discover: "discover", help: "help", you: "you" };
 const SIMPLE = ["index", "pages", "help"];
 
-/** A bar of frosted glass that floats over the page. The mark of the open tab runs along it. */
+/** A bar of pale glass that floats over the page and over her room. The mark of the open tab runs along it. */
 export function TabBar({ state, descriptors, navigation }: TabBarProps) {
-  const { colors, line, simpleNavigation } = useTheme();
+  const { colors, line, barGlass, dark, simpleNavigation } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
   const tabs = state.routes.flatMap((route, index) => (ICONS[route.name] && (!simpleNavigation || SIMPLE.includes(route.name)) ? [{ route, index, icon: ICONS[route.name]! }] : []));
   return (
     <View pointerEvents="box-none" style={[bar.outer, { bottom: bottom + 10 }]}>
       <View testID="tab-bar" style={[bar.float, { borderColor: line }]}>
-        <View style={bar.glass}><Frost /></View>
+        <View style={bar.glass}><Pane color={barGlass} part={room.barGlass} tone={dark ? "dark" : "light"} /></View>
         <View role="tablist" onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} style={bar.inner}>
           <Drop at={tabs.findIndex(({ index }) => index === state.index)} size={width / tabs.length} color={colors.action} />
           {tabs.map(({ route, index, icon }) => (
@@ -68,21 +69,21 @@ function Drop({ at, size, color }: { at: number; size: number; color: string }) 
 }
 
 function IndexTab({ icon, label, selected, onPress }: { icon: IconName; label: string; selected: boolean; onPress: () => void }) {
-  const { colors, scale } = useTheme();
+  const { colors, scale, language } = useTheme();
   const { ring, handlers } = useFocusRing();
   // Five labels share one row, so growth is capped here and nowhere else.
   const grow = Math.min(scale, 1.15);
   return (
     <Pressable role="tab" aria-selected={selected} aria-label={label} onPress={onPress} {...handlers} style={[bar.tab, ring]}>
-      <Icon name={icon} color={selected ? colors.onAction : colors.mutedText} />
-      <Txt variant="tab" tone={selected ? "onAction" : "mutedText"} numberOfLines={1} style={{ fontSize: 13.5 * grow, lineHeight: 17 * grow }}>{label}</Txt>
+      <Icon name={icon} color={selected ? colors.onAction : colors.text} />
+      <Txt variant="tab" tone={selected ? "onAction" : "text"} numberOfLines={1} style={{ fontSize: 13.5 * grow, lineHeight: (language === "te" ? 21 : 17) * grow }}>{label}</Txt>
     </Pressable>
   );
 }
 
 const bar = StyleSheet.create({
   outer: { position: "absolute", left: 8, right: 8, alignItems: "center" },
-  float: { width: "100%", maxWidth: 520, borderRadius: 34, borderWidth: 1, padding: 4, boxShadow: "0 2px 6px rgba(29,21,40,0.12), 0 18px 40px -10px rgba(29,21,40,0.45)" },
+  float: { width: "100%", maxWidth: 520, borderRadius: 34, borderWidth: 1, padding: 4, boxShadow: "0 2px 6px rgba(0,0,0,0.14), 0 16px 36px -10px rgba(0,0,0,0.5)" },
   glass: { ...StyleSheet.absoluteFill, borderRadius: 33, overflow: "hidden" },
   shine: { ...StyleSheet.absoluteFill, borderRadius: 33, borderTopWidth: 1, opacity: 0.7 },
   inner: { flexDirection: "row" },

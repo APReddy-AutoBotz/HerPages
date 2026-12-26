@@ -8,5 +8,5 @@ export { approvePhone, enrollPhone, offerTransfer, receiveVaultKey, recoverWithW
 export { type BackupService, type ServiceCall, ServiceRefusal } from "./service.js";
 export { httpService, type HttpServiceOptions } from "./http-service.js";
 export {
-  Account, SignInProblem, type AccountKeeper, type AccountOverview, type AccountRecord, type KnownPhone, type Standing, type ServiceSettings,
+  Account, SignInProblem, type AccountKeeper, type AccountOverview, type AccountRecord, type BackupStanding, type ChildStanding, type FamilyOverview, type HandoverState, type KnownPhone, type Standing, type ServiceSettings, type StoredVault,
 } from "./account.js";

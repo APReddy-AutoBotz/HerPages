@@ -5,7 +5,6 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { accountFor, accountProblem, noticeFingerprint, saveBackup } from "@/account/account";
-import { canHaveAccount } from "@/account/settings";
 import { SignInForm } from "@/account/sign-in-form";
 import { WordsForm } from "@/account/words-form";
 import { copy, longDate } from "@/copy";
@@ -18,11 +17,11 @@ const t = copy.account;
 const dateOf = (iso: string) => longDate(civilDateOf(new Date(iso)));
 
 export default function AccountScreen() {
-  const { persona, age } = useVault();
+  const { accountAllowed } = useVault();
   const { store } = useStore();
   const record = useVaultData(async (s) => ({ of: await accountFor(s).record() }), "account");
   const [askAgain, setAskAgain] = useState(false);
-  if (!canHaveAccount(persona !== null, age)) return <Screen back title={t.title}><Txt>{copy.privacy.backupOff}</Txt></Screen>;
+  if (!accountAllowed) return <Screen back title={t.title}><Txt>{copy.privacy.backupOff}</Txt></Screen>;
   if (!store || !record) return <Screen back title={t.title}><Loading /></Screen>;
   return <Loaded account={accountFor(store)} email={record.of?.email} signedIn={Boolean(record.of?.tokens)} askAgain={askAgain} setAskAgain={setAskAgain} />;
 }
@@ -162,6 +161,11 @@ function SignedIn({ account, email, onSignIn }: { account: Account; email: strin
               if (!(await recoverWithWords(words, vault!.vault_id, thisPhone.device_id, await account.service(), deps))) return;
               await load();
             }} />
+          </>
+        ) : vault?.must_rotate && recovery.epoch <= vault.key_epoch ? (
+          <>
+            <Txt>{copy.family.takeOver.newWordsBody}</Txt>
+            <Button label={copy.family.takeOver.newWordsAction} onPress={() => router.push("/encrypted-copy")} />
           </>
         ) : (
           <>

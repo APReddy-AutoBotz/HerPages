@@ -23,7 +23,8 @@ function Bar({ done }: { done: boolean }) {
 export default function Setup() {
   const t = copy.setup;
   const router = useRouter();
-  const { create, storageKind } = useVault();
+  const { create, storageKind, preferences } = useVault();
+  const { language } = preferences;
   const [step, setStep] = useState<Step>("storage");
   const [name, setName] = useState("");
   const [birth, setBirth] = useState("");
@@ -47,7 +48,7 @@ export default function Setup() {
   const finish = async () => {
     setState("busy");
     try {
-      await create({ name: name.trim(), birthDate: birthDate ?? null }, { ...DEFAULT_PREFERENCES, chapter, matters });
+      await create({ name: name.trim(), birthDate: birthDate ?? null }, { ...DEFAULT_PREFERENCES, language, chapter, matters });
     } catch {
       setState("failed");
     }
@@ -56,7 +57,7 @@ export default function Setup() {
   const back = () => (step !== "storage" ? setStep(STEPS[STEPS.indexOf(step) - 1]!) : router.canGoBack() ? router.back() : router.replace("/welcome"));
 
   return (
-    <ThemeProvider preferences={{ ...DEFAULT_PREFERENCES, chapter }}>
+    <ThemeProvider preferences={{ ...DEFAULT_PREFERENCES, language, chapter }}>
     <Screen
       key={step}
       head={

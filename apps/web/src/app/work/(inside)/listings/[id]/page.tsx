@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { load } from "@/server/api";
 import type { History, Listing, Me, Organization, WorkListing } from "@/server/types";
 import { ActionForm } from "@/ui/form";
-import { Back, CommandKey, DemoMark, ListingFacts, Status, toneOf } from "@/ui/kit";
+import { Back, CommandKey, DemoMark, ListingFacts, Outside, Status, toneOf } from "@/ui/kit";
 import { ages, CATEGORY, COST, countries, deadline, DECISION, MODE, moment, REPORT, STATUS } from "@/ui/words";
 import { changeListing, decideListing, submitListing } from "../../actions";
 import { ListingFields } from "../../listing-fields";
@@ -61,8 +61,8 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       ) : null}
       <ListingFacts listing={item} />
       <p className="buttons">
-        <a className="button second" href={item.source_url} rel="noopener noreferrer" target="_blank">Open the official page (new tab)</a>
-        <a className="button second" href={item.application_url} rel="noopener noreferrer" target="_blank">Open the application page (new tab)</a>
+        <Outside to={item.source_url} kind="button second" newTab>{() => "Open the official page (new tab)"}</Outside>
+        <Outside to={item.application_url} kind="button second" newTab>{() => "Open the application page (new tab)"}</Outside>
       </p>
       {before ? <section><h2>What changed since it was approved</h2><Changes before={before as Listing} now={item} /></section> : null}
 

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { noAccessibilityFaults } from "./account";
 import { button, link, openSample, setUp, tab } from "./helpers";
 
 test.beforeEach(({ page }) => {
@@ -13,7 +14,10 @@ test("a new person sets up, writes a Page and finds it again", async ({ page }) 
   await button(page, "Write a Page").click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("Second-hand sari");
   await page.getByLabel("Write here").fill("Blue, with a mend near the border.");
-  await page.getByLabel("Tags").fill("clothes, family");
+  // Pressing the name of a field is as good as pressing the field.
+  await page.getByText("Tags (optional)").click();
+  await expect(page.getByLabel("Tags")).toBeFocused();
+  await page.keyboard.type("clothes, family");
   await page.getByRole("switch", { name: "Mark as a milestone" }).click();
   await button(page, "Save Page").click();
   await expect(page.getByRole("heading", { name: "Second-hand sari" })).toBeVisible();
@@ -118,7 +122,7 @@ test("a goal gets steps, a pause and a finish", async ({ page }) => {
 test("every leaf on her plant says what it stands for and opens it", async ({ page }) => {
   await openSample(page, /forty-four/);
   await expect(page.getByRole("img", { name: "Your plant, with 10 leaves and 2 flowers" }).filter({ visible: true })).toBeVisible();
-  await link(page, /10 leaves and 2 flowers/).click();
+  await link(page, /10 leaves, 2 flowers/).click();
   const list = page.getByRole("link").filter({ visible: true });
   await expect(list.filter({ hasText: /^10/ })).toContainText("The list");
   await expect(list.filter({ hasText: "Swam the whole length" })).toContainText("Milestone");
@@ -134,7 +138,7 @@ test("every leaf on her plant says what it stands for and opens it", async ({ pa
 
 test("what she says matters chooses her plant and nothing else", async ({ page }) => {
   await setUp(page);
-  const pot = () => page.getByTestId("plant").filter({ visible: true }).first().locator("img").first().getAttribute("src");
+  const pot = () => page.getByTestId("plant").filter({ visible: true }).first().getByTestId("pot").locator("img").getAttribute("src");
   const before = await pot();
   await tab(page, "You").click();
   await link(page, "My plant").click();
@@ -236,6 +240,21 @@ test("locking hides Pages and deleting everything starts again", async ({ page }
   await expect(button(page, "Start my own Pages")).toBeVisible();
 });
 
+test("the licenses of the libraries in the app can be read", async ({ page }) => {
+  await setUp(page);
+  await tab(page, "You").click();
+  await link(page, "Privacy and storage").click();
+  await link(page, /Open-source licenses/).click();
+  await expect(link(page, /^react-native$/)).toBeVisible();
+  await noAccessibilityFaults(page);
+  await link(page, "SQLCipher").click();
+  await expect(page.getByText(/ZETETIC LLC/).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SQLCipher" })).toBeInViewport();
+  await noAccessibilityFaults(page);
+  await button(page, /^Back$/).click();
+  await expect(page.getByRole("heading", { name: "Open-source licenses" })).toBeVisible();
+});
+
 test("without a service there is nothing about accounts", async ({ page }) => {
   await page.goto("/");
   await expect(link(page, /Open a saved copy/)).toBeVisible();
@@ -306,7 +325,7 @@ test("the largest text and simple navigation still fit a small phone", async ({ 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
   await tab(page, "Today").click();
-  await link(page, /9 leaves and 3 flowers/).click();
+  await link(page, /9 leaves, 3 flowers/).click();
   await expect(page.getByRole("heading", { name: "My plant" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

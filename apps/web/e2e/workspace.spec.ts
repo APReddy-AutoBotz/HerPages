@@ -65,6 +65,44 @@ test("a wrong code, a wrong second code and signing out", async ({ page, context
   for (const cookie of cookies) expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/work" });
 });
 
+test("a form sent from another website is refused, even with her sign-in on it", async ({ browser }) => {
+  const page = await signIn(browser, someone("forged"));
+  await page.goto("/work/organizations/new");
+  // What a page of another website would send: this form, with everything that is hidden in it. Her browser adds her sign-in.
+  const form = page.locator("form").filter({ has: page.getByLabel("Name, as it appears on your website") });
+  const hidden = await form.locator("input[type=hidden]").evaluateAll((all) => all.map((field) => [(field as HTMLInputElement).name, (field as HTMLInputElement).value]));
+  const send = (origin: string, name: string) => page.request.post("/work/organizations/new", { headers: { origin }, multipart: { ...Object.fromEntries(hidden), name }, maxRedirects: 0 });
+  for (const elsewhere of ["https://elsewhere.example", "http://127.0.0.1:4184", "null"]) expect((await send(elsewhere, "Forged Trust")).status(), elsewhere).toBe(403);
+  await page.goto("/work");
+  await expect(page.getByText("Forged Trust")).toHaveCount(0);
+  // The same form from its own page is taken, so it was where it came from that was refused.
+  const own = await send("http://127.0.0.1:4180", "Honest Trust");
+  expect(own.status()).toBe(303);
+  await page.goto(own.headers().location!);
+  await expect(page.getByRole("heading", { name: "Honest Trust" })).toBeVisible();
+});
+
+test("one visitor asking for codes again and again does not stop the others", async ({ browser }) => {
+  const from = async (address: string) => (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": address } })).newPage();
+  const ask = async (page: Page) => {
+    await page.goto("/work/sign-in");
+    await page.getByLabel("Work email").fill(someone("asking"));
+    await page.getByRole("button", { name: "Email me a code" }).click();
+  };
+  const busy = await from("10.9.0.1");
+  for (let i = 0; i < 10; i++) {
+    await ask(busy);
+    await expect(busy.getByLabel("Code from the email")).toBeVisible();
+  }
+  await ask(busy);
+  await expect(busy.getByRole("alert").filter({ hasText: "Too many tries" })).toBeVisible();
+  await expect(busy.getByLabel("Work email")).toBeVisible();
+  const other = await from("10.9.0.2");
+  await ask(other);
+  await expect(other.getByLabel("Code from the email")).toBeVisible();
+  await Promise.all([busy.context().close(), other.context().close()]);
+});
+
 test("a listing goes from an organization's draft to the public list only through a different person", async ({ browser, page: visitor }) => {
   const name = `Fictional Science Club ${Date.now()}`;
   const title = `Made-up science week ${Date.now()}`;
@@ -115,7 +153,7 @@ test("a listing goes from an organization's draft to the public list only throug
   const publicPage = listing.replace("/work/listings", "/opportunities");
   await visitor.goto(publicPage);
   await expect(visitor.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  await expect(visitor.getByText("31 March 2031 at 11:59 pm (Kolkata time)")).toBeVisible();
+  await expect(visitor.getByText("31 March 2031 at 11:59 pm (India time)")).toBeVisible();
 
   // A reader reports it and the editor sees that first.
   await visitor.getByText("Tell the editors something is wrong").click();

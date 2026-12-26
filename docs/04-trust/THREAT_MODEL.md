@@ -13,7 +13,7 @@ Device locked/unlocked; app/OS keyboard and photo library; local vault/cloud met
 | ID | Threat | Required prevention/detection | Validation / residual risk |
 |---|---|---|---|
 | TH-01 | Cloud storage disclosure | Client encryption, private bucket, scoped grants | Inspect network/objects; metadata remains visible |
-| TH-02 | Plaintext files/cache/WAL | Encrypt all native persistence and temp paths | Release-build filesystem/backup inspection |
+| TH-02 | Plaintext files/cache/WAL | Encrypt all native persistence and temp paths; keep nothing fetched from a service in a file (the platform's own web cache included) | Release-build filesystem/backup inspection |
 | TH-03 | Unlocked device compromise | OS lock, reauth, minimal memory lifetime, preview masking | Cannot guarantee protection from malware/coercion |
 | TH-04 | Account reset decrypts vault | Separate key recovery; trusted enrollment | Reset account on clean device must not decrypt |
 | TH-05 | Server substitutes recipient key | Authenticated device verification and key-change warning | Malicious-server test; protocol review needed |

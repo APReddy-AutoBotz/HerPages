@@ -3,11 +3,17 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "main": "./dist/main.js",
+  "main": "./dist/main.mjs",
+  "exports": {
+    "./supabase-directory": {
+      "types": "./src/supabase-directory.ts",
+      "default": "./src/supabase-directory.ts"
+    }
+  },
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:@herpages/service-db=../../packages/service-db/src/index.ts --alias:@herpages/api/config=../api/src/config.ts --alias:@herpages/api/object-store=../api/src/object-store.ts --alias:@herpages/api/field-crypto=../api/src/field-crypto.ts --outfile=dist/main.js",
-    "start": "node dist/main.js",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --external:pg-native --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/main.mjs",
+    "start": "node dist/main.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist"
@@ -17,13 +23,13 @@
     "@herpages/service-db": "workspace:*",
     "aws4fetch": "1.0.20",
     "pg": "8.23.1",
-    "zod": "4.6.5"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "esbuild": "0.28.2",
     "tsx": "~4.19.0",
     "typescript": "7.0.2",
-    "vitest": "5.0.1"
+    "vitest": "5.1.2"
   }
 }

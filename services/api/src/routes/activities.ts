@@ -1,7 +1,7 @@
 import { ActivityContent } from "@herpages/contracts";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { type Guard, Id, parse } from "../http.js";
+import { type Guard, Id, OPEN, parse, PER_ADDRESS } from "../http.js";
 
 const STRONG = { strong: true } as const;
 const Draft = ActivityContent.strict();
@@ -20,9 +20,9 @@ export async function publishedActivities(guard: Guard): Promise<object[]> {
 
 /** Activities, written and approved at HerPages' own desk (FR-026). No organization can write one. */
 export function activityRoutes(app: FastifyInstance, guard: Guard) {
-  app.get("/v1/catalog/activities", async (request, reply) => {
+  app.get("/v1/catalog/activities", OPEN, async (request, reply) => {
     guard.requireFlag("published_catalog");
-    await guard.limit("public", guard.visitor(request), 120);
+    await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     return reply.header("cache-control", "public, max-age=60").send({ items: await publishedActivities(guard) });
   });
 

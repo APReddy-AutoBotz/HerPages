@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { CAMERA } from "./e2e/camera";
 
 const phone = devices["Pixel 7"];
-const CONNECTED = ["connected.spec.ts", "online.spec.ts"];
+const CONNECTED = ["connected.spec.ts", "online.spec.ts", "family.spec.ts"];
 
 /** Drives the exported browser demo. Run `pnpm build` and `pnpm build:connected` first. */
 export default defineConfig({

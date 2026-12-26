@@ -19,7 +19,7 @@ env:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -27,12 +27,14 @@ jobs:
           persist-credentials: false
       # The build takes about 17 minutes, so an app with exactly the same sources is reused.
       # This runs before anything is installed: the key covers committed files only.
-      - name: Find an app already built from these sources
+      - name: Find both apps already built from these sources
         id: built
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
-          path: herpages-preview.apk
-          key: apk-${{ hashFiles('packages/**', 'apps/mobile/**', '!apps/mobile/e2e-android/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json') }}
+          path: |
+            herpages-preview.apk
+            herpages-connected.apk
+          key: apks-${{ hashFiles('packages/**', 'apps/mobile/**', '!apps/mobile/e2e/**', '!apps/mobile/e2e-android/**', '!apps/mobile/e2e-ios/**', 'apps/mobile/e2e-android/allow-this-computer.mjs', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json') }}
       - name: Setup Node 24
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
@@ -63,6 +65,25 @@ jobs:
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
           mkdir -p "$EVIDENCE_DIR"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/herpages-preview.apk"
+          # The Java and Kotlin libraries in the app, for the license list of a release.
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --quiet \
+            | grep -oE '[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[^ ]+( -> [^ ]+)?' | sed -E 's/:[^: ]+ -> /:/' | sort -u | tee "$EVIDENCE_DIR/java-libraries.txt"
+      # The same app with the address of a service on this computer, for the connected journey.
+      # Only the JavaScript and one network rule differ, so this takes a few minutes.
+      - name: Build it once more for the stand-in service
+        if: steps.built.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_HERPAGES_API: http://127.0.0.1:4191
+          EXPO_PUBLIC_SIGN_IN_URL: http://127.0.0.1:4192/auth/v1
+          EXPO_PUBLIC_SIGN_IN_KEY: local-publishable-key
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          node e2e-android/allow-this-computer.mjs
+          cd android
+          # Gradle does not see that the addresses changed, so the bundle is asked for by name.
+          ./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/herpages-connected.apk"
       - name: Keep the app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -74,7 +95,9 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
-          path: herpages-preview.apk
+          path: |
+            herpages-preview.apk
+            herpages-connected.apk
           key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Check what the app may ask the phone for
         run: |
@@ -89,7 +112,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" "$EVIDENCE_DIR"
           echo no | "$tools/avdmanager" create avd -n phone -k "system-images;android-$API_LEVEL;google_apis;x86_64" -d pixel_6 --force
           "$ANDROID_HOME/emulator/emulator" -list-avds
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-back none > "$EVIDENCE_DIR/emulator.log" 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-back emulated > "$EVIDENCE_DIR/emulator.log" 2>&1 &
           emulator=$!
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           give_up() { echo "::error::$1"; tail -60 "$EVIDENCE_DIR/emulator.log"; adb devices; exit 1; }
@@ -111,6 +134,13 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 1900 node e2e-android/journey.mjs "$GITHUB_WORKSPACE/herpages-preview.apk"
+      - name: Use the connected app with the real API and database
+        working-directory: apps/mobile
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          npx tsx e2e/service.mts > "$EVIDENCE_DIR/service.log" 2>&1 &
+          for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:4193/ && break; sleep 1; done
+          timeout 900 node e2e-android/connected.mjs "$GITHUB_WORKSPACE/herpages-connected.apk" || { tail -40 "$EVIDENCE_DIR/service.log"; exit 1; }
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -15,14 +15,30 @@ const fill = (path: string) => path.replace(/\{\w+\}/g, () => randomUUID());
 const built = () => operations.filter((o) => w.app.hasRoute({ method: o.method as "GET", url: o.path.replace(/\{(\w+)\}/g, ":$1") }));
 
 describe("signing in", () => {
-  it("is needed for everything except the catalog and the notices", async () => {
+  it("is asked for before anything else, except by the catalog and the notices", async () => {
     const open: string[] = [];
     for (const o of built()) {
       const res = await w.app.inject({ method: o.method as "GET", url: fill(o.path), headers: { "idempotency-key": randomUUID() } });
-      if (res.statusCode !== 401 && res.statusCode !== 400) open.push(`${o.method} ${o.path}`);
+      if (res.statusCode !== 401) open.push(`${o.method} ${o.path}`);
     }
     expect(open.sort()).toEqual([
-      "GET /v1/catalog/activities", "GET /v1/catalog/opportunities", "GET /v1/catalog/opportunities/{id}", "GET /v1/notices"]);
+      "GET /v1/catalog/activities", "GET /v1/catalog/opportunities", "GET /v1/catalog/opportunities/{id}", "GET /v1/notices",
+      "POST /v1/catalog/opportunities/{id}/reports"]);
+  });
+
+  it("comes before reading what was sent, so a stranger learns nothing from a wrong, broken or huge body", async () => {
+    const send = (payload: string, headers: Record<string, string> = {}) => w.app.inject({
+      method: "POST", url: "/v1/consents", payload, headers: { "content-type": "application/json", "idempotency-key": randomUUID(), ...headers } });
+    for (const payload of [JSON.stringify({ subject_id: "not an id", purpose: "x" }), "{", JSON.stringify({ words: "x".repeat(70_000) })]) {
+      for (const headers of [{}, { authorization: "Bearer made.up.token" }] as Record<string, string>[]) {
+        const res = await send(payload, headers);
+        expect(res.statusCode).toBe(401);
+        expect(res.json()).not.toHaveProperty("fields");
+      }
+    }
+    // A phone's signature without a sign-in is no sign-in.
+    const phone = await w.app.inject({ method: "POST", url: "/v1/devices", headers: { "idempotency-key": randomUUID(), dpop: "made.up.proof" }, payload: {} });
+    expect(phone.statusCode).toBe(401);
   });
 
   it("refuses tokens that are forged, expired, or made for something else", async () => {
@@ -98,6 +114,21 @@ describe("answers", () => {
     expect(JSON.stringify(res.body)).not.toContain("secret note");
   });
 
+  it("are the service's own for an address that is broken or far too long, with every header", async () => {
+    const { token } = await w.visitor();
+    const long = "a".repeat(300);
+    for (const url of [`/v1/opportunities/${long}`, `/v1/vaults/${randomUUID()}/snapshots/${long}/download-grants`, "/v1/opportunities/%E0%A4%A"]) {
+      for (const headers of [{}, { authorization: `Bearer ${token}` }] as Record<string, string>[]) {
+        const res = await w.app.inject({ method: url.includes("grants") ? "POST" : "GET", url, headers });
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toEqual({ code: "VALIDATION_ERROR", message: "Some of the details are missing or not valid.", request_id: res.headers["x-request-id"] });
+        expect(res.headers).toMatchObject({
+          "x-content-type-options": "nosniff", "cache-control": "no-store",
+          "strict-transport-security": "max-age=31536000; includeSubDomains", "content-security-policy": "default-src 'none'; frame-ancestors 'none'" });
+      }
+    }
+  });
+
   it("are not kept by caches unless they are the public catalog", async () => {
     const v = await w.visitor();
     expect((await w.call("GET", "/v1/me", { token: v.token })).headers["cache-control"]).toBe("no-store");
@@ -170,6 +201,14 @@ describe("with the switches the repository really has", () => {
     }
   });
 
+  it("does not tell a stranger which switches are on", async () => {
+    for (const purpose of ["service_account", "adult_community"]) {
+      const res = await real.call("POST", "/v1/consents", { body: { subject_id: randomUUID(), purpose, notice_version: "1", assurance_reference: "x" } });
+      expect(res.body.code).toBe("UNAUTHENTICATED");
+    }
+    expect((await real.call("POST", "/v1/me")).body.code).toBe("UNAUTHENTICATED");
+  });
+
   it("still lets an existing person leave with their data", async () => {
     const authId = randomUUID();
     const token = await real.sign(authId);
@@ -185,11 +224,15 @@ describe("with the switches the repository really has", () => {
 describe("when the database is unavailable", () => {
   it("says so without details, and stays alive", async () => {
     const down = await startWorld();
-    const { token } = await down.visitor();
-    await down.db.api.close();
-    expect((await down.call("GET", "/v1/me", { token })).body.code).toBe("DEPENDENCY_UNAVAILABLE");
-    expect((await down.app.inject("/ready")).statusCode).toBe(503);
-    expect((await down.app.inject("/health")).statusCode).toBe(200);
-    await down.app.close();
+    try {
+      const { token } = await down.visitor();
+      await down.db.api.close();
+      expect((await down.call("GET", "/v1/me", { token })).body.code).toBe("DEPENDENCY_UNAVAILABLE");
+      expect((await down.app.inject("/ready")).statusCode).toBe(503);
+      expect((await down.app.inject("/health")).statusCode).toBe(200);
+    } finally {
+      // Only the API's connections were closed. The database server of this test has to go too.
+      await down.stop();
+    }
   });
 });

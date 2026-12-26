@@ -23,6 +23,7 @@ Owner/product: charter → research → PRD → lifecycle → roadmap → open d
 ## 02 — Design
 
 - [Design system](02-design/DESIGN_SYSTEM.md): brand, accessibility, states, palettes and themes.
+- [Telugu review table](02-design/TELUGU_REVIEW.md): the unchecked Telugu draft beside the English text.
 - [Machine-readable tokens](02-design/tokens.json): semantic light/dark colors and ten stage palettes.
 - [Screen specifications](02-design/SCREEN_SPECIFICATIONS.md): 28 screens with data boundaries and alternate states.
 

@@ -22,6 +22,11 @@ class MemoryBackend implements VaultBackend {
     return this.db;
   }
 
+  async open(): Promise<VaultDatabase> {
+    if (!this.db) throw new Error("There is no vault");
+    return this.db;
+  }
+
   async restore(fill: (db: VaultDatabase) => Promise<void>): Promise<VaultDatabase> {
     if (this.db) throw new Error("A vault already exists");
     const db = await openSampleDatabase();
@@ -52,3 +57,14 @@ export async function openSampleDatabase(): Promise<VaultDatabase> {
 }
 
 export const deviceBackend: VaultBackend = new MemoryBackend();
+
+const children = new Map<string, VaultBackend>();
+export function childBackend(id: string): VaultBackend {
+  const known = children.get(id) ?? new MemoryBackend();
+  children.set(id, known);
+  return known;
+}
+export async function childrenHere(): Promise<string[]> {
+  const here = await Promise.all([...children].map(async ([id, backend]) => ((await backend.presence()) === "none" ? [] : [id])));
+  return here.flat();
+}

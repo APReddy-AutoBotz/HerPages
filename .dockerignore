@@ -1,0 +1,22 @@
+# Only what the build needs. Settings, keys and personal files must never enter an image.
+.git
+.herpages
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/dist-connected
+**/.next
+**/test-results
+**/playwright-report
+**/*.pem
+**/*.key
+**/*.p12
+**/*.p8
+**/*.keystore
+**/*.jks
+**/android
+**/ios
+artifacts
+android-evidence
+docs/**/*.png

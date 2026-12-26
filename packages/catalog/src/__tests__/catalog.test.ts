@@ -30,7 +30,7 @@ describe("TST-028/031: listing records and state", () => {
 describe("TST-030: local matching", () => {
   it("explains matches only with things the person chose", () => {
     const [first] = suggestListings(listings, { interests: ["work"], age: 58 }, now);
-    expect(first!.reasons).toEqual(["You chose Work and career", "Your age is within the published range"]);
+    expect(first).toMatchObject({ shared: ["work"], ageFit: "fits" });
   });
 
   it("never suggests closed, suspended or out-of-range listings", () => {

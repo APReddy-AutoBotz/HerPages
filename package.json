@@ -11,6 +11,11 @@
     "test": "pnpm -r --parallel run test",
     "build": "pnpm -r run build",
     "lint": "pnpm -r --parallel run lint",
-    "clean": "pnpm -r --parallel run clean"
+    "clean": "pnpm -r --parallel run clean",
+    "project:setup": "node services/project/run.mjs setup",
+    "project:check": "node services/project/run.mjs check",
+    "project:person": "node services/project/run.mjs person",
+    "project:try": "node services/project/run.mjs try",
+    "project:phone": "node services/project/run.mjs phone"
   }
 }
