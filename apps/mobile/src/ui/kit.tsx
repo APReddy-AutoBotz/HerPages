@@ -41,7 +41,8 @@ const TYPE = {
 /** Anek Latin has no Telugu letters. */
 const IN_TELUGU: Record<string, string> = { [APP]: "AnekTelugu", [APP_BOLD]: "AnekTeluguBold", [DISPLAY]: "AnekTeluguBold", [HERS_ITALIC]: HERS };
 /** Telugu letters stand on top of each other, so tight headings would cut them off. */
-const TELUGU_LINE = 1.45;
+// The height the letters were drawn for. An iPhone cuts off the top of anything lower.
+const TELUGU_LINE = 1.5;
 
 const PAGE_HEADINGS: readonly string[] = ["display", "title", "hersGreeting", "hersTitle"];
 
@@ -54,7 +55,7 @@ export function useType(variant: keyof typeof TYPE): TextStyle {
   // Telugu words are long. Headings give a little so that they break less often.
   const fontSize = base.fontSize * grow * (telugu && base.fontSize > 28 ? 0.82 : 1);
   const lineHeight = telugu && variant !== "numeral" ? Math.max(base.lineHeight * grow * (fontSize / (base.fontSize * grow)), fontSize * TELUGU_LINE) : base.lineHeight * grow;
-  return { ...base, ...(telugu ? { fontFamily: IN_TELUGU[base.fontFamily] ?? base.fontFamily, letterSpacing: 0 } : {}), fontSize, lineHeight, includeFontPadding: false } as TextStyle;
+  return { ...base, ...(telugu && variant !== "numeral" ? { fontFamily: IN_TELUGU[base.fontFamily] ?? base.fontFamily, letterSpacing: 0 } : {}), fontSize, lineHeight, includeFontPadding: false } as TextStyle;
 }
 
 interface TxtProps {
@@ -570,7 +571,9 @@ export function Screen({ title, head, rooted, back, onBack, children, footer, ta
       <StatusBar style={dark ? "light" : "dark"} />
       <View style={{ paddingTop: top, backgroundColor: sky }}><ContextBanner /></View>
       <FrostSource>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }} automaticallyAdjustKeyboardInsets>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }} automaticallyAdjustKeyboardInsets
+          // An iPhone has no key that puts the keyboard away. Pulling the page does it, and shows the button below.
+          keyboardDismissMode={Platform.OS === "ios" ? "on-drag" : "none"}>
           <View role="main" style={{ flexGrow: 1 }}>
             {/* Pulling the page down shows more sky, never a gap above it. */}
             <View aria-hidden style={[styles.skyAbove, { backgroundColor: sky }]} />

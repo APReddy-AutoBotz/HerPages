@@ -32,8 +32,10 @@ const see = (wanted, seconds = 20) => ({ extendedWaitUntil: { visible: pattern(w
 const reach = (wanted) => ({ scrollUntilVisible: { element: { text: pattern(wanted) }, direction: "DOWN", timeout: 30_000, visibilityPercentage: 60 } });
 const tap = (wanted) => ({ tapOn: { text: pattern(wanted) } });
 const go = (wanted) => [reach(wanted), tap(wanted)];
-const write = (label, text) => [...go(label), { inputText: text }, "hideKeyboard"];
+const write = (label, text) => [...go(label), { inputText: text }, AWAY];
 // Maestro keeps pictures in a folder of its own choosing and refuses any other.
+// On a field with one line this presses the return key, which may move her on to the next field. Pulling the page helps as well.
+const AWAY = { hideKeyboard: { optional: true } };
 const picture = (name) => ({ takeScreenshot: name });
 
 /** Runs one flow. JSON is YAML too, so no library is needed to write it. */
@@ -141,7 +143,7 @@ try {
     const list = words.split(" ");
     // Three of them are asked for. The others are skipped because their field is not there.
     finger("prove", [
-      ...list.map((word, i) => ({ runFlow: { when: { visible: `Word ${i + 1}` }, commands: [tap(`Word ${i + 1}`), { inputText: word }, "hideKeyboard"].flat() } })),
+      ...list.map((word, i) => ({ runFlow: { when: { visible: `Word ${i + 1}` }, commands: [tap(`Word ${i + 1}`), { inputText: word }, AWAY].flat() } })),
       go("Check words"), see(/Your recovery words were checked.*/), tap("Back"), go("Agree and turn on backup"), see("Backup saved.", 60), picture("backup"),
     ]);
     show("backup");
