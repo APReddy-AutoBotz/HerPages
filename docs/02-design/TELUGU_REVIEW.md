@@ -719,3 +719,11 @@ Everything that needs an account is still in English, because the exact words sh
 | privacy.typeWord | Type DELETE to confirm | నిర్ధారించడానికి ‘తొలగించు’ అని రాయండి |
 | privacy.word | DELETE | తొలగించు |
 | privacy.deleteAction | Delete everything | అన్నీ తొలగించండి |
+
+## licenses
+
+| Place | English | Telugu draft |
+|---|---|---|
+| licenses.title | Open-source licenses | ఓపెన్ సోర్స్ లైసెన్సులు |
+| licenses.hint | Work by others in this app | ఈ యాప్‌లో ఉన్న ఇతరుల పని |
+| licenses.body | HerPages is built with the work of many people who share it freely. Their licenses are written in English. | తమ పనిని ఉచితంగా పంచుకునే ఎంతో మంది కృషితో HerPages తయారైంది. వారి లైసెన్సులు ఇంగ్లీషులో ఉన్నాయి. |

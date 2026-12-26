@@ -444,6 +444,8 @@ describe("turning 18 (TST-020)", () => {
     const theirs = await newPhone(adult);
     // Only she learns which backup it is, and nothing of it can be read before the key was passed on.
     const waiting = async (who: { token: string }) => (await world.call("GET", "/v1/transitions", { token: who.token })).body.items[0].vault_to_take_over;
+    expect((await world.call("GET", "/v1/transitions", { token: adult.token })).body.items[0].you_take_over).toBe(true);
+    expect((await world.call("GET", "/v1/transitions", { token: start.guardian.token })).body.items[0].you_take_over).toBe(false);
     expect(await waiting(adult)).toBe(start.vaultId);
     expect(await waiting(start.guardian)).toBeNull();
     expect(await refusal(listBackups(theirs.service, start.vaultId))).toBe("FORBIDDEN");

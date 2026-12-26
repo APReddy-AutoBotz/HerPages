@@ -8,7 +8,7 @@ import { WordsForm } from "@/account/words-form";
 import { copy } from "@/copy";
 import { NoticeText } from "@/online/permission";
 import { useCommand } from "@/online/requests";
-import { Button, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { Button, Dialog, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 import { isGrown } from "@/vault/children";
 import { deps, type Profile, useVault } from "@/vault/vault-provider";
 
@@ -24,7 +24,7 @@ function Steps() {
   const { bringBack, storageKind } = useVault();
   const [account] = useState(() => accountWith(memoryKeeper()));
   const [vault, setVault] = useState<{ vault_id: string; current_sequence: number } | "loading" | "none" | null>(null);
-  const [handover, setHandover] = useState<{ vaultId: string; overview: AccountOverview; noticeOk: boolean } | "already" | null>(null);
+  const [handover, setHandover] = useState<{ id: string; vaultId: string; overview: AccountOverview; noticeOk: boolean } | "already" | "stopped" | null>(null);
   const [way, setWay] = useState<"ask" | "phone" | "words">("ask");
   const [otherPhone, setOtherPhone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,8 @@ function Steps() {
       const overview = await account.overview();
       const { vaults, phones } = overview;
       const waiting = await account.waitingHandover();
-      if (waiting) setHandover(vaults.length > 0 ? "already" : { vaultId: waiting, overview, noticeOk: overview.backupNotice?.text_sha256 === (await noticeFingerprint(copy.account.notice)) });
+      if (waiting?.stopped) setHandover("stopped");
+      else if (waiting?.vaultId) setHandover(vaults.length > 0 ? "already" : { id: waiting.id, vaultId: waiting.vaultId, overview, noticeOk: overview.backupNotice?.text_sha256 === (await noticeFingerprint(copy.account.notice)) });
       // Without another phone the words are the only way.
       const another = phones.some((phone) => phone.state === "active");
       setOtherPhone(another);
@@ -91,17 +92,19 @@ function Steps() {
       {storageKind === "demo_memory" ? <Notice tone="warning">{copy.setup.storageDemo}</Notice> : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {handover === "already" ? <Notice tone="warning">{takeOver.already}</Notice> : null}
+      {handover === "stopped" ? <Notice tone="warning">{takeOver.stopped}</Notice> : null}
       {vault === null ? <SignInForm account={account} onDone={() => { setError(null); void look(); }} />
         : vault === "loading" ? <Loading />
-        : handover && handover !== "already" ? (
+        : handover && typeof handover !== "string" ? (
           <>
             <Txt variant="heading">{takeOver.title}</Txt>
             <Txt>{takeOver.body}</Txt>
             {handover.overview.backupConsentId ? (
               <PairingCode account={account} vaultId={handover.vaultId} words={takeOver.code} wait={untilHandedOver} onKey={(key) => receive(handover.vaultId, key)} />
             ) : <AgreeToBackup account={account} overview={handover.overview} noticeOk={handover.noticeOk} onDone={look} />}
+            <StopHandover account={account} id={handover.id} onStopped={() => setHandover("stopped")} />
           </>
-        ) : vault === "none" ? <Notice tone="info">{t.none}</Notice>
+        ) : vault === "none" ? (handover === "stopped" ? null : <Notice tone="info">{t.none}</Notice>)
         : way === "ask" ? (
           <Group title={t.how}>
             <RowLink icon="device" label={t.withPhone} detail={t.withPhoneHint} onPress={() => setWay("phone")} />
@@ -114,6 +117,20 @@ function Steps() {
           </>
         )}
     </Screen>
+  );
+}
+
+/** For the case that these aren't her Pages, or that somebody presses her. */
+function StopHandover({ account, id, onStopped }: { account: Account; id: string; onStopped: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const { act, busy, problem } = useCommand();
+  return (
+    <>
+      {problem ? <Notice tone="danger">{problem.message}</Notice> : null}
+      <Button kind="secondary" label={takeOver.stop} busy={busy !== null} onPress={() => setAsking(true)} />
+      <Dialog open={asking} danger title={takeOver.stopTitle} body={takeOver.stopBody} confirm={takeOver.stopConfirm} onClose={() => setAsking(false)}
+        onConfirm={() => { setAsking(false); void act("stop", async () => { await account.stopHandover(id); onStopped(); }); }} />
+    </>
   );
 }
 

@@ -326,6 +326,7 @@ export const en = {
     deleteBody: "This removes every Page, goal, routine, interest and setting, and destroys the key. It can't be undone. Encrypted copies you saved are separate files and stay where you put them.",
     typeWord: "Type DELETE to confirm", word: "DELETE", deleteAction: "Delete everything",
   },
+  licenses: { title: "Open-source licenses", hint: "Work by others in this app", body: "HerPages is built with the work of many people who share it freely. Their licenses are written in English." },
   online,
   family,
 };

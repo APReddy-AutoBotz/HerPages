@@ -33,6 +33,7 @@ export default function Privacy() {
         {accountAllowed ? <RowLink icon="cloud" label={copy.account.link} detail={copy.account.linkHint} onPress={() => router.push("/account")} /> : null}
         {accountAllowed ? <RowLink icon="check" label={copy.online.agreements.link} detail={copy.online.agreements.linkHint} onPress={() => router.push("/online/agreements")} /> : null}
         <RowLink icon="key" label={t.copies} detail={t.copiesHint} onPress={() => router.push("/encrypted-copy")} />
+        <RowLink icon="info" label={copy.licenses.title} detail={copy.licenses.hint} onPress={() => router.push("/licenses")} />
       </Group>
       <Button kind="danger" label={t.deleteAll} onPress={() => setAsking(true)} style={{ marginTop: 12 }} />
       <ConfirmDelete open={asking} title={child ? copy.family.deleteTitle : t.deleteTitle} body={child ? copy.family.deleteBody : t.deleteBody} onClose={() => setAsking(false)} onConfirm={persona ? leaveSample : destroy} />

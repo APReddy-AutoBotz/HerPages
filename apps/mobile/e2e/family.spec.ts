@@ -252,3 +252,34 @@ test("the guardian can stop a handover that looks wrong", async ({ page }) => {
   await inDialog(page, "Stop the handover");
   await expect(page.getByText(/HerPages has to look at it before it can go on/)).toBeVisible();
 });
+
+test("the young adult can stop the handover on her own phone, and is told so again later", async ({ page, browser }) => {
+  const [email, hers] = [someone(), someone()];
+  const child = await guardian(page, email);
+  await createPages(page, "Tara");
+  await backUpHers(page);
+  await at("/birthday", { child });
+  const early = await onNewPhone(browser, hers);
+  await expect(early.getByText("This account has no backup.")).toBeVisible();
+  await early.close();
+  await at("/adult", { email: hers });
+  await at("/is-her", { child, email: hers });
+
+  const phone = await onNewPhone(browser, hers);
+  await button(phone, "Something is wrong").click();
+  await noAccessibilityFaults(phone);
+  await inDialog(phone, "Stop the handover");
+  const stopped = /The handover of your Pages was stopped/;
+  await expect(phone.getByText(stopped)).toBeVisible();
+  await expect(button(phone, "Agree and continue")).toHaveCount(0);
+  await noAccessibilityFaults(phone);
+  await phone.close();
+  const later = await onNewPhone(browser, hers);
+  await expect(later.getByText(stopped)).toBeVisible();
+  await expect(later.getByText("This account has no backup.")).toHaveCount(0);
+
+  await back(page);
+  await link(page, /Tara/).click();
+  await expect(page.getByText(/HerPages has to look at it before it can go on/)).toBeVisible();
+  await expect(button(page, "Hand over her Pages")).toHaveCount(0);
+});

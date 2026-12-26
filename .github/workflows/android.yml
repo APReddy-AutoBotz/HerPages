@@ -65,6 +65,9 @@ jobs:
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
           mkdir -p "$EVIDENCE_DIR"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/herpages-preview.apk"
+          # The Java and Kotlin libraries in the app, for the license list of a release.
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --quiet \
+            | grep -oE '[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[^ ]+( -> [^ ]+)?' | sed -E 's/:[^: ]+ -> /:/' | sort -u | tee "$EVIDENCE_DIR/java-libraries.txt"
       # The same app with the address of a service on this computer, for the connected journey.
       # Only the JavaScript and one network rule differ, so this takes a few minutes.
       - name: Build it once more for the stand-in service

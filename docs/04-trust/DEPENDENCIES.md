@@ -32,4 +32,4 @@ Everything that is delivered is under a permissive license, with two exceptions 
 - `lightningcss` (MPL-2.0) is a build tool and is used unchanged.
 - `sharp-libvips` (LGPL-3.0) is an optional part of Next.js for resizing pictures. The website uses no picture resizing. It stays a separate, unchanged file in the website's image.
 
-**Before a release:** the phone app has to show the license texts of the libraries it contains.
+The phone app shows the texts under Privacy and storage, Open-source licenses. `node scripts/app-licenses.mjs` makes that list from what really ends up in the two apps, and the dependency check fails when it is out of date.

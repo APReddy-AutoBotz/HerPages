@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { noAccessibilityFaults } from "./account";
 import { button, link, openSample, setUp, tab } from "./helpers";
 
 test.beforeEach(({ page }) => {
@@ -234,6 +235,21 @@ test("locking hides Pages and deleting everything starts again", async ({ page }
   await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
   await dialog.getByRole("button", { name: "Delete everything" }).click();
   await expect(button(page, "Start my own Pages")).toBeVisible();
+});
+
+test("the licenses of the libraries in the app can be read", async ({ page }) => {
+  await setUp(page);
+  await tab(page, "You").click();
+  await link(page, "Privacy and storage").click();
+  await link(page, /Open-source licenses/).click();
+  await expect(link(page, /^react-native$/)).toBeVisible();
+  await noAccessibilityFaults(page);
+  await link(page, "SQLCipher").click();
+  await expect(page.getByText(/ZETETIC LLC/).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SQLCipher" })).toBeInViewport();
+  await noAccessibilityFaults(page);
+  await button(page, /^Back$/).click();
+  await expect(page.getByRole("heading", { name: "Open-source licenses" })).toBeVisible();
 });
 
 test("without a service there is nothing about accounts", async ({ page }) => {

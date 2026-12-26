@@ -213,11 +213,16 @@ export class Account {
     };
   }
 
-  /** For somebody who has just come of age: the backup that is waiting to become hers. */
-  async waitingHandover(): Promise<string | null> {
+  /** For somebody who has just come of age: the backup that is waiting to become hers, or a handover that was stopped. */
+  async waitingHandover(): Promise<{ id: string; vaultId: string | null; stopped: boolean } | null> {
     const service = await this.service({ attempts: 2 });
-    const { items } = await service.call<{ items: { vault_to_take_over: string | null }[] }>({ method: "GET", path: "/v1/transitions", signed: false });
-    return items.find((t) => t.vault_to_take_over)?.vault_to_take_over ?? null;
+    const { items } = await service.call<{ items: { id: string; state: HandoverState; you_take_over: boolean; vault_to_take_over: string | null }[] }>({ method: "GET", path: "/v1/transitions", signed: false });
+    const hers = items.find((t) => t.you_take_over && t.state !== "adult_independent");
+    return hers ? { id: hers.id, vaultId: hers.vault_to_take_over, stopped: hers.state === "disputed" || hers.state === "blocked" } : null;
+  }
+  /** Either person can do this. Nothing moves until HerPages has looked at it. */
+  async stopHandover(id: string): Promise<void> {
+    await (await this.service()).call({ method: "POST", path: `/v1/transitions/${id}/dispute`, signed: false });
   }
 
   /** She read the notice in `standing` and agreed. For an application it covers that one program. */

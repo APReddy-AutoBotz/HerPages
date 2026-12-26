@@ -206,9 +206,10 @@ Limits that must stay visible: no real camera has read a code yet, and like ever
 - **Sign-in on the website.** Supabase counts all partners as one address, so one visitor could have used up everybody's codes. Each visitor now has a limit of their own before that.
 - **Links from outside** open no screen in the phone app.
 - **Libraries.** 73 known holes, five of them critical, are down to 13 in code that HerPages never runs. Next.js, Zod, Fastify and Vitest were moved to repaired versions. A weekly check looks for new ones and for licenses nobody has agreed to: [DEPENDENCIES.md](../04-trust/DEPENDENCIES.md).
+- **Open-source licenses** can be read in the app under Privacy and storage: 93 parts. The Java and Swift libraries that come with an installed app are still missing there.
 - **A walk through every screen** of the app and page of the website, on a phone-sized and a computer-sized window.
 
-NOT DONE: an outside security test, a load test on hosted servers, a screen that shows the licenses of the libraries in the app.
+NOT DONE: an outside security test, a load test on hosted servers.
 
 ## Stage 18, 2026-12-26
 
@@ -217,7 +218,7 @@ NOT DONE: an outside security test, a load test on hosted servers, a screen that
 - **A guardian can ask to be confirmed,** agree separately to what is stored for a child, and take that back. No provider checks anybody yet, so nobody can get further than asking.
 - **Each child has a notebook of her own** on the guardian's phone: its own encrypted file, its own key and its own photo folder. A line on every screen says whose Pages are open. Closing the app closes them.
 - **At 18 her Pages close for the guardian.** The young adult signs in on her own phone, shows a code, and the guardian passes the key on once. She restores the Pages first and accepts afterwards, so a broken connection cannot leave her without them. Then she is asked to make recovery words of her own; until she has, no new backup is made, because somebody else knows the old words.
-- **The guardian can stop a handover that looks wrong.** It then waits for a person at HerPages. On the young adult's phone there is no button for that yet; the service accepts it from both.
+- **Either of them can stop a handover that looks wrong.** So can the young adult, on her own phone, before she takes over. It then waits for a person at HerPages, and her phone says so when she comes back later.
 - A child's vault is no longer mistaken for the guardian's own when their account is read.
 
 Tested in a browser against the real API and PostgreSQL, with a made-up guardian and a made-up young adult: keeping both notebooks apart, stopping, the handover with a camera reading the code, and stopping it. NOT RUN: a real phone, a real age or guardian check, legal and child-safety review. The switches stay off.

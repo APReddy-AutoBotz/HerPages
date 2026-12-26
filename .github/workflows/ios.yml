@@ -54,6 +54,8 @@ jobs:
         run: |
           npx expo prebuild --platform ios --no-install
           cd ios && pod install
+          # The libraries in the app that are not packages, for the license list of a release.
+          sed -n '/^PODS:/,/^DEPENDENCIES:/p' Podfile.lock | grep -E '^  - ' | sort -u
       # One app with the address of a stand-in service on this computer. Without that address the
       # same screens work and the account is hidden, which the browser and Android runs cover.
       - name: Build the app for the simulator

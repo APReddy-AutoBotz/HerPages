@@ -83,6 +83,9 @@ export const family = {
       label: "The code for the phone that has your Pages", keep: "Show this code only to the person who has your Pages. It works for five minutes.",
       waiting: "Waiting for the other phone", opening: "Handed over. Fetching and opening", old: "The code is too old now.", again: "Show a new code",
     },
+    stop: "Something is wrong", stopTitle: "Stop the handover?",
+    stopBody: "Nobody can take over these Pages until HerPages has looked at it. No message is sent, but the person who has your Pages can see that it was stopped.",
+    stopConfirm: "Stop the handover", stopped: "The handover of your Pages was stopped. HerPages has to look at it before it can go on.",
     newWords: "Make your own recovery words", newWordsBody: "Somebody else knows the recovery words of these Pages. Get new ones now, so that nobody else can open what you write from here on. Until then no new backup is made.", newWordsAction: "Get new recovery words",
   },
 };

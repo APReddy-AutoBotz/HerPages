@@ -190,7 +190,7 @@ export function backupRoutes(app: FastifyInstance, guard: Guard) {
   // --------------------------------------------------------- adulthood
   app.get("/v1/transitions", (request) =>
     guard.read(request, async (q) => ({
-      items: await q.rows("select id, subject_id, state, updated_at, hp.vault_to_take_over(id) as vault_to_take_over from hp.transitions order by updated_at desc limit 50"),
+      items: await q.rows("select id, subject_id, state, updated_at, hp.is_taking_over(id) as you_take_over, hp.vault_to_take_over(id) as vault_to_take_over from hp.transitions order by updated_at desc limit 50"),
     })));
 
   app.post("/v1/vaults/:id/transfer/offer", async (request, reply) => {

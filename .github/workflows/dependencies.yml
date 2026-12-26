@@ -3,7 +3,7 @@ on:
   schedule:
     - cron: '30 3 * * 1'
   pull_request:
-    paths: ['pnpm-lock.yaml', 'pnpm-workspace.yaml', '**/package.json', 'scripts/licenses.mjs', '.github/workflows/dependencies.yml']
+    paths: ['pnpm-lock.yaml', 'pnpm-workspace.yaml', '**/package.json', 'scripts/*licenses.mjs', '.github/workflows/dependencies.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +24,8 @@ jobs:
         run: pnpm audit
       - name: Licenses nobody has agreed to
         run: node scripts/licenses.mjs
+      - name: License texts shown in the phone app
+        run: node scripts/app-licenses.mjs --check
       - name: List of every package
         run: pnpm sbom --sbom-format cyclonedx --prod --out herpages.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
