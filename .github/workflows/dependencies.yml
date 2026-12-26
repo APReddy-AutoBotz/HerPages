@@ -1,0 +1,33 @@
+name: Libraries and tools
+on:
+  schedule:
+    - cron: '30 3 * * 1'
+  pull_request:
+    paths: ['pnpm-lock.yaml', 'pnpm-workspace.yaml', '**/package.json', 'scripts/licenses.mjs', '.github/workflows/dependencies.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Known security holes without a decision
+        run: pnpm audit
+      - name: Licenses nobody has agreed to
+        run: node scripts/licenses.mjs
+      - name: List of every package
+        run: pnpm sbom --sbom-format cyclonedx --prod --out herpages.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: packages
+          path: herpages.cdx.json
+          retention-days: 90

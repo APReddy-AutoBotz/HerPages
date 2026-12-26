@@ -65,6 +65,18 @@ describe("the database is closed unless something was opened on purpose", () => 
     expect(rows).toEqual([]);
   });
 
+  it("works out who is asking once, not once for every record of a table that grows with people", async () => {
+    // Otherwise PostgreSQL reads the whole table for each question. `pnpm --filter @herpages/api load` measures it.
+    const { rows } = await db.admin.query(
+      `select tablename, policyname, qual from pg_policies where schemaname = 'hp' and tablename in ('policy_subjects', 'consents',
+         'relationships', 'applications', 'opportunities', 'devices', 'vaults', 'delegations', 'group_members', 'safety_contacts', 'deletion_jobs')`);
+    expect(rows.length).toBeGreaterThan(10);
+    // An application is checked by itself, but only after the programs she may read have narrowed them down.
+    const perRecord = rows.map(({ tablename, policyname, qual }) =>
+      [`${tablename}.${policyname}`, qual.replace(/\( SELECT hp\.\w+\([^()]*(\[[^\]]*\])?[^()]*\) AS \w+\)/g, "").match(/hp\.\w+\(/g)]).filter(([, calls]) => calls);
+    expect(perRecord).toEqual([["applications.partner_applications", ["hp.partner_may_read("]]]);
+  });
+
   it("does not let the API's login act as the assurance provider, an operator or the worker", async () => {
     await expect(db.api.asAssuranceAdapter((q) => q.rows("select 1"))).rejects.toMatchObject(denied);
     await expect(db.api.asOperator((q) => q.rows("select 1"))).rejects.toMatchObject(denied);

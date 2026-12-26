@@ -118,7 +118,8 @@ export function catalogRoutes(app: FastifyInstance, guard: Guard) {
     guard.read(request, async (q) => {
       await q.one("select 1 where hp.is_staff('editor')");
       return { items: await q.rows(
-        `select * from (select ${WORKSPACE}, hp.open_reports(id) as reports from hp.opportunities
+        `select * from (select ${WORKSPACE}, coalesce(r.reports, '{}') as reports from hp.opportunities
+             left join hp.all_open_reports() r on r.listing = id
            where status in ('under_review', 'published', 'suspended')) listing
          order by reports ?| array['suspicious_fee', 'unsafe_request'] desc, status = 'under_review' desc,
            reports <> '{}' desc, updated_at, id limit 200`) };

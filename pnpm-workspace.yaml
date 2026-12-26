@@ -15,3 +15,19 @@ overrides:
   vite@8: 8.4.6
   ws@7: 7.5.16
   ws@8: 8.23.4
+# Known holes in code that our app never runs, looked at one by one. docs/04-trust/DEPENDENCIES.md says why.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-vcc3-ghjq-m6fr
+    - GHSA-qr28-fpjm-wq7f
+    - GHSA-g3hv-75wg-m249
+    - GHSA-c859-jr93-m5j4
+    - GHSA-4x64-245j-54h4
+    - GHSA-2xp8-p559-r942
+    - GHSA-9j36-46c5-8qff
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-qx47-vpjg-465w
+    - GHSA-f3vc-4w2g-4762
+    - GHSA-5pwf-qwq7-cwxj
+    - GHSA-pvqx-4ghw-x6gp
+    - GHSA-67qx-9g9r-35qr

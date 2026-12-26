@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // No picture is resized by the server, so the part that would do it for anybody who asks is off.
+  images: { unoptimized: true },
   // By default Next sends a page's title after the page. A screen reader could then find a page
   // without a name for up to a third of a second. This sends the title along with the page.
   htmlLimitedBots: /.*/,

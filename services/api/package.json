@@ -32,6 +32,7 @@
     "start": "node dist/main.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "load": "tsx load/run.ts",
     "clean": "rm -rf dist"
   },
   "dependencies": {
