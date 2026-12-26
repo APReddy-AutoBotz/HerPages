@@ -170,6 +170,28 @@ describe("applying to a program", () => {
     expect(await w.db.api.asUser(other.principal, (q) => q.rows("select * from hp.mentor_program_label($1)", [id]))).toEqual([]);
   });
 
+  it("lets one adult she chose see how far it is, and nothing else", async () => {
+    const id = await program();
+    const [person, helper, other] = [await w.visitor(), await w.visitor(), await w.visitor()];
+    await post(person, "/v1/consents", { subject_id: person.subject, purpose: "program_application", notice_version: NOTICE, assurance_reference: person.assurance, program_id: id });
+    const application = (await post(person, `/v1/programs/${id}/applications`, { applicant_id: person.subject, answers: { statement: "canary words" } })).body.id;
+    const invite = (who: string, by = person) => post(by, "/v1/delegations", { delegate_id: who, application_id: application, days: 30 });
+    expect((await invite(person.principal)).body.code).toBe("VALIDATION_ERROR");
+    expect((await invite(helper.principal, other)).body.code).toBe("FORBIDDEN");
+    const made = (await invite(helper.principal)).body.id;
+    expect((await get(person, "/v1/delegations")).body.items).toMatchObject([{ id: made, state: "invited", you_gave_it: true, application_id: application }]);
+    expect((await get(helper, "/v1/delegations")).body).toMatchObject({ items: [{ id: made, you_gave_it: false, application_id: null }], progress: [] });
+    expect((await post(person, `/v1/delegations/${made}/answer`, { accept: true })).body.code).toBe("CONFLICT");
+    expect((await post(other, `/v1/delegations/${made}/answer`, { accept: true })).body.code).toBe("FORBIDDEN");
+    expect((await post(helper, `/v1/delegations/${made}/answer`, { accept: true })).status).toBe(204);
+    expect((await get(helper, "/v1/delegations")).body.progress).toEqual([{ delegation_id: made, application_state: "submitted" }]);
+    expect((await get(helper, `/v1/applications/${application}/answers`)).status).toBe(403);
+    expect((await get(helper, "/v1/applications")).body.items).toEqual([]);
+    expect((await get(other, "/v1/delegations")).body).toEqual({ items: [], progress: [] });
+    expect((await post(person, `/v1/delegations/${made}/answer`, { accept: false })).status).toBe(204);
+    expect((await get(helper, "/v1/delegations")).body.progress).toEqual([]);
+  });
+
   it("does not open an answer that was moved to someone else's application", async () => {
     const id = await program();
     const made: string[] = [];

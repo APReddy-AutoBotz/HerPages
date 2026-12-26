@@ -3,15 +3,14 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { copy, momentOf } from "@/copy";
+import { CodeField, NameField, Person, readCode, Request, useNames, YourCode } from "@/online/people";
 import { AgreeFirst, type Allowed, Permission, StopUsing } from "@/online/permission";
 import { get, post, type Problem, onlineProblem, Trouble, useCommand, useRemote } from "@/online/requests";
-import { Button, Card, Chip, ChipRow, Dialog, Field, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
-import { useStore, useVaultData } from "@/vault/vault-provider";
+import { Button, Card, Chip, ChipRow, Dialog, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 
 const t = copy.online.checkIns;
-const NAMES = "check_in_names";
+const words = copy.online.people;
 const LOOK_AGAIN_MS = 20_000;
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 interface Contact { id: string; state: "invited" | "accepted"; yours: boolean }
 interface Session {
@@ -43,8 +42,7 @@ function Loaded(allowed: Allowed) {
   const { account, standing, signInAgain } = allowed;
   const open = standing.capabilities.includes("adult_safety_sessions");
   const router = useRouter();
-  const { run } = useStore();
-  const names = useVaultData(async (store) => (await store.getMeta<Record<string, string>>(NAMES)) ?? {}, "check-in-names");
+  const { names, rename } = useNames("check_in_names");
   const { data, problem, reload } = useRemote(async () => {
     const [contacts, { session }, shared] = await Promise.all([
       get<{ items: Contact[] }>(account, "/v1/safety/contacts"), get<{ session: Session | null }>(account, "/v1/safety/session"), alertsFor(account)]);
@@ -57,10 +55,9 @@ function Loaded(allowed: Allowed) {
   }, [reload]));
 
   if (!data || !names) return <Screen back title={t.title}>{problem ? <Trouble problem={problem} onSignIn={signInAgain} onRetry={() => void reload()} /> : <Loading />}</Screen>;
-  const rename = (id: string, name: string) => run(async (store) => store.setMeta(NAMES, { ...(await store.getMeta<Record<string, string>>(NAMES)), [id]: name.trim() }));
   const mine = data.contacts.filter((c) => c.yours);
   const others = data.contacts.filter((c) => !c.yours);
-  const nameOf = (id: string) => names[id] ?? t.unnamed;
+  const nameOf = (id: string) => names[id] ?? copy.online.people.unnamed;
 
   return (
     <Screen back title={t.title}>
@@ -103,17 +100,13 @@ function Loaded(allowed: Allowed) {
             if (accept) await account.registerPhone();
             await post(account, `/v1/safety/contacts/${c.id}/answer`, { accept });
             if (accept) await rename(c.id, name);
-          })} />
+          })}>{t.request}</Request>
         ) : (
           <Person key={c.id} name={nameOf(c.id)} detail={t.accepted} action={t.stopFor} title={t.removeTitle} body={t.removeBody}
             onConfirm={() => void command.act(c.id, () => post(account, `/v1/safety/contacts/${c.id}/answer`, { accept: false }))} />
         ))}
         {data.phone === "ready" && data.alerts.length === 0 && others.some((c) => c.state === "accepted") ? <Txt tone="mutedText">{t.noAlert}</Txt> : null}
-        <Card>
-          <Txt variant="strong">{t.yourCode}</Txt>
-          <Txt selectable testID="your-code">{standing.me.id}</Txt>
-          <Txt variant="small" tone="mutedText">{t.yourCodeBody}</Txt>
-        </Card>
+        <YourCode id={standing.me.id} />
       </View>
       <StopUsing allowed={allowed} body={t.stopBody} />
     </Screen>
@@ -193,33 +186,6 @@ function Start({ contacts, nameOf, account, command: { act, busy } }: { contacts
   );
 }
 
-function Person({ name, detail, action, title, body, onConfirm }: { name: string; detail: string; action: string; title: string; body: string; onConfirm: () => void }) {
-  const [asking, setAsking] = useState(false);
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ flex: 1 }}>
-        <Txt variant="strong">{name}</Txt>
-        <Txt variant="small" tone="mutedText">{detail}</Txt>
-      </View>
-      <Button kind="quiet" label={action} accessibilityLabel={`${action}: ${name}`} onPress={() => setAsking(true)} />
-      <Dialog open={asking} danger title={title} body={body} confirm={action} onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); onConfirm(); }} />
-    </View>
-  );
-}
-
-function Request({ busy, onAnswer }: { busy: boolean; onAnswer: (accept: boolean, name: string) => void }) {
-  const [name, setName] = useState("");
-  const [missing, setMissing] = useState<string | null>(null);
-  return (
-    <Card>
-      <Txt>{t.request}</Txt>
-      <Field label={t.name} hint={t.nameHint} value={name} onChangeText={setName} error={missing} maxLength={40} />
-      <Button label={t.accept} busy={busy} onPress={() => (name.trim() ? onAnswer(true, name) : setMissing(t.needName))} />
-      <Button kind="secondary" label={t.decline} disabled={busy} onPress={() => onAnswer(false, "")} />
-    </Card>
-  );
-}
-
 function Invite({ account, reload, rename, signInAgain }: { account: Account; reload: () => Promise<void>; rename: (id: string, name: string) => Promise<void>; signInAgain: () => void }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -229,21 +195,21 @@ function Invite({ account, reload, rename, signInAgain }: { account: Account; re
   const [failed, setFailed] = useState<Problem | null>(null);
   const [asked, setAsked] = useState(false);
   const ask = async () => {
-    const tidy = code.replace(/\s/g, "").toLowerCase();
-    const wrong = { ...(UUID.test(tidy) ? {} : { code: t.badCode }), ...(name.trim() ? {} : { name: t.needName }) };
+    const person = readCode(code);
+    const wrong = { ...(person ? {} : { code: words.badCode }), ...(name.trim() ? {} : { name: words.needName }) };
     setErrors(wrong);
     if (Object.keys(wrong).length > 0) return;
     setBusy(true);
     setFailed(null);
     try {
-      const { id } = await post<{ id: string }>(account, "/v1/safety/contacts", { account_id: tidy });
+      const { id } = await post<{ id: string }>(account, "/v1/safety/contacts", { account_id: person });
       await rename(id, name);
       [setCode, setName].forEach((clear) => clear(""));
       setOpen(false);
       setAsked(true);
       await reload();
     } catch (error) {
-      setFailed(onlineProblem(error, { VALIDATION_ERROR: t.refused, CONFLICT: t.twice }));
+      setFailed(onlineProblem(error, { VALIDATION_ERROR: words.refused, CONFLICT: t.twice }));
     }
     setBusy(false);
   };
@@ -258,8 +224,8 @@ function Invite({ account, reload, rename, signInAgain }: { account: Account; re
   return (
     <Card>
       <Txt>{t.addBody}</Txt>
-      <Field label={t.code} value={code} onChangeText={setCode} error={errors.code ?? null} autoCapitalize="none" autoCorrect={false} maxLength={60} />
-      <Field label={t.name} hint={t.nameHint} value={name} onChangeText={setName} error={errors.name ?? null} maxLength={40} />
+      <CodeField value={code} onChange={setCode} error={errors.code} />
+      <NameField value={name} onChange={setName} error={errors.name} />
       <Trouble problem={failed} onSignIn={signInAgain} />
       <Button label={t.ask} busy={busy} onPress={() => void ask()} />
       <Button kind="quiet" label={copy.common.cancel} onPress={() => setOpen(false)} />

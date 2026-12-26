@@ -12,6 +12,7 @@
 - Redesigned the phone app and the website around one idea, a plant that grows with her: one leaf for every Page and a flower for a milestone. One plain colour for each chapter, white cards, one clear button on a screen, a frosted tab bar, her own lettering and a new app icon. Everything rests within five seconds and is still with reduced motion. No permission or API changed.
 - Made the plant a real one: six scanned plants, photographed leaf by leaf. A finished step is a leaf too and a reached goal a flower. Every leaf has a number and a name, on the plant and in a list on the new screen My plant. She can say what matters to her, and what a goal is about, and gets the plant that goes with it. The notebook moved to its second version for this; an older app refuses to open it and changes nothing. Added a plan for planting real trees with partners, and the flag `real_trees`, which is off.
 - A new phone can be opened with the other phone: it shows a code, the trusted phone reads it with the camera and asks before it passes the key on (stage 12). The Android app asks for the camera at that moment only. Nothing in the API changed.
+- Added three phone screens: people who help you, your plan, and what you've agreed to (stage 13). In the API contract, `GET /v1/delegations` names the application to the person who shared it, and `GET /v1/plan` gives `seat_id` and whether a seat was `offered`.
 
 ## 1.0 documentation baseline — 2026-09-16
 

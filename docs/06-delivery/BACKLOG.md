@@ -1,6 +1,6 @@
 # Implementation backlog
 
-**Progress:** every task except HP-025 has code and automated tests; none is reviewed or released. The [release manifest](RELEASE_MANIFEST.md) lists the state per requirement and [STATUS.md](STATUS.md) the evidence and limits. Still open: HP-003's independent cryptographic review and real phones (G2 is **NOT PASSED**); phone screens for HP-007 to HP-009, HP-014 and HP-017 to HP-022, which need a connected service; the Telugu half of HP-024; the people and the exercise in HP-023. HP-025 needs conversations with real people. Completion requires code and test evidence, not a checked box in a generated plan. FR requirements live in `../01-product/requirements.json`; TST cases in `test-cases.json`.
+**Progress:** every task except HP-025 has code and automated tests; none is reviewed or released. The [release manifest](RELEASE_MANIFEST.md) lists the state per requirement and [STATUS.md](STATUS.md) the evidence and limits. Still open: HP-003's independent cryptographic review and real phones (G2 is **NOT PASSED**); phone screens for HP-007 and the handover in HP-009; the Telugu half of HP-024; the people and the exercise in HP-023. HP-025 needs conversations with real people. Completion requires code and test evidence, not a checked box in a generated plan. FR requirements live in `../01-product/requirements.json`; TST cases in `test-cases.json`.
 
 | Task | Scope and acceptance | Depends on | Requirements | Gate |
 |---|---|---|---|---|

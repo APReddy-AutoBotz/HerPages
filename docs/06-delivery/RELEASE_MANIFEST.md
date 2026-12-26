@@ -36,7 +36,8 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 |---|---|
 | FR-001 to FR-008, FR-015, FR-021, FR-023 to FR-025, FR-027, FR-030, FR-032, FR-041, FR-042 | Built on the phone. FR-014's key change and FR-008's refusal are tested with stand-ins for the phone's key store |
 | FR-009 to FR-013, FR-019 | Built in the service and on the phone, hidden. No real camera has read the code of a new phone yet |
-| FR-014, FR-016, FR-017, FR-020, FR-022, FR-053 to FR-057, FR-063 | Built in the service. No phone screens |
+| FR-014, FR-016, FR-017, FR-020, FR-053 to FR-056 | Built in the service. No phone screens |
+| FR-022, FR-057, FR-063 | Built in the service and on the phone, hidden. Nothing can be bought |
 | FR-018 | Built in the service and, for an adult's own agreements, on the phone |
 | FR-028, FR-029, FR-031, FR-033, FR-034, FR-050 to FR-052 | Built in the service and on the website |
 | FR-026 | Listings need a second person's approval. Activities ship with the app as unreviewed demos; there is no editing screen for them |
@@ -53,8 +54,8 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 
 | Check | Result |
 |---|---|
-| Unit and database tests | 453: policy 20, domain 23, phone app 25, design 7, plant 17, contracts 7, catalog 12, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 144, API 66, worker 18, documents validator separately |
-| Browser journeys | 25 on the phone demo, 14 on the phone app with the real API and PostgreSQL, 14 on the website with the real API and PostgreSQL |
+| Unit and database tests | 454: policy 20, domain 23, phone app 25, design 7, plant 17, contracts 7, catalog 12, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 144, API 67, worker 18, documents validator separately |
+| Browser journeys | 25 on the phone demo, 16 on the phone app with the real API and PostgreSQL, 14 on the website with the real API and PostgreSQL |
 | Android | Twelve steps on an Android 14 emulator, offline, reminders included, on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598), which keeps the installable file for 30 days) |
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
 | Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |

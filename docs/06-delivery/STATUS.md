@@ -121,7 +121,7 @@ Checks: 127 database tests, 60 API tests, 18 worker tests, 48 AI helper tests an
 
 Limits that must stay visible:
 
-- The phone screens were added in stage 11. Plans and paid seats have none.
+- The phone screens were added in stage 11, those for plans and paid seats in stage 13.
 - The contact-detail and danger word lists miss things. They cover English and a few Telugu and Hindi phrases.
 - No AI supplier, push service, payment provider or age-check provider has been chosen. No real moderator has been trained.
 - The evaluation set has 156 invented cases. The plan asks for people to judge the answers as well, and nobody has.
@@ -196,6 +196,18 @@ A new phone can be opened with the other phone instead of the 24 words. After si
 Tested in a browser with two phones, a real QR code and an invented camera, against the real API and PostgreSQL: no camera permission, something that is not a code, a code older than five minutes, nothing passed on before she agrees, and the secret in the code never in a request.
 
 Limits that must stay visible: no real camera has read a code yet, and like everything about backup it stays hidden without a service address.
+
+## Stage 13, 2026-12-26
+
+**Requirements:** FR-022, FR-050, FR-057, FR-063; the receipts of FR-018. **Screens:** UI-16, UI-27.
+
+- **People who help you.** She lets one adult follow one application for 30, 90 or 180 days. That person sees how far it is and nothing else: not the answers, the program or the organization. Either can end it. What they call each other stays on each phone.
+- **Your plan.** Her limits, what is hers whatever the plan, a place somebody offers to pay for, and places she pays for. The payer learns only that a place is in use.
+- **What you've agreed to.** Every agreement with its date and text version, where to end it, and what is still being erased.
+
+Tested in a browser with two people against the real API and PostgreSQL, including that the helper's phone is never sent the answers, the title or the program. New database file `20261226000100_seat_in_use.sql` lets the plan name the place she uses and say whether one was offered.
+
+Limits that must stay visible: nothing can be bought, there are no prices, and no payment provider is connected.
 
 ## Redesign, 2026-12-25
 

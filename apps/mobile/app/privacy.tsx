@@ -32,6 +32,7 @@ export default function Privacy() {
       ))}
       <Group>
         {account ? <RowLink icon="cloud" label={copy.account.link} detail={copy.account.linkHint} onPress={() => router.push("/account")} /> : null}
+        {account ? <RowLink icon="check" label={copy.online.agreements.link} detail={copy.online.agreements.linkHint} onPress={() => router.push("/online/agreements")} /> : null}
         <RowLink icon="key" label={t.copies} detail={t.copiesHint} onPress={() => router.push("/encrypted-copy")} />
       </Group>
       <Button kind="danger" label={t.deleteAll} onPress={() => setAsking(true)} style={{ marginTop: 12 }} />

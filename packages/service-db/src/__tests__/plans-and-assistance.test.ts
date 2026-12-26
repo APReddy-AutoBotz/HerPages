@@ -67,9 +67,9 @@ describe("plans", () => {
     await expect(as(stranger, "select hp.answer_seat($1, true)", [seat])).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect((await plan(holder)).offers).toEqual([{ id: seat, plan: "family_seat" }]);
     await as(holder, "select hp.answer_seat($1, true)", [seat]);
-    expect((await plan(holder)).plan).toBe("family_seat");
+    expect(await plan(holder)).toMatchObject({ plan: "family_seat", seat_id: seat });
     const seen = await plan(payer);
-    expect(seen.paid_by_you).toEqual([{ id: seat, plan: "family_seat", in_use: true, paid_until: expect.any(String) }]);
+    expect(seen.paid_by_you).toEqual([{ id: seat, plan: "family_seat", in_use: true, offered: false, paid_until: expect.any(String) }]);
     expect(JSON.stringify(seen)).not.toContain(holder.principal);
     expect(await as(payer, "select id from hp.principals where id = $1", [holder.principal])).toEqual([]);
     expect(await as(payer, "select vault_id from hp.vaults")).toEqual([]);

@@ -281,8 +281,9 @@ describe("a plan", () => {
     const free = paid_by_you.find((s: { in_use: boolean }) => !s.in_use);
     expect((await post(payer, `/v1/plan/seats/${free.id}/offer`, { account_id: friend.principal })).status).toBe(204);
     expect((await get(friend, "/v1/plan")).body.offers).toMatchObject([{ id: free.id }]);
+    expect((await get(payer, "/v1/plan")).body.paid_by_you).toMatchObject([{ in_use: false, offered: true }]);
     expect((await post(friend, `/v1/plan/seats/${free.id}/answer`, { accept: true })).status).toBe(204);
-    expect((await get(friend, "/v1/plan")).body.plan).toBe("family_seat");
+    expect((await get(friend, "/v1/plan")).body).toMatchObject({ plan: "family_seat", seat_id: free.id });
     expect(JSON.stringify((await get(payer, "/v1/plan")).body)).not.toContain(friend.principal);
   });
 });

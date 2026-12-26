@@ -15,7 +15,15 @@ export const online = {
     DEPENDENCY_UNAVAILABLE: "HerPages can't do this right now. Try again later.",
   } as Record<string, string>,
 
+  /** Wherever she chooses another person, who is known to the service by a code only. */
+  people: {
+    code: "Their code", badCode: "That isn't a complete code. It has 36 characters.", name: "What do you call them?", nameHint: "Stays on this phone.", needName: "Write a name, so you know who this is.",
+    refused: "That code can't be used. Check it. It has to belong to a confirmed adult.", accept: "Accept", decline: "Decline", unnamed: "No name yet",
+    yourCode: "Your code", yourCodeBody: "Give it only to people who should be able to ask you.",
+  },
+
   programs: {
+    follow: "Let somebody follow this",
     link: "Programs", linkHint: "Apply to an organization's program inside HerPages", title: "Programs",
     yours: "Your applications", open: "Open programs", none: "No program is open at the moment.",
     by: (organizer: string) => `Run by ${organizer}`, anyAge: "No age limit stated",
@@ -85,10 +93,9 @@ export const online = {
     start: "Start a check-in", needPeople: "First add somebody you trust. They have to accept.", who: "Who should hear about it?", howLong: "For how long?", howOften: "Check in every",
     minutes: (n: number) => (n < 60 ? `${n} minutes` : n === 60 ? "1 hour" : `${n / 60} hours`), startNow: "Start", needWho: "Choose at least one person.", started: "Started.",
     people: "People you trust", invited: "Asked, not answered yet", accepted: "Accepted", removePerson: "Remove", removeTitle: "Remove this person?", removeBody: "They won't be told anything any more, also not about a check-in that is running.",
-    add: "Add somebody", addBody: "Ask them for their HerPages code. They find it on this screen on their phone.", code: "Their code", badCode: "That isn't a complete code. It has 36 characters.", name: "What do you call them?", nameHint: "Stays on this phone.", needName: "Write a name, so you know who this is.", ask: "Ask them", asked: "Asked. They have to accept on their phone.",
-    refused: "That code can't be used. Check it. It has to belong to a confirmed adult.", twice: "You've already asked them, or you have five people already.",
-    yourCode: "Your code", yourCodeBody: "Give it only to people who should be able to ask you.",
-    youFor: "People who chose you", request: "Somebody asked if you'd be told when they miss a check-in.", accept: "Accept", decline: "Decline", unnamed: "No name yet", stopFor: "Stop",
+    add: "Add somebody", addBody: "Ask them for their HerPages code. They find it on this screen on their phone.", ask: "Ask them", asked: "Asked. They have to accept on their phone.",
+    twice: "You've already asked them, or you have five people already.",
+    youFor: "People who chose you", request: "Somebody asked if you'd be told when they miss a check-in.", stopFor: "Stop",
     alert: (name: string) => `${name} may need you`, alertBody: (time: string) => `Since ${time}. They missed a check-in or asked for you. Get in touch the way you agreed. HerPages has told nobody else but the people they chose.`, somebody: "Somebody who chose you",
     seen: "I've seen this", seenDone: "They can see that you've seen it.", noAlert: "Nobody needs you right now.",
     phoneWaiting: "This phone isn't approved yet, so it can't show who needs you. Approve it under Account and backup, or use your other phone.", phoneMissing: "This phone isn't registered yet, so it can't show who needs you.", register: "Use this phone for it",
@@ -145,6 +152,49 @@ export const online = {
     states: { requested: "Waiting for an answer", active: "Active", declined: "Declined", ended: "Ended" } as Record<string, string>, until: (date: string) => `until ${date}`,
     accept: "Accept", decline: "Decline", open: "Open conversation", end: "End", endTitle: "End this mentorship?", endBody: "The conversation closes for both of you.",
     offerState: { proposed: "The organization is checking your offer", active: "You're a mentor here", ended: "Ended" } as Record<string, string>, stopOffer: "Stop being a mentor", stopOfferTitle: "Stop being a mentor here?", stopOfferBody: "Your running mentorships in this program end.",
+  },
+
+  helpers: {
+    link: "People who help you", linkHint: "Let somebody you trust see how an application is going", title: "People who help you",
+    intro: "Somebody you trust can see one thing: how far an application is, for example sent or accepted. They don't see your answers, which organization it is, or anything in your Pages. You can stop it at any time.",
+    yours: "Who follows your applications", none: "Nobody does.", for: (title: string) => `For "${title}"`, someApplication: "An application of yours",
+    states: { invited: "Asked, not answered yet", active: "Can see it" } as Record<string, string>, until: (date: string) => `until ${date}`,
+    stop: "Stop", stopTitle: "Stop this?", stopBody: "They can no longer see how your application is going. They aren't told.", stopped: "Stopped.",
+    add: "Ask somebody", noApplications: "You have no application anybody could follow. You find programs under Programs.", which: "Which application?", howLong: "For how long?", days: (n: number) => `${n} days`,
+    needWhich: "Choose an application.", codeBody: "Ask them for their HerPages code. They find it on this screen on their phone.", ask: "Ask them", asked: "Asked. They have to accept on their phone.",
+    others: "People you help", request: "Somebody asks you to follow one of their applications. You'd see only how far it is.", noOthers: "Nobody has asked you.",
+    progress: (state: string) => `Their application: ${state}`, unknown: "not known right now", stopHelping: "Stop", stopHelpingBody: "You no longer see how their application is going. They aren't told.",
+  },
+
+  plan: {
+    link: "Your plan", linkHint: "Limits, and places somebody pays for", title: "Your plan",
+    names: { free: "Free", personal: "Personal", family_seat: "A place somebody pays for" } as Record<string, string>,
+    room: (gigabytes: number) => `Room for backups: ${gigabytes} GB`, helper: (used: number, all: number) => `AI helper: ${used} of ${all} answers used this month`,
+    paidUntil: (date: string) => `Paid until ${date}.`, grace: (date: string) => `The last payment didn't arrive. Nothing changes until ${date}. After that the free limits apply, and nothing you saved is deleted.`,
+    always: "Always yours, whatever the plan", included: {
+      private_pages: "Your Pages on this phone", encrypted_copy: "Encrypted copies and recovery words", export: "Taking everything with you", deletion: "Deleting everything", official_help: "The official help numbers",
+    } as Record<string, string>,
+    buying: "Plans can't be bought yet, and there are no prices yet.",
+    offers: "Somebody wants to pay for you", offer: "Somebody offers you a place they pay for. You'd get more room for backups and more answers from the AI helper. They would see only that the place is in use. They never see your Pages or what you do here.",
+    accept: "Accept", decline: "Decline", accepted: "Accepted. The new limits apply now.", declined: "Declined.", already: "You already have a plan. Give that one up first, or decline this one.",
+    leave: "Give up this place", leaveTitle: "Give up this place?", leaveBody: "The free limits apply again. Nothing you saved is deleted. The person who pays sees only that the place is free.", left: "You gave up the place.",
+    paying: "What you pay for", inUse: "In use", offered: "Offered, not answered yet", free: "Not used by anybody", offerIt: "Offer it to somebody", offerSomebodyElse: "Offer it to somebody else",
+    codeBody: "Ask them for their HerPages code. They find it on this screen on their phone. Paying gives you no access to anything of theirs.", send: "Offer", sent: "Offered. They decide on their phone.", taken: "This place can't be offered any more. Look again.",
+  },
+
+  agreements: {
+    link: "What you've agreed to", linkHint: "And what's being erased", title: "What you've agreed to",
+    intro: "Each agreement is for one purpose. You end it on the screen it belongs to.", none: "You haven't agreed to anything.",
+    purposes: {
+      service_account: "Having an account", encrypted_backup: "Encrypted backup", child_history: "A child's Pages", minor_participation: "A child taking part in a program", program_application: "An application to a program",
+      adult_community: "Circles and mentoring", adult_ai_selected: "AI helper", adult_safety_session: "Check-ins",
+    } as Record<string, string>,
+    since: (date: string, version: string) => `Since ${date}. Text version ${version}.`, ended: (from: string, to: string) => `From ${from} to ${to}.`,
+    where: "Where you can end it", past: "Ended",
+    erasing: "Being erased", noErasing: "Nothing is waiting to be erased.",
+    scopes: { account: "Your account", vault_backup: "Your backups", application: "Answers in an application", community_content: "What you wrote in circles" } as Record<string, string>,
+    erasingStates: { accepted: "Waiting", processing: "Being erased", completed: "Erased", failed: "Didn't work yet. HerPages tries again.", held: "On hold. HerPages has to keep it for a legal reason for now." } as Record<string, string>,
+    asked: (state: string, date: string) => `${state}, asked for on ${date}`,
   },
 
   list: {

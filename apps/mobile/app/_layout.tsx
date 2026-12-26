@@ -58,6 +58,9 @@ function Navigator() {
           <Stack.Screen name="online/check-ins" options={{ title: copy.online.checkIns.title }} />
           <Stack.Screen name="online/circles" options={{ title: copy.online.circles.title }} />
           <Stack.Screen name="online/circle/[id]" options={{ title: copy.online.circles.title }} />
+          <Stack.Screen name="online/helpers" options={{ title: copy.online.helpers.title }} />
+          <Stack.Screen name="online/plan" options={{ title: copy.online.plan.title }} />
+          <Stack.Screen name="online/agreements" options={{ title: copy.online.agreements.title }} />
           <Stack.Screen name="online/circle-safety" options={{ title: copy.online.circles.safety }} />
           <Stack.Screen name="online/mentoring/index" options={{ title: copy.online.mentoring.title }} />
           <Stack.Screen name="online/mentoring/[id]" options={{ title: copy.online.mentoring.title }} />
