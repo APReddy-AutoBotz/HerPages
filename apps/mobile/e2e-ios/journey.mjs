@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { te } from "../src/copy/te.ts";
 
@@ -91,17 +92,70 @@ function whatTheAppSaid() {
     const said = simctl("spawn", PHONE, "log", "show", "--last", "4m", "--style", "compact", "--predicate",
       'process == "HerPages" AND (messageType == error OR messageType == fault OR (subsystem == "com.apple.UIKit" AND category == "AppLifecycle"))');
     const lines = said.split("\n").filter((line) => line.trim() && !line.startsWith("Timestamp"));
-    return ["The phone's notes about the app:", ...(lines.length ? lines.slice(-50).map((line) => line.slice(0, 260)) : ["Nothing went wrong in the app, as far as the phone knows."])].join("\n");
+    return ["The phone's notes about the app:", ...(lines.length ? lines.slice(-50).map((line) => line.slice(0, 260)) : ["Nothing went wrong in the app, as far as the phone knows."]), whyItFell()].join("\n");
   } catch (error) {
     return `The phone's notes about the app could not be read: ${String(error).slice(0, 300)}`;
   }
+}
+/**
+ * The report the Mac writes when an app in the simulator falls over: what stopped it and where it was. An app that
+ * falls over while opening writes nothing itself, so without this the run only says that the app was not there.
+ */
+const BEGAN = Date.now();
+function whyItFell() {
+  const folder = join(homedir(), "Library/Logs/DiagnosticReports");
+  let newest;
+  try {
+    newest = readdirSync(folder).filter((name) => /^HerPages[-_].*\.(ips|crash)$/.test(name)).map((name) => join(folder, name))
+      .filter((path) => statSync(path).mtimeMs > BEGAN).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+  } catch { /* the Mac has no such folder yet */ }
+  if (!newest) return "The Mac has no report of the app falling over.";
+  const text = readFileSync(newest, "utf8");
+  const short = (lines) => lines.map((line) => String(line).slice(0, 300)).join("\n");
+  try {
+    // The first line describes the report, the rest is the report.
+    const report = JSON.parse(text.slice(text.indexOf("\n") + 1));
+    const images = report.usedImages ?? [];
+    const frame = (at) => `  ${images[at.imageIndex]?.name ?? "?"} ${at.symbol ?? `+${at.imageOffset}`}`;
+    const fell = (report.threads ?? []).find((thread) => thread.triggered) ?? {};
+    return short([
+      `The app fell over (${basename(newest)}):`, JSON.stringify(report.exception ?? {}), JSON.stringify(report.termination ?? {}), JSON.stringify(report.asi ?? {}),
+      ...(report.lastExceptionBacktrace ?? []).slice(0, 30).map(frame), "Where it was:", ...(fell.frames ?? []).slice(0, 30).map(frame),
+    ]);
+  } catch {
+    return short([`The app fell over (${basename(newest)}):`, ...text.split("\n").slice(0, 90)]);
+  }
+}
+/**
+ * Opened the way the home screen opens it, before any finger: an app that falls over while opening gets no further
+ * than this, and says why. Without it the first sitting waits for minutes and then only reports an empty screen.
+ */
+function staysOpen() {
+  const opened = simctl("launch", PHONE, APP).trim();
+  execFileSync("sleep", ["12"]);
+  // The phone lists what is running, with a number in front while it runs.
+  const running = simctl("spawn", PHONE, "launchctl", "list").split("\n").some((line) => line.includes(`UIKitApplication:${APP}`) && /^\d+\s/.test(line.trim()));
+  if (!running) {
+    execFileSync("sleep", ["15"]); // the Mac writes its report a little later
+    let said = "";
+    try {
+      said = simctl("spawn", PHONE, "log", "show", "--last", "2m", "--style", "compact", "--predicate", `eventMessage CONTAINS "${APP}" AND (messageType == error OR messageType == fault)`)
+        .split("\n").filter((line) => line.trim() && !line.startsWith("Timestamp")).slice(-30).map((line) => line.slice(0, 300)).join("\n");
+    } catch (error) { said = `The phone's notes could not be read: ${String(error).slice(0, 200)}`; }
+    simctl("io", PHONE, "screenshot", join(OUT, "failed-opening.png"));
+    throw new Error(`The app was opened (${opened}) and was gone twelve seconds later.\n${whyItFell()}\nWhat the phone noted about it:\n${said}`);
+  }
+  simctl("terminate", PHONE, APP);
 }
 /** Maestro's own notes on the flow that failed: where it pressed and what it waited for. */
 function whereTheFingerWent(name) {
   const notes = [...filesIn(join(OUT, `maestro-${name}`))].find((path) => basename(path) === "maestro.log");
   if (!notes) return "Maestro kept no notes.";
-  const lines = readFileSync(notes, "utf8").split("\n").filter((line) => /tap|swipe|scroll|settle|not found/i.test(line));
-  return ["Maestro's notes:", ...lines.slice(-40).map((line) => line.slice(0, 280))].join("\n");
+  const all = readFileSync(notes, "utf8").split("\n");
+  const lines = all.filter((line) => /tap|swipe|scroll|settle|not found/i.test(line));
+  // When nothing was pressed at all, the reason is in what Maestro wrote about opening the app.
+  const reasons = lines.length ? [] : all.filter((line) => /launch|unable|exception|error|fail|timed? ?out/i.test(line));
+  return ["Maestro's notes:", ...[...lines.slice(-40), ...reasons.slice(-30)].map((line) => line.slice(0, 280))].join("\n");
 }
 /** Every label a finger could find now, with its place. */
 function whatIsOnTheScreen() {
@@ -177,6 +231,8 @@ async function step(title, work) {
 try {
   simctl("install", PHONE, app);
   enrolFace();
+
+  await step("opens from the home screen and stays open", staysOpen);
 
   await step("shows the welcome, Telugu and the help numbers, then sets up and writes a Page", () => {
     sitting("first-evening", [

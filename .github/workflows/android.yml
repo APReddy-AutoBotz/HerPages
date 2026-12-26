@@ -60,8 +60,9 @@ jobs:
         # Signed with the public debug key: for testing only, never for a store.
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          # Fetching build plugins sometimes fails for a moment. Only this fetch is repeated.
-          for attempt in 1 2 3; do ./gradlew help --no-daemon --quiet && break; [ "$attempt" -lt 3 ] && sleep 20; done
+          # The site that serves build plugins sometimes fails for a minute or two (on 2026-12-26 for more than
+          # ninety seconds). Only this fetch is repeated, five times over five minutes.
+          for wait in 20 40 80 160 0; do ./gradlew help --no-daemon --quiet && break; sleep "$wait"; done
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
           mkdir -p "$EVIDENCE_DIR"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/herpages-preview.apk"
