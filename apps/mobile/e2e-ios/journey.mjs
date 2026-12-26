@@ -59,7 +59,30 @@ function finger(name, steps, launch) {
     execFileSync("maestro", ["--udid", PHONE, "test", "--debug-output", join(OUT, `maestro-${name}`), "--test-output-dir", join(OUT, `maestro-${name}`), "--flatten-debug-output", file], { cwd: OUT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
     simctl("io", PHONE, "screenshot", join(OUT, `failed-${name}.png`));
-    throw new Error(`${name}\n${String(error.stdout).split("\n").slice(-60).join("\n")}\n${error.stderr}`);
+    throw new Error(`${name}\n${String(error.stdout).split("\n").slice(-60).join("\n")}\n${error.stderr}\n${whereTheFingerWent(name)}\n${whatIsOnTheScreen()}`);
+  }
+}
+/** Maestro's own notes on the flow that failed: where it pressed and what it waited for. */
+function whereTheFingerWent(name) {
+  const notes = [...filesIn(join(OUT, `maestro-${name}`))].find((path) => basename(path) === "maestro.log");
+  if (!notes) return "Maestro kept no notes.";
+  const lines = readFileSync(notes, "utf8").split("\n").filter((line) => /tap|swipe|scroll|settle|not found/i.test(line));
+  return ["Maestro's notes:", ...lines.slice(-40).map((line) => line.slice(0, 280))].join("\n");
+}
+/** Every label a finger could find now, with its place. */
+function whatIsOnTheScreen() {
+  try {
+    const said = run("maestro", "--udid", PHONE, "hierarchy");
+    const labels = [];
+    const read = (node) => {
+      const { text, accessibilityText, bounds } = node.attributes ?? {};
+      if (text || accessibilityText) labels.push(`${String(text || accessibilityText).replace(/\s+/g, " ").slice(0, 60)} ${bounds}`);
+      for (const child of node.children ?? []) read(child);
+    };
+    read(JSON.parse(said.slice(said.indexOf("{"))));
+    return ["On the screen:", ...labels.slice(0, 80)].join("\n");
+  } catch (error) {
+    return `What is on the screen could not be read: ${String(error).slice(0, 300)}`;
   }
 }
 /** Small copies in the log: whoever reads the run may not be able to open its files. */
@@ -135,13 +158,14 @@ try {
 
   let words = "";
   await step("signs in and turns on an encrypted backup", async () => {
-    finger("send-code", [tap("You"), go(/^Account and backup.*/), write("Your email", EMAIL), go("Send me a code"), see(/If .* is right, a code is on its way\./)]);
+    // She looks before she presses. A press that comes the instant a flow begins can arrive before the app listens again.
+    finger("send-code", [see(/.*Night train.*/), tap("You"), go(/^Account and backup.*/), write("Your email", EMAIL), go("Send me a code"), see(/If .* is right, a code is on its way\./)]);
     const code = await (await ask(`/code?email=${encodeURIComponent(EMAIL)}`)).text();
     finger("sign-in", [writeAndPull("Code from the email", code), go("Sign in"), see(/.*HerPages has to confirm that you're an adult first.*/, 40)]);
     await ask(`/adult?email=${encodeURIComponent(EMAIL)}`);
     // Read from the screen one by one, as she would when writing them on paper.
     finger("words", [
-      tap("Back"), go(/^Account and backup.*/), go("Go to recovery words"), go("Show my words"),
+      see(/.*HerPages has to confirm that you're an adult first.*/), tap("Back"), go(/^Account and backup.*/), go("Go to recovery words"), go("Show my words"),
       { evalScript: "${output.words = []}" }, { evalScript: "${output.n = 1}" },
       { repeat: { times: 24, commands: [
         { scrollUntilVisible: { element: { id: "word-${output.n}" }, direction: "DOWN" } }, { copyTextFrom: { id: "word-${output.n}" } },
@@ -179,7 +203,7 @@ try {
 
   await step("deletes everything", () => {
     finger("delete", [
-      tap("You"), go(/^Privacy and storage.*/), go("Delete everything"), tap("Type DELETE to confirm"), { inputText: "DELETE" }, picture("asked"), { pressKey: "Enter" },
+      see(/.*Night train.*/), tap("You"), go(/^Privacy and storage.*/), go("Delete everything"), tap("Type DELETE to confirm"), { inputText: "DELETE" }, picture("asked"), { pressKey: "Enter" },
       below("Delete everything", "Cancel"), see("Start my own Pages", 40),
     ]);
   });
