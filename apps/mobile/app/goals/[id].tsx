@@ -3,7 +3,6 @@ import { ValidationError } from "@herpages/vault-core";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
-import { canHaveAccount } from "@/account/settings";
 import { copy, longDate } from "@/copy";
 import { GoalForm } from "@/features/goal-form";
 import { goalLeaves } from "@/features/growth";
@@ -16,7 +15,7 @@ export default function GoalDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { run } = useStore();
-  const { persona, age } = useVault();
+  const { accountAllowed } = useVault();
   const goal = useVaultData(async (store) => (await store.listGoals()).find((g) => g.id === id) ?? null, id);
   const { width } = useWindowDimensions();
   const [named, setNamed] = useState<number | null>(null);
@@ -67,7 +66,7 @@ export default function GoalDetail() {
         <Field label={t.stepName} value={step} onChangeText={setStep} maxLength={200} onSubmitEditing={() => void addStep()} />
         <Button kind="secondary" icon="plus" label={t.stepAdd} disabled={!step.trim()} onPress={() => void addStep()} />
         {error ? <Notice tone="danger">{error}</Notice> : null}
-        {canHaveAccount(persona !== null, age) ? <Button kind="quiet" label={copy.online.helper.forGoal} onPress={() => router.push(`/online/helper?goal=${id}`)} /> : null}
+        {accountAllowed ? <Button kind="quiet" label={copy.online.helper.forGoal} onPress={() => router.push(`/online/helper?goal=${id}`)} /> : null}
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
         {goal.status === "active" ? (

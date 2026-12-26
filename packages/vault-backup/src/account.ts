@@ -46,14 +46,47 @@ export interface Standing {
   notice: { version: string; text_sha256: string } | null;
   consentId: string | null;
 }
-export interface AccountOverview {
+type NoticeOnFile = { version: string; text_sha256: string } | null;
+export interface StoredVault {
+  vault_id: string;
+  subject_id: string;
+  key_epoch: number;
+  current_sequence: number;
+  must_rotate: boolean;
+}
+/** What turning a backup on or off depends on, for her own Pages or for a child's. */
+export interface BackupStanding {
+  me: Pick<Me, "subject_id" | "assurance_reference">;
+  backupNotice: NoticeOnFile;
+  backupConsentId: string | null;
+  vaults: StoredVault[];
+}
+export interface AccountOverview extends BackupStanding {
   me: Me;
   capabilities: string[];
-  backupNotice: { version: string; text_sha256: string } | null;
-  backupConsentId: string | null;
-  vaults: { vault_id: string; current_sequence: number; must_rotate: boolean }[];
   phones: KnownPhone[];
   thisPhone: string | null;
+}
+
+export type HandoverState = "transition_due" | "key_transfer_pending" | "adult_independent" | "disputed" | "blocked";
+/** One child as the service knows her: no name and no birthday, only what was confirmed and agreed. */
+export interface ChildStanding {
+  relationshipId: string;
+  state: "proposed" | "assurance_pending" | "active" | "suspended" | "revoked";
+  historyConsentId: string | null;
+  backup: BackupStanding;
+  /** Exists from the day she comes of age. */
+  handover: { id: string; state: HandoverState } | null;
+}
+export interface FamilyOverview {
+  /** Whether a guardian can ask to be confirmed. */
+  open: boolean;
+  /** HerPages confirmed that this is an adult. Nobody else can be a guardian. */
+  adult: boolean;
+  /** Whether this adult may keep backups at all. */
+  backupAllowed: boolean;
+  historyNotice: NoticeOnFile;
+  children: ChildStanding[];
 }
 
 export type SignInProblemCode = "bad_code" | "too_many" | "offline";
@@ -126,10 +159,11 @@ export class Account {
     const get = <T>(path: string) => service.call<T>({ method: "GET", path, signed: false });
     const [{ me, capabilities, notice, consentId }, vaults, phones, record] = await Promise.all([
       this.standing("encrypted_backup"),
-      get<{ items: AccountOverview["vaults"] }>("/v1/vaults"), get<{ items: KnownPhone[] }>("/v1/devices"), this.record(),
+      get<{ items: StoredVault[] }>("/v1/vaults"), get<{ items: KnownPhone[] }>("/v1/devices"), this.record(),
     ]);
     return {
-      me, capabilities, backupNotice: notice, backupConsentId: consentId, vaults: vaults.items, phones: phones.items, thisPhone: record?.phone?.deviceId ?? null,
+      // A child's backup is looked after under this account too, and is never taken for her own.
+      me, capabilities, backupNotice: notice, backupConsentId: consentId, vaults: vaults.items.filter((v) => v.subject_id === me.subject_id), phones: phones.items, thisPhone: record?.phone?.deviceId ?? null,
     };
   }
 
@@ -148,8 +182,46 @@ export class Account {
     };
   }
 
+  /** Every child she asked to look after. The service leaves out nothing it knows, and that is little. */
+  async family(): Promise<FamilyOverview> {
+    const service = await this.service({ attempts: 2 });
+    const get = <T>(path: string) => service.call<T>({ method: "GET", path, signed: false });
+    const [{ me, capabilities, notice }, links, vaults, handovers, receipts, notices] = await Promise.all([
+      this.standing("child_history"),
+      get<{ open: boolean; items: { id: string; subject_id: string; state: ChildStanding["state"]; you_are_the_guardian: boolean; assurance_reference: string | null }[] }>("/v1/relationships"),
+      get<{ items: StoredVault[] }>("/v1/vaults"),
+      get<{ items: { id: string; subject_id: string; state: HandoverState }[] }>("/v1/transitions"),
+      get<{ items: { receipt_id: string; purpose: string; state: string; subject_id: string }[] }>("/v1/consents"),
+      get<{ items: { purpose: string; version: string; text_sha256: string }[] }>("/v1/notices"),
+    ]);
+    const backupNotice = notices.items.find((n) => n.purpose === "encrypted_backup") ?? null;
+    const agreed = (subject: string, purpose: ConsentPurpose) =>
+      receipts.items.find((c) => c.subject_id === subject && c.purpose === purpose && c.state === "active")?.receipt_id ?? null;
+    return {
+      open: links.open, adult: me.assurance_status === "adult", backupAllowed: capabilities.includes("vault_backup"), historyNotice: notice,
+      children: links.items.filter((link) => link.you_are_the_guardian).map((link) => {
+        const handover = handovers.items.find((t) => t.subject_id === link.subject_id);
+        return {
+          relationshipId: link.id, state: link.state, historyConsentId: agreed(link.subject_id, "child_history"),
+          backup: {
+            me: { subject_id: link.subject_id, assurance_reference: link.assurance_reference }, backupNotice,
+            backupConsentId: agreed(link.subject_id, "encrypted_backup"), vaults: vaults.items.filter((v) => v.subject_id === link.subject_id),
+          },
+          handover: handover ? { id: handover.id, state: handover.state } : null,
+        };
+      }),
+    };
+  }
+
+  /** For somebody who has just come of age: the backup that is waiting to become hers. */
+  async waitingHandover(): Promise<string | null> {
+    const service = await this.service({ attempts: 2 });
+    const { items } = await service.call<{ items: { vault_to_take_over: string | null }[] }>({ method: "GET", path: "/v1/transitions", signed: false });
+    return items.find((t) => t.vault_to_take_over)?.vault_to_take_over ?? null;
+  }
+
   /** She read the notice in `standing` and agreed. For an application it covers that one program. */
-  async agree(purpose: ConsentPurpose, standing: Pick<Standing, "me" | "notice">, programId?: string): Promise<void> {
+  async agree(purpose: ConsentPurpose, standing: { me: BackupStanding["me"]; notice: NoticeOnFile }, programId?: string): Promise<void> {
     if (!standing.notice) throw new ServiceRefusal("FEATURE_DISABLED", "There is no notice to agree to");
     await (await this.service()).call({ method: "POST", path: "/v1/consents", signed: false, body: {
       subject_id: standing.me.subject_id, purpose, notice_version: standing.notice.version,
@@ -161,7 +233,7 @@ export class Account {
   }
 
   /** She read `notice` and agreed. Repeating every step is harmless, so an interruption can be continued. */
-  async turnOnBackup(store: VaultStore, overview: AccountOverview): Promise<void> {
+  async turnOnBackup(store: VaultStore, overview: BackupStanding): Promise<void> {
     const recovery = await getRecovery(store);
     if (!recovery) throw new Error("Recovery words come first");
     if (!overview.backupNotice) throw new ServiceRefusal("FEATURE_DISABLED", "There is no notice to agree to");
@@ -192,7 +264,7 @@ export class Account {
   }
 
   /** Withdraws the agreement and asks for the stored backups to be erased. */
-  async turnOffBackup(overview: AccountOverview): Promise<void> {
+  async turnOffBackup(overview: Pick<BackupStanding, "vaults" | "backupConsentId">): Promise<void> {
     const service = await this.service();
     for (const vault of overview.vaults) {
       await service.call({ method: "POST", path: "/v1/privacy/deletions", signed: false, body: { scope: "vault_backup", resource_id: vault.vault_id } });

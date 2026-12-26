@@ -1,6 +1,7 @@
 import { civilDateOf } from "@herpages/domain";
 import { copy, language } from "./languages";
 
+export type { Copy } from "./en";
 export { copy, language, offered, PREVIEW, speak, type Language } from "./languages";
 
 const monthOf = (month: number | undefined) => copy.dates.months[(month ?? 1) - 1]!;

@@ -1,7 +1,6 @@
 import { browseListings, suggestActivities, type Listing, type Match } from "@herpages/catalog";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { canHaveAccount } from "@/account/settings";
 import { copy, dayAndShortMonth, dayOf, deadlineText } from "@/copy";
 import { StateLabel, whyShown } from "@/features/listing-state";
 import { ActivityRow } from "@/features/activity-row";
@@ -34,7 +33,7 @@ function ListingRow({ match, onPress }: { match: Match; onPress: () => void }) {
 export default function Discover() {
   const t = copy.discover;
   const router = useRouter();
-  const { age, persona } = useVault();
+  const { age, accountAllowed } = useVault();
   const { listings, from, state, at } = useListings();
   const { activities: offered } = useActivities();
   const [view, setView] = useState<View_>("opportunities");
@@ -69,7 +68,7 @@ export default function Discover() {
 
       {view === "opportunities" ? (
         <>
-          {canHaveAccount(persona !== null, age) ? <Group><RowLink icon="discover" label={copy.online.programs.link} detail={copy.online.programs.linkHint} onPress={() => router.push("/online/programs")} /></Group> : null}
+          {accountAllowed ? <Group><RowLink icon="discover" label={copy.online.programs.link} detail={copy.online.programs.linkHint} onPress={() => router.push("/online/programs")} /></Group> : null}
           <Field search label={t.search} value={query} onChangeText={setQuery} inputMode="search" />
           <FilterRow label={t.opportunities}>
             <Chip label={t.remote} selected={remoteOnly} onPress={() => setRemote(!remoteOnly)} />

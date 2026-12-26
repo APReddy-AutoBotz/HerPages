@@ -8,7 +8,7 @@ import type { Copy } from "./en";
  * What is missing here on purpose stays English: everything that needs an account, because the
  * exact English words she agrees to there are part of the record.
  */
-export const STILL_ENGLISH = ["account", "addPhone", "openBackup", "online"] as const;
+export const STILL_ENGLISH = ["account", "addPhone", "openBackup", "online", "family"] as const;
 
 type InTelugu<T> = T extends string ? string : T extends (...args: infer A) => string ? (...args: A) => string : { [K in keyof T]: InTelugu<T[K]> };
 

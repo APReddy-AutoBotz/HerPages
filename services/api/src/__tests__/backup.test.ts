@@ -442,14 +442,20 @@ describe("turning 18 (TST-020)", () => {
     // The guardian's access already stopped, before anyone did anything.
     expect(await refusal(backUp(start.store, start.photos, start.phone.service, deps, start.phone.id))).toBe("FORBIDDEN");
     const theirs = await newPhone(adult);
+    // Only she learns which backup it is, and nothing of it can be read before the key was passed on.
+    const waiting = async (who: { token: string }) => (await world.call("GET", "/v1/transitions", { token: who.token })).body.items[0].vault_to_take_over;
+    expect(await waiting(adult)).toBe(start.vaultId);
+    expect(await waiting(start.guardian)).toBeNull();
+    expect(await refusal(listBackups(theirs.service, start.vaultId))).toBe("FORBIDDEN");
     const pairing = await createPairing(theirs.id, theirs.keys, aead);
     await offerTransfer(start.store, pairing, start.phone.service);
     const rootKey = await receiveVaultKey(start.vaultId, pairing, theirs.keys, theirs.service);
+    // She opens everything first and takes over last, so an interruption in between loses nothing.
+    const { store, photos } = await restore(theirs, start.vaultId, rootKey);
     await theirs.service.call({ method: "POST", path: `/v1/vaults/${start.vaultId}/transfer/accept` });
     expect(await refusal(listBackups(start.phone.service, start.vaultId))).toBe("FORBIDDEN");
     expect((await world.call("GET", "/v1/vaults", { token: start.guardian.token })).body.items).toEqual([]);
 
-    const { store, photos } = await restore(theirs, start.vaultId, rootKey);
     expect(await store.listPages({})).toHaveLength(1);
     // New words first, so the ones the guardian knows open nothing from now on.
     expect(await backUp(store, photos, theirs.service, deps, theirs.id)).toEqual({ state: "needs_new_keys" });
@@ -472,6 +478,7 @@ describe("turning 18 (TST-020)", () => {
     expect((await world.call("POST", `/v1/transitions/${body.items[0].id}/dispute`, { token: start.guardian.token })).status).toBe(204);
     expect(await refusal(theirs.service.call({ method: "POST", path: `/v1/vaults/${start.vaultId}/transfer/accept` }))).toBe("FORBIDDEN");
     expect(await refusal(theirs.service.call({ method: "GET", path: `/v1/vaults/${start.vaultId}/key` }))).toBe("FORBIDDEN");
+    expect(await refusal(listBackups(theirs.service, start.vaultId))).toBe("FORBIDDEN");
   });
 });
 

@@ -57,8 +57,11 @@ export function consentRoutes(app: FastifyInstance, guard: Guard) {
 
   app.get("/v1/relationships", (request) =>
     guard.read(request, async (q) => ({
+      // Says whether asking makes sense. The switch itself is checked again on every request.
+      open: guard.services.flags.real_child_processing?.enabled === true,
       items: await q.rows(
-        `select r.id, r.subject_id, r.role, r.state, r.starts_at, r.expires_at, r.actor_id = hp.principal_id() as you_are_the_guardian
+        `select r.id, r.subject_id, r.role, r.state, r.starts_at, r.expires_at, r.actor_id = hp.principal_id() as you_are_the_guardian,
+           hp.guardian_evidence(r.id) as assurance_reference
          from hp.relationships r order by r.created_at limit 100`),
     })));
 

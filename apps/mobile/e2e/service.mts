@@ -102,6 +102,26 @@ const others: Record<string, (asked: (name: string) => string) => Promise<unknow
     const { rows: [payer] } = await db.admin.query("select id from hp.principals where auth_user_id = $1", [signIn.userFor(asked("email")).id]);
     await db.privileged.asBilling((q) => q.rows("select hp.record_payment($1, 'family_seat', 'invoice', $2, now() + interval '30 days')", [payer.id, `made-up-${payer.id}`]));
   },
+  /** The outside check of a guardian. The child it is about is made up. */
+  async guardian(asked) {
+    const { rows: [link] } = await db.admin.query(`select r.id, r.subject_id from hp.relationships r join hp.principals p on p.id = r.actor_id
+      where p.auth_user_id = $1 and r.state = 'assurance_pending'`, [signIn.userFor(asked("email")).id]);
+    await db.privileged.asAssuranceAdapter(async (q) => {
+      await q.rows("select hp.record_age_assurance($1, 'minor', $2)", [link.subject_id, `synthetic-${link.subject_id}`]);
+      await q.rows("select hp.verify_guardianship($1, true, $2)", [link.id, `synthetic-${link.id}`]);
+    });
+    return link.subject_id;
+  },
+  /** Her 18th birthday, as the service sees it. */
+  async birthday(asked) {
+    await db.admin.query("update hp.policy_subjects set next_transition_at = now() - interval '1 minute' where id = $1", [asked("child")]);
+    await db.worker.asWorker((q) => q.rows("select hp.begin_due_transitions()"));
+  },
+  /** The outside check found that this account belongs to the person the child's Pages are about. */
+  async "is-her"(asked) {
+    const { rows: [person] } = await db.admin.query("select id from hp.principals where auth_user_id = $1", [signIn.userFor(asked("email")).id]);
+    await db.privileged.asAssuranceAdapter((q) => q.rows("select hp.confirm_independent_adult($1, $2, $3)", [asked("child"), person.id, `synthetic-${person.id}`]));
+  },
   assistant: async () => sentToAssistant,
   /** A sheet of paper for a test that cannot carry words from one screen to the next itself. */
   async keep(asked) { paper = asked("words"); },

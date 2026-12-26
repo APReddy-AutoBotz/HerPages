@@ -7,7 +7,7 @@
 | Portable workspace and skeleton (HP-002) | Yes | Yes — monorepo, packages, app shells | Fresh GitHub CI | No | No |
 | Native encrypted vault/recovery (HP-003) | Yes, crypto profile gated | **Portable spike implemented and corrective security review applied** | Frozen-install GitHub CI, 33 vault-native tests; Android 14 emulator run; physical phone and iPhone NOT RUN; cryptography review NOT DONE | No | No |
 | Service: account, consent, relationships, deletion, export (HP-007, HP-014, HP-015) | Yes | Yes — database, API and worker; every feature switch off; nothing hosted | 142 checks on a real PostgreSQL, including cross-person and cross-organization denials; no hosted run | No | No |
-| Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service, phone package and phone screens; the screens are hidden until the app has a service address; no storage connected, switched off | 21 journeys with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
+| Encrypted cloud backup, adding phones, handover at 18, delegated help (HP-008, HP-009) | Yes | Service, phone package and phone screens; the screens are hidden until the app has a service address; no storage connected, switched off | 20 browser journeys on the phone app with several simulated phones against the real API, plus database, storage and worker tests; cryptography review NOT DONE | No | No |
 | Private Pages, onboarding, chapters (HP-005, HP-010, part of HP-024) | Yes | Yes — runs on the encrypted store on a phone and on throwaway memory in the browser demo | Repository tests on SQLite, browser journeys, automated accessibility checks, Android 14 emulator run; physical phone NOT RUN | No | No |
 | Encrypted copy, recovery words, photos, local deletion (HP-006) | Yes | Yes — export, check, restore on a clean install, encrypted photos | 12 archive tests (tampering, wrong words, clean restore), 3 browser journeys, Android 14 emulator run; physical phone NOT RUN; cryptography review NOT DONE | No | No |
 | Goals, routines, activities, Discover, Help (HP-012, HP-013, HP-020) | Yes | Yes — with fictional listings. Activities can go through the editors' desk; until one has, the app shows its own, marked as unreviewed | Matching, recurrence and expiry tests; browser journeys | No | No |
@@ -196,6 +196,18 @@ A new phone can be opened with the other phone instead of the 24 words. After si
 Tested in a browser with two phones, a real QR code and an invented camera, against the real API and PostgreSQL: no camera permission, something that is not a code, a code older than five minutes, nothing passed on before she agrees, and the secret in the code never in a request.
 
 Limits that must stay visible: no real camera has read a code yet, and like everything about backup it stays hidden without a service address.
+
+## Stage 18, 2026-12-26
+
+**Requirements:** FR-016, FR-017, FR-019, FR-020. **Tasks:** HP-007, HP-009. **Screen:** UI-14. **Decision:** ADR-029.
+
+- **A guardian can ask to be confirmed,** agree separately to what is stored for a child, and take that back. No provider checks anybody yet, so nobody can get further than asking.
+- **Each child has a notebook of her own** on the guardian's phone: its own encrypted file, its own key and its own photo folder. A line on every screen says whose Pages are open. Closing the app closes them.
+- **At 18 her Pages close for the guardian.** The young adult signs in on her own phone, shows a code, and the guardian passes the key on once. She restores the Pages first and accepts afterwards, so a broken connection cannot leave her without them. Then she is asked to make recovery words of her own; until she has, no new backup is made, because somebody else knows the old words.
+- **The guardian can stop a handover that looks wrong.** It then waits for a person at HerPages. On the young adult's phone there is no button for that yet; the service accepts it from both.
+- A child's vault is no longer mistaken for the guardian's own when their account is read.
+
+Tested in a browser against the real API and PostgreSQL, with a made-up guardian and a made-up young adult: keeping both notebooks apart, stopping, the handover with a camera reading the code, and stopping it. NOT RUN: a real phone, a real age or guardian check, legal and child-safety review. The switches stay off.
 
 ## Stage 17, 2026-12-26
 

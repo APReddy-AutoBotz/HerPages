@@ -1,15 +1,19 @@
-import { listBackups, recoverWithWords, restoreBackup, ServiceRefusal } from "@herpages/vault-backup";
+import { type Account, type AccountOverview, listBackups, recoverWithWords, restoreBackup, ServiceRefusal } from "@herpages/vault-backup";
 import { useState } from "react";
-import { accountProblem, accountWith, memoryKeeper, vaultKeeper } from "@/account/account";
+import { accountProblem, accountWith, memoryKeeper, NEW_WORDS_SINCE, noticeFingerprint, vaultKeeper } from "@/account/account";
 import { serviceSettings } from "@/account/settings";
 import { SignInForm } from "@/account/sign-in-form";
-import { PairingCode } from "@/account/pairing-code";
+import { PairingCode, untilHandedOver } from "@/account/pairing-code";
 import { WordsForm } from "@/account/words-form";
 import { copy } from "@/copy";
-import { Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
-import { deps, useVault } from "@/vault/vault-provider";
+import { NoticeText } from "@/online/permission";
+import { useCommand } from "@/online/requests";
+import { Button, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
+import { isGrown } from "@/vault/children";
+import { deps, type Profile, useVault } from "@/vault/vault-provider";
 
 const t = copy.openBackup;
+const takeOver = copy.family.takeOver;
 
 /** A new phone: sign in, prove the words, and everything comes back. */
 export default function OpenBackup() {
@@ -20,6 +24,7 @@ function Steps() {
   const { bringBack, storageKind } = useVault();
   const [account] = useState(() => accountWith(memoryKeeper()));
   const [vault, setVault] = useState<{ vault_id: string; current_sequence: number } | "loading" | "none" | null>(null);
+  const [handover, setHandover] = useState<{ vaultId: string; overview: AccountOverview; noticeOk: boolean } | "already" | null>(null);
   const [way, setWay] = useState<"ask" | "phone" | "words">("ask");
   const [otherPhone, setOtherPhone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +32,10 @@ function Steps() {
   const look = async () => {
     setVault("loading");
     try {
-      const { vaults, phones } = await account.overview();
+      const overview = await account.overview();
+      const { vaults, phones } = overview;
+      const waiting = await account.waitingHandover();
+      if (waiting) setHandover(vaults.length > 0 ? "already" : { vaultId: waiting, overview, noticeOk: overview.backupNotice?.text_sha256 === (await noticeFingerprint(copy.account.notice)) });
       // Without another phone the words are the only way.
       const another = phones.some((phone) => phone.state === "active");
       setOtherPhone(another);
@@ -56,6 +64,22 @@ function Steps() {
       await store.setSetting("daily_backup", true);
     });
   };
+  /** Everything is opened first and her account takes over last, so an interruption in between loses nothing. */
+  const receive = async (vaultId: string, key: Uint8Array) => {
+    const service = await account.service();
+    const [snapshot] = await listBackups(service, vaultId);
+    if (!snapshot) throw new ServiceRefusal("CONFLICT", "There is no backup to hand over");
+    await bringBack(async (target) => {
+      const { store } = await restoreBackup(service, { vaultId, snapshot, key }, target, deps);
+      await vaultKeeper(store).write(await account.record());
+      await store.setSetting("daily_backup", true);
+      await store.setSetting(NEW_WORDS_SINCE, deps.now().toISOString());
+      // HerPages confirmed that she is an adult. A birthday somebody else mistyped must not keep her from her own account.
+      const profile = await store.getSetting<Profile>("profile");
+      if (profile?.birthDate && !isGrown(profile.birthDate)) await store.setSetting("profile", { ...profile, birthDate: null });
+      await service.call({ method: "POST", path: `/v1/vaults/${vaultId}/transfer/accept` });
+    });
+  };
   const explain = (problem: unknown) => {
     const { code, message } = accountProblem(problem);
     if (code === "FORBIDDEN") return t.wrong;
@@ -66,9 +90,18 @@ function Steps() {
     <Screen title={t.title} {...(otherPhone && way !== "ask" ? { onBack: () => setWay("ask") } : { back: true })}>
       {storageKind === "demo_memory" ? <Notice tone="warning">{copy.setup.storageDemo}</Notice> : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
+      {handover === "already" ? <Notice tone="warning">{takeOver.already}</Notice> : null}
       {vault === null ? <SignInForm account={account} onDone={() => { setError(null); void look(); }} />
         : vault === "loading" ? <Loading />
-        : vault === "none" ? <Notice tone="info">{t.none}</Notice>
+        : handover && handover !== "already" ? (
+          <>
+            <Txt variant="heading">{takeOver.title}</Txt>
+            <Txt>{takeOver.body}</Txt>
+            {handover.overview.backupConsentId ? (
+              <PairingCode account={account} vaultId={handover.vaultId} words={takeOver.code} wait={untilHandedOver} onKey={(key) => receive(handover.vaultId, key)} />
+            ) : <AgreeToBackup account={account} overview={handover.overview} noticeOk={handover.noticeOk} onDone={look} />}
+          </>
+        ) : vault === "none" ? <Notice tone="info">{t.none}</Notice>
         : way === "ask" ? (
           <Group title={t.how}>
             <RowLink icon="device" label={t.withPhone} detail={t.withPhoneHint} onPress={() => setWay("phone")} />
@@ -81,5 +114,22 @@ function Steps() {
           </>
         )}
     </Screen>
+  );
+}
+
+/** The backup is stored under her own account from now on, so it needs her own agreement. */
+function AgreeToBackup({ account, overview, noticeOk, onDone }: { account: Account; overview: AccountOverview; noticeOk: boolean; onDone: () => Promise<void> }) {
+  const { act, busy, problem } = useCommand();
+  return (
+    <>
+      <NoticeText notice={copy.account.notice} />
+      {problem ? <Notice tone="danger">{problem.message}</Notice> : null}
+      {noticeOk ? (
+        <Button label={copy.online.agree} busy={busy !== null} onPress={() => void act("agree", async () => {
+          await account.agree("encrypted_backup", { me: overview.me, notice: overview.backupNotice });
+          await onDone();
+        })} />
+      ) : <Notice tone="warning">{copy.account.updateFirst}</Notice>}
+    </>
   );
 }

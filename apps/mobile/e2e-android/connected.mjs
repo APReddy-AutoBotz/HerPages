@@ -38,6 +38,12 @@ async function signIn() {
   await type("Code from the email", await (await ask(`/code?email=${encodeURIComponent(EMAIL)}`)).text());
   await tap("Sign in");
 }
+/** The question on top has a button with the same words as the one that opened it. */
+async function confirm(label) {
+  await sleep(800);
+  const last = screen().filter((node) => node.label === label || node.text === label).at(-1);
+  shell(`input tap ${last.x} ${last.y}`);
+}
 function* filesIn(directory) {
   for (const entry of readdirSync(directory)) {
     const path = join(directory, entry);
@@ -155,12 +161,53 @@ try {
     await tap("Back");
   });
 
+  await step("keeps a daughter's Pages in an encrypted notebook of their own", async () => {
+    await tap("A daughter's Pages");
+    await tap("Ask to be confirmed as a guardian", { timeout: 30_000 });
+    await see(/Your request is waiting/);
+    const child = await (await ask(`/guardian?email=${encodeURIComponent(EMAIL)}`)).text();
+    await tap("Back");
+    await tap("A daughter's Pages");
+    await tap(/^You're confirmed for a child/, { timeout: 30_000 });
+    await tap("I'm her guardian and I agree", { timeout: 30_000 });
+    await type("What do you call her?", "Tara");
+    await type("Day", "1");
+    await type("Month", "5");
+    await type("Year", String(new Date().getFullYear() - 12));
+    await tap("Create her Pages");
+    await tap("Open her Pages", { timeout: 40_000 });
+    await see("Hello, Tara", { timeout: 40_000 });
+    shot("connected-daughter");
+    await tap("Write a Page");
+    await type("Title", "The river");
+    await type("Write here", `Three boats ${CANARY}`);
+    await tap("Save Page");
+    await see(new RegExp(CANARY));
+    await tap("Back");
+    await tap("You");
+    await tap("Close her Pages");
+    await tap("Unlock", { timeout: 40_000 });
+    await see("Hello, Asha", { timeout: 40_000 });
+    const files = () => shell(`find /data/data/${APP}/files -type f`).split("\n").map((line) => line.trim());
+    assert.ok(files().some((path) => path.includes(`herpages_child_${child}.db`)), "Her Pages have no file of their own");
+    const folder = mkdtempSync(join(tmpdir(), "herpages-"));
+    adb("pull", `/data/data/${APP}/files`, folder);
+    const readable = [...filesIn(folder)].filter((path) => { const bytes = readFileSync(path); return bytes.includes(CANARY) || bytes.includes("Three boats") || bytes.subarray(0, 15).toString("latin1") === "SQLite format 3"; });
+    assert.deepEqual(readable.map((path) => path.slice(folder.length)), [], "Readable in the app's files");
+    await tap("You");
+    await tap("A daughter's Pages");
+    await tap(/^Tara/);
+    await tap("Stop looking after her Pages", { timeout: 30_000 });
+    await confirm("Stop looking after her Pages");
+    await see("Ask to be confirmed as a guardian", { timeout: 40_000, scroll: true });
+    assert.ok(!files().some((path) => path.includes("herpages_child_")), "Her Pages are still on the phone");
+    await tap("Back");
+  });
+
   await step("deletes the account and keeps the Pages", async () => {
     await tap("Account and backup");
     await tap("Delete my account");
-    await sleep(800);
-    const last = screen().filter((node) => node.label === "Delete my account" || node.text === "Delete my account").at(-1);
-    shell(`input tap ${last.x} ${last.y}`);
+    await confirm("Delete my account");
     await see("Your email", { timeout: 40_000 });
     await tap("Back");
     await tap("My Pages");

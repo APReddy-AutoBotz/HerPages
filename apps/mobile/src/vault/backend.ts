@@ -11,6 +11,8 @@ export interface VaultBackend {
   create(): Promise<VaultDatabase>;
   /** Resolves null when the person cancels or fails the device check. */
   unlock(prompt: string): Promise<VaultDatabase | null>;
+  /** Opens without asking who is there. Only for a child's Pages, from the open notebook of the adult who keeps them. */
+  open(): Promise<VaultDatabase>;
   /**
    * Fills a separate new vault and makes it the real one only if `fill` succeeds.
    * On failure nothing is kept. Refuses to run when a vault already exists.
@@ -22,4 +24,4 @@ export interface VaultBackend {
   destroy(): Promise<void>;
 }
 
-export { deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend.web";
+export { childBackend, childrenHere, deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend.web";

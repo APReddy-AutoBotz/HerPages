@@ -446,15 +446,12 @@ export function Loading() {
 
 /** Persistent, plain statement of what kind of data is on screen. */
 function ContextBanner() {
-  const { persona, storageKind, status } = useVault();
+  const { persona, child, profile, storageKind, status } = useVault();
   const { colors, language } = useTheme();
+  const kind = storageKind === "demo_memory" ? copy.banner.demoBrowser : status === "open" && PREVIEW ? copy.banner.preview : null;
   const text = persona
     ? `${persona.guardianView ? `${copy.you.childContext}. ` : ""}${copy.banner.demoPersona(persona.label)}`
-    : storageKind === "demo_memory"
-      ? copy.banner.demoBrowser
-      : status === "open" && PREVIEW
-        ? copy.banner.preview
-        : null;
+    : child ? [copy.family.banner(profile.name), kind].filter(Boolean).join(" ") : kind;
   if (!text) return null;
   return (
     <View style={styles.banner}>

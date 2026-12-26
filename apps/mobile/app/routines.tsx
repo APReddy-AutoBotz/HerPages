@@ -102,8 +102,9 @@ function RemindersCard({ on }: { on: boolean }) {
 
 export default function Routines() {
   const { run } = useStore();
-  const { persona } = useVault();
-  const canRemind = phoneReminders.available && !persona;
+  const { persona, child } = useVault();
+  // Reminders are planned from the notebook of the person whose phone this is.
+  const canRemind = phoneReminders.available && !persona && !child;
   const data = useVaultData(async (s) => ({ reminders: canRemind && (await s.getSetting<boolean>("reminders")) === true && (await phoneReminders.allowed()), routines: await s.listRoutines(civilDateOf(new Date())), quiet: (await s.getSetting<QuietHours>("quiet_hours")) ?? NO_QUIET_HOURS }), "routines");
   const [editing, setEditing] = useState<Routine | "new" | null>(null);
   const [deleting, setDeleting] = useState<Routine | null>(null);

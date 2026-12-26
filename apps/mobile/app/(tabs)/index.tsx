@@ -1,9 +1,11 @@
 import { listingState, suggestActivities } from "@herpages/catalog";
 import { addDays, civilDateOf, occurrences, type QuietHours } from "@herpages/domain";
 import { kindOf, plantsOf } from "@herpages/plant";
+import { getRecovery } from "@herpages/vault-archive";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
+import { NEW_WORDS_SINCE } from "@/account/account";
 import { copy, dayAndMonth, deadlineText } from "@/copy";
 import { chapterLabel, suggestedChapter } from "@/features/personas";
 import { NO_QUIET_HOURS } from "@/features/quiet-hours";
@@ -31,10 +33,12 @@ export default function Today() {
   const { activities } = useActivities();
 
   const data = useVaultData(async (store) => {
+    const wordsSince = await store.getSetting<string>(NEW_WORDS_SINCE);
     const quiet = (await store.getSetting<QuietHours>("quiet_hours")) ?? NO_QUIET_HOURS;
     const routines = (await store.listRoutines(yesterday)).filter((r) => r.enabled);
     const saved = new Set((await store.listSavedOpportunities()).map((s) => s.opportunityId));
     return {
+      needsNewWords: wordsSince !== null && ((await getRecovery(store))?.provedAt ?? "") <= wordsSince,
       draft: await store.findDraft(null),
       goal: (await store.listGoals()).find((g) => g.status === "active") ?? null,
       // Yesterday is included because quiet hours can move a late routine into this morning.
@@ -90,6 +94,14 @@ export default function Today() {
         <Txt variant="hersAsk" level={2}>{data.draft ? t.draft : t.prompt}</Txt>
         <Button icon="pen" label={data.draft ? t.draftAction : t.write} onPress={() => router.push("/page/new")} />
       </Card>
+
+      {data.needsNewWords ? (
+        <Card>
+          <Txt variant="heading">{copy.family.takeOver.newWords}</Txt>
+          <Txt>{copy.family.takeOver.newWordsBody}</Txt>
+          <Button kind="secondary" label={copy.family.takeOver.newWordsAction} onPress={() => router.push("/encrypted-copy")} style={{ alignSelf: "flex-start" }} />
+        </Card>
+      ) : null}
 
       {offer ? (
         <Card>

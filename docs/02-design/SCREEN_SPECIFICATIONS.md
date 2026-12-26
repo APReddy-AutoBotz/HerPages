@@ -17,7 +17,7 @@ Design components once; render role, stage and connectivity differences explicit
 | UI-11 Opportunity | Organizer, evidence, eligibility, deadline/timezone, destination | Published metadata | Suspended; expired; fee unknown; possible scam |
 | UI-12 External handoff | Destination and privacy explanation; guardian gate if required | User-approved disclosure beyond HerPages | Cancel; blocked domain; gate failed |
 | UI-13 Profile/context | Display name, personal/guardian context, theme choice | Local preferences; minimum service profile | Unknown assurance; disputed relationship; adulthood due |
-| UI-14 Guardian consent | Purposes, data, verifier, options, withdrawal | Service-private receipt | Provider unavailable; evidence rejected; unsupported jurisdiction |
+| UI-14 Guardian consent and handover at 18 | Purposes, data, verifier, options, withdrawal | Service-private receipt | Provider unavailable; evidence rejected; unsupported jurisdiction |
 | UI-15 Backup/devices | Last verified snapshot, size, devices, revoke, restore | Ciphertext metadata | Upload failed; restore required; revoked device; quota reached |
 | UI-16 Privacy center | Storage modes, sharing grants, AI receipts, export/delete | Separate classes clearly displayed | Retention hold; queued deletion; local-only state |
 | UI-17 Independence | Independent identity, collection preview, rekey/transfer status | Sensitive account + device key flow | Dispute; missing key; interrupted migration; no parent response |

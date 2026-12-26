@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Linking, View } from "react-native";
 import { copy, deadlineText, longDate } from "@/copy";
 import { StateLabel, whyShown } from "@/features/listing-state";
-import { canHaveAccount, serviceSettings } from "@/account/settings";
+import { serviceSettings } from "@/account/settings";
 import { useListings } from "@/online/listings";
 import { Button, Chip, ChipRow, Dialog, Empty, Group, Loading, Notice, RowLink, Screen, Txt } from "@/ui/kit";
 import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
@@ -22,7 +22,7 @@ export default function Opportunity() {
   const t = copy.opportunity;
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { age, persona } = useVault();
+  const { age, accountAllowed } = useVault();
   const { listings, from } = useListings();
   const { run } = useStore();
   const [leaving, setLeaving] = useState(false);
@@ -63,7 +63,7 @@ export default function Opportunity() {
         <Notice tone={handoff.why === "demo" ? "info" : "danger"}>{handoff.why === "demo" ? t.demo : t.unsafe}</Notice>
       ) : null}
       {failed ? <Notice tone="danger">{copy.common.somethingFailed}</Notice> : null}
-      {from === "service" && canHaveAccount(persona !== null, age) ? <Button kind="secondary" label={copy.online.helper.forListing} onPress={() => router.push(`/online/helper?listing=${id}`)} /> : null}
+      {from === "service" && accountAllowed ? <Button kind="secondary" label={copy.online.helper.forListing} onPress={() => router.push(`/online/helper?listing=${id}`)} /> : null}
       {from === "service" ? <ReportListing id={id} /> : null}
       {handoff.allowed ? (
         <Dialog

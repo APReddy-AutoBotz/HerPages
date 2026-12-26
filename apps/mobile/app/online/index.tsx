@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import { canHaveAccount } from "@/account/settings";
 import { copy } from "@/copy";
 import { Group, RowLink, Screen, Txt } from "@/ui/kit";
 import { useVault } from "@/vault/vault-provider";
@@ -8,8 +7,8 @@ const t = copy.online;
 
 export default function Online() {
   const router = useRouter();
-  const { persona, age } = useVault();
-  if (!canHaveAccount(persona !== null, age)) return <Screen back title={t.title}><Txt>{t.notHere}</Txt></Screen>;
+  const { accountAllowed } = useVault();
+  if (!accountAllowed) return <Screen back title={t.title}><Txt>{t.notHere}</Txt></Screen>;
   return (
     <Screen back title={t.title}>
       <Txt>{t.intro}</Txt>

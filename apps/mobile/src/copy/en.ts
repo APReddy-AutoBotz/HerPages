@@ -3,6 +3,7 @@ import type { LifecycleStageId } from "@herpages/contracts";
 import type { GoalArea, GoalStatus } from "@herpages/vault-core";
 import type { StorageLabelId } from "@herpages/domain";
 import lifecycle from "../../../../contracts/lifecycle.json";
+import { family } from "./family";
 import { online } from "./online";
 
 const leavesAndFlowers = (leaves: number, flowers: number) =>
@@ -326,6 +327,7 @@ export const en = {
     typeWord: "Type DELETE to confirm", word: "DELETE", deleteAction: "Delete everything",
   },
   online,
+  family,
 };
 
 export type Copy = typeof en;
