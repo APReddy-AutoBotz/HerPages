@@ -37,7 +37,15 @@ const see = (wanted, seconds = 20) => ({ extendedWaitUntil: { visible: pattern(w
 const reach = (wanted) => ({ scrollUntilVisible: { element: { text: pattern(wanted) }, direction: "DOWN", timeout: 30_000, visibilityPercentage: 60 } });
 const tap = (wanted) => ({ tapOn: { text: pattern(wanted) } });
 const go = (wanted) => [reach(wanted), tap(wanted)];
-const below = (wanted, other) => ({ tapOn: { text: pattern(wanted), below: { text: pattern(other) } } });
+/**
+ * On the five main screens the glass bar with the tabs floats over the lowest part of the page. A row under it still
+ * counts as visible, and a press there goes to the bar: the first run that came this far asked for "Privacy and
+ * storage" and found itself on Discover. So there she pulls the page up until what she wants is well above the bar.
+ */
+const clearOfTheBar = (wanted) => ({ scrollUntilVisible: { element: { text: pattern(wanted) }, direction: "DOWN", timeout: 30_000, visibilityPercentage: 60, centerElement: true } });
+const goOnATab = (wanted) => [clearOfTheBar(wanted), tap(wanted)];
+/** The first one under the other. A dialog's own button, and not one of the same name on the page behind it. */
+const below = (wanted, other) => ({ tapOn: { text: pattern(wanted), below: { text: pattern(other) }, index: "0" } });
 /** The return key puts the keyboard away after one line. */
 const write = (label, text) => [...go(label), { inputText: text }, { pressKey: "Enter" }];
 /** Return begins a new line here, and digits have no return key. Pulling the page puts the keyboard away, slowly enough to count as pulling. */
@@ -242,7 +250,7 @@ try {
       tap(te.common.back), go(/^English.*/), see("Her story belongs to her."),
       go("Start my own Pages"), see("Your Pages are kept in an encrypted store on this phone. HerPages has no copy."), go("Continue"),
       write("What should we call you?", "Asha"), go("I'm 18 or older"), go("Continue"), see("What matters most to you now?"), go("Continue"), go("Create my Pages"),
-      see("Hello, Asha", 60), go("Write a Page"), write("Title", "Night train"), writeAndPull(/Write here.*/, `Shared an orange ${CANARY}`), go("Save Page"),
+      see("Hello, Asha", 60), goOnATab("Write a Page"), write("Title", "Night train"), writeAndPull(/Write here.*/, `Shared an orange ${CANARY}`), go("Save Page"),
       see(new RegExp(`.*${CANARY}.*`)), picture("page"), tap("Back"), see(/^1 leaf.*/), picture("today"),
     ]);
     for (const name of ["welcome", "telugu", "telugu-help", "page", "today"]) show(name);
@@ -257,12 +265,12 @@ try {
       sitting("next-day", [
         see("Your Pages are locked", 60), picture("locked"), tap("Unlock"), { waitForAnimationToEnd: { timeout: 3000 } }, ALLOW,
         see("Hello, Asha", 60), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), tap("Back"),
-        see(/.*Night train.*/), tap("You"), go(/^Account and backup.*/), write("Your email", EMAIL), go("Send me a code"), see(/If .* is right, a code is on its way\./),
+        see(/.*Night train.*/), tap("You"), goOnATab(/^Account and backup.*/), write("Your email", EMAIL), go("Send me a code"), see(/If .* is right, a code is on its way\./),
         outside("code", `/code?email=${encodeURIComponent(EMAIL)}`),
         writeAndPull("Code from the email", "${output.code}"), go("Sign in"), see(/.*HerPages has to confirm that you're an adult first.*/, 40),
         // Somebody other than her confirms that she is an adult. The app learns of it when she comes back to the screen.
         outside("confirmed", `/adult?email=${encodeURIComponent(EMAIL)}`),
-        tap("Back"), go(/^Account and backup.*/), go("Go to recovery words"), go("Show my words"),
+        tap("Back"), goOnATab(/^Account and backup.*/), go("Go to recovery words"), go("Show my words"),
         // Read from the screen one by one, as she would when writing them on paper.
         { evalScript: "${output.words = []}" }, { evalScript: "${output.n = 1}" },
         { repeat: { times: 24, commands: [
@@ -297,7 +305,7 @@ try {
       outside("code", `/code?email=${encodeURIComponent(EMAIL)}`),
       writeAndPull("Code from the email", "${output.code}"), go("Sign in"), go(/^With my 24 recovery words.*/), writeAndPull("Your 24 recovery words", words), below("Open my backup", "Your 24 recovery words"),
       see("Hello, Asha", 90), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), picture("restored"), tap("Back"),
-      see(/.*Night train.*/), tap("You"), go(/^Privacy and storage.*/), go("Delete everything"), tap("Type DELETE to confirm"), { inputText: "DELETE" }, picture("asked"), { pressKey: "Enter" },
+      see(/.*Night train.*/), tap("You"), goOnATab(/^Privacy and storage.*/), go("Delete everything"), tap("Type DELETE to confirm"), { inputText: "DELETE" }, picture("asked"), { pressKey: "Enter" },
       below("Delete everything", "Cancel"), see("Start my own Pages", 40),
     ]);
     for (const name of ["restored", "asked"]) show(name);
