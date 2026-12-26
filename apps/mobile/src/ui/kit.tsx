@@ -1,6 +1,6 @@
 import { Children, Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator, Animated, BackHandler, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, BackHandler, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -540,6 +540,9 @@ function useBackStep(onBack: (() => void) | undefined) {
   );
 }
 
+/** An iPhone lays its keyboard over the app. Android makes room by itself. */
+const ABOVE_KEYBOARD = Platform.OS === "ios" ? "padding" : undefined;
+
 /** How much of the page the floating tab bar covers. */
 export const TAB_BAR_SPACE = 92;
 
@@ -567,7 +570,8 @@ export function Screen({ title, head, rooted, back, onBack, children, footer, ta
     </View>
   );
   return (
-    <View style={{ flex: 1, backgroundColor: background }}>
+    // The button at the bottom stays in reach while she writes.
+    <KeyboardAvoidingView behavior={footer && !tab ? ABOVE_KEYBOARD : undefined} style={{ flex: 1, backgroundColor: background }}>
       <StatusBar style={dark ? "light" : "dark"} />
       <View style={{ paddingTop: top, backgroundColor: sky }}><ContextBanner /></View>
       <FrostSource>
@@ -595,7 +599,7 @@ export function Screen({ title, head, rooted, back, onBack, children, footer, ta
       ) : (
         <View style={[styles.footer, { backgroundColor: background, borderColor: line, paddingBottom: 12 + bottom }]}><View style={styles.column}>{footer}</View></View>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -629,7 +633,7 @@ export function Dialog({ open, title, body, confirm, danger, confirmDisabled, bu
   const cancelButton = <Button label={copy.common.cancel} kind="secondary" onPress={onClose} />;
   return (
     <Modal visible={open} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={onClose} aria-label={title}>
-      <View style={styles.scrim}>
+      <KeyboardAvoidingView behavior={ABOVE_KEYBOARD} style={styles.scrim}>
         <View style={[styles.dialog, { backgroundColor: colors.surface }]}>
           <ScrollView contentContainerStyle={{ gap: 16, padding: 5 }} keyboardShouldPersistTaps="handled">
             <Txt variant="heading">{title}</Txt>
@@ -641,7 +645,7 @@ export function Dialog({ open, title, body, confirm, danger, confirmDisabled, bu
             {danger ? null : cancelButton}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

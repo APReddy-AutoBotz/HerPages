@@ -32,10 +32,13 @@ const see = (wanted, seconds = 20) => ({ extendedWaitUntil: { visible: pattern(w
 const reach = (wanted) => ({ scrollUntilVisible: { element: { text: pattern(wanted) }, direction: "DOWN", timeout: 30_000, visibilityPercentage: 60 } });
 const tap = (wanted) => ({ tapOn: { text: pattern(wanted) } });
 const go = (wanted) => [reach(wanted), tap(wanted)];
-const write = (label, text) => [...go(label), { inputText: text }, AWAY];
+const below = (wanted, other) => ({ tapOn: { text: pattern(wanted), below: { text: pattern(other) } } });
+/** The return key puts the keyboard away after one line. */
+const write = (label, text) => [...go(label), { inputText: text }, { pressKey: "Enter" }];
+/** Return begins a new line here, and digits have no return key. Pulling the page puts the keyboard away, slowly enough to count as pulling. */
+const PULL = { swipe: { start: "50%,40%", end: "50%,25%", duration: 500 } };
+const writeAndPull = (label, text) => [...go(label), { inputText: text }, PULL];
 // Maestro keeps pictures in a folder of its own choosing and refuses any other.
-// On a field with one line this presses the return key, which may move her on to the next field. Pulling the page helps as well.
-const AWAY = { hideKeyboard: { optional: true } };
 const picture = (name) => ({ takeScreenshot: name });
 
 /** Runs one flow. JSON is YAML too, so no library is needed to write it. */
@@ -110,14 +113,14 @@ try {
     finger("set-up", [
       go("Start my own Pages"), see("Your Pages are kept in an encrypted store on this phone. HerPages has no copy."), go("Continue"),
       write("What should we call you?", "Asha"), go("I'm 18 or older"), go("Continue"), see("What matters most to you now?"), go("Continue"), go("Create my Pages"),
-      see("Hello, Asha", 60), go("Write a Page"), write("Title", "Night train"), write("Write here", `Shared an orange ${CANARY}`), go("Save Page"),
+      see("Hello, Asha", 60), go("Write a Page"), write("Title", "Night train"), writeAndPull(/Write here.*/, `Shared an orange ${CANARY}`), go("Save Page"),
       see(new RegExp(`.*${CANARY}.*`)), picture("page"), tap("Back"), see(/^1 leaf.*/), picture("today"),
     ]);
     for (const name of ["page", "today"]) show(name);
   });
 
   await step("is locked after a restart and opens the same Page", () => {
-    finger("restart", [see("Your Pages are locked", 60), tap("Unlock"), see("Hello, Asha", 60), tap("My Pages"), tap(/Night train.*/), see(new RegExp(`.*${CANARY}.*`)), tap("Back")], true);
+    finger("restart", [see("Your Pages are locked", 60), tap("Unlock"), see("Hello, Asha", 60), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), tap("Back")], true);
     nothingReadable([CANARY, "Night train"]);
   });
 
@@ -125,7 +128,7 @@ try {
   await step("signs in and turns on an encrypted backup", async () => {
     finger("send-code", [tap("You"), go(/^Account and backup.*/), write("Your email", EMAIL), go("Send me a code"), see(/If .* is right, a code is on its way\./)]);
     const code = await (await ask(`/code?email=${encodeURIComponent(EMAIL)}`)).text();
-    finger("sign-in", [write("Code from the email", code), go("Sign in"), see(/.*HerPages has to confirm that you're an adult first.*/, 40)]);
+    finger("sign-in", [writeAndPull("Code from the email", code), go("Sign in"), see(/.*HerPages has to confirm that you're an adult first.*/, 40)]);
     await ask(`/adult?email=${encodeURIComponent(EMAIL)}`);
     // Read from the screen one by one, as she would when writing them on paper.
     finger("words", [
@@ -143,7 +146,7 @@ try {
     const list = words.split(" ");
     // Three of them are asked for. The others are skipped because their field is not there.
     finger("prove", [
-      ...list.map((word, i) => ({ runFlow: { when: { visible: `Word ${i + 1}` }, commands: [tap(`Word ${i + 1}`), { inputText: word }, AWAY].flat() } })),
+      ...list.map((word, i) => ({ runFlow: { when: { visible: `Word ${i + 1}` }, commands: [tap(`Word ${i + 1}`), { inputText: word }, { pressKey: "Enter" }] } })),
       go("Check words"), see(/Your recovery words were checked.*/), tap("Back"), go("Agree and turn on backup"), see("Backup saved.", 60), picture("backup"),
     ]);
     show("backup");
@@ -159,16 +162,16 @@ try {
     finger("new-phone", [see("Start my own Pages", 90), go(/^Open my backup.*/), write("Your email", EMAIL), go("Send me a code"), see(/If .* is right, a code is on its way\./)], true);
     const code = await (await ask(`/code?email=${encodeURIComponent(EMAIL)}`)).text();
     finger("open-backup", [
-      write("Code from the email", code), go("Sign in"), go(/^With my 24 recovery words.*/), write("Your 24 recovery words", words), go("Open my backup"),
-      see("Hello, Asha", 90), tap("My Pages"), tap(/Night train.*/), see(new RegExp(`.*${CANARY}.*`)), picture("restored"), tap("Back"),
+      writeAndPull("Code from the email", code), go("Sign in"), go(/^With my 24 recovery words.*/), writeAndPull("Your 24 recovery words", words), below("Open my backup", "Your 24 recovery words"),
+      see("Hello, Asha", 90), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), picture("restored"), tap("Back"),
     ]);
     show("restored");
   });
 
   await step("deletes everything", () => {
     finger("delete", [
-      tap("You"), go(/^Privacy and storage.*/), go("Delete everything"), tap("Type DELETE to confirm"), { inputText: "DELETE" },
-      { tapOn: { text: "Delete everything", index: -1 } }, see("Start my own Pages", 40),
+      tap("You"), go(/^Privacy and storage.*/), go("Delete everything"), tap("Type DELETE to confirm"), { inputText: "DELETE" }, picture("asked"), { pressKey: "Enter" },
+      below("Delete everything", "Cancel"), see("Start my own Pages", 40),
     ]);
   });
 } catch (error) {
