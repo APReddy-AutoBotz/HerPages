@@ -47,6 +47,9 @@ function translate(error: unknown): unknown {
   if (/^(08|53|57)/.test(code) || code === "ECONNREFUSED" || code === "ECONNRESET") {
     return new ServiceError("DEPENDENCY_UNAVAILABLE");
   }
+  // 22: a value the database cannot hold, such as a letter cut in half or a number that is too long.
+  // Trying again with the same value would never work, so it is not "unavailable". 22012 divides by zero: our mistake.
+  if (code.startsWith("22") && code !== "22012") return new ServiceError("VALIDATION_ERROR");
   return error;
 }
 
