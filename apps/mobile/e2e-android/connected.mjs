@@ -14,7 +14,8 @@ const EMAIL = `asha-android-${Date.now()}@example.com`;
 const CANARY = "canary51be";
 const results = [];
 const ask = async (path) => {
-  const answer = await fetch(`http://127.0.0.1:4193${path}`);
+  // adb calls block this program for longer than the service keeps a connection open, so each question gets its own.
+  const answer = await fetch(`http://127.0.0.1:4193${path}`, { headers: { connection: "close" } });
   if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`);
   return answer;
 };

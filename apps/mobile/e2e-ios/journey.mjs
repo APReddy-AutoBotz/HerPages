@@ -4,8 +4,8 @@
 // Usage: node e2e-ios/journey.mjs path/to/HerPages.app
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { te } from "../src/copy/te.ts";
 
 const APP = "com.herpages.app";
@@ -19,7 +19,8 @@ mkdirSync(OUT, { recursive: true });
 const run = (tool, ...args) => execFileSync(tool, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const simctl = (...args) => run("xcrun", "simctl", ...args);
 const ask = async (path) => {
-  const answer = await fetch(`http://127.0.0.1:4193${path}`);
+  // A flow blocks this program for longer than the service keeps a connection open, so each question gets its own.
+  const answer = await fetch(`http://127.0.0.1:4193${path}`, { headers: { connection: "close" } });
   if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`);
   return answer;
 };
@@ -32,7 +33,8 @@ const reach = (wanted) => ({ scrollUntilVisible: { element: { text: pattern(want
 const tap = (wanted) => ({ tapOn: { text: pattern(wanted) } });
 const go = (wanted) => [reach(wanted), tap(wanted)];
 const write = (label, text) => [...go(label), { inputText: text }, "hideKeyboard"];
-const picture = (name) => ({ takeScreenshot: join(OUT, name) });
+// Maestro keeps pictures in a folder of its own choosing and refuses any other.
+const picture = (name) => ({ takeScreenshot: name });
 
 /** Runs one flow. JSON is YAML too, so no library is needed to write it. */
 function finger(name, steps, launch) {
@@ -40,7 +42,7 @@ function finger(name, steps, launch) {
   const commands = [...(launch ? [{ launchApp: { appId: APP, clearState: false, stopApp: true } }] : []), ...steps].flat();
   writeFileSync(file, `appId: ${APP}\n---\n${commands.map((command) => `- ${JSON.stringify(command)}`).join("\n")}\n`);
   try {
-    execFileSync("maestro", ["--udid", PHONE, "test", "--debug-output", join(OUT, `maestro-${name}`), "--flatten-debug-output", file], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+    execFileSync("maestro", ["--udid", PHONE, "test", "--debug-output", join(OUT, `maestro-${name}`), "--test-output-dir", join(OUT, `maestro-${name}`), "--flatten-debug-output", file], { cwd: OUT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
     simctl("io", PHONE, "screenshot", join(OUT, `failed-${name}.png`));
     throw new Error(`${name}\n${String(error.stdout).split("\n").slice(-60).join("\n")}\n${error.stderr}`);
@@ -48,8 +50,14 @@ function finger(name, steps, launch) {
 }
 /** Small copies in the log: whoever reads the run may not be able to open its files. */
 function show(name) {
+  const taken = join(OUT, `${name}.png`);
+  if (!statSync(taken, { throwIfNoEntry: false })) {
+    const kept = [...filesIn(OUT)].find((path) => basename(path) === `${name}.png`);
+    assert.ok(kept, `The picture ${name} was not kept`);
+    copyFileSync(kept, taken);
+  }
   const small = join(OUT, `${name}.jpg`);
-  run("sips", "-Z", "700", "-s", "format", "jpeg", "-s", "formatOptions", "45", join(OUT, `${name}.png`), "--out", small);
+  run("sips", "-Z", "700", "-s", "format", "jpeg", "-s", "formatOptions", "45", taken, "--out", small);
   console.log(`PICTURE ${name} ${readFileSync(small).toString("base64")}`);
 }
 function* filesIn(directory) {
