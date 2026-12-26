@@ -65,16 +65,34 @@ function picture_(name) {
 }
 const picture = picture_;
 
+/**
+ * Maestro starts its helper on the phone again for every flow. The first touch after that was not delivered three times
+ * in about forty starts, and never later in a flow: a button stayed as it was although its middle had been pressed. So
+ * a flow that goes on where the last one stopped begins with one touch on the empty left edge of the screen, where
+ * nothing can be pressed. If that touch is lost, nothing is lost with it.
+ */
+const WAKE = [{ tapOn: { point: "2%,50%" } }, { waitForAnimationToEnd: { timeout: 3000 } }];
+
 /** Runs one flow. JSON is YAML too, so no library is needed to write it. */
 function finger(name, steps, launch) {
   const file = join(OUT, `${name}.yaml`);
-  const commands = [...(launch ? [{ launchApp: { appId: APP, clearState: false, stopApp: true } }] : []), ...steps].flat();
+  const commands = [...(launch ? [{ launchApp: { appId: APP, clearState: false, stopApp: true } }] : WAKE), ...steps].flat();
   writeFileSync(file, `appId: ${APP}\n---\n${commands.map((command) => `- ${JSON.stringify(command)}`).join("\n")}\n`);
   try {
     execFileSync("maestro", ["--udid", PHONE, "test", "--debug-output", join(OUT, `maestro-${name}`), "--test-output-dir", join(OUT, `maestro-${name}`), "--flatten-debug-output", file], { cwd: OUT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
     simctl("io", PHONE, "screenshot", join(OUT, `failed-${name}.png`));
-    throw new Error(`${name}\n${String(error.stdout).split("\n").slice(-60).join("\n")}\n${error.stderr}\n${whereTheFingerWent(name)}\n${whatIsOnTheScreen()}`);
+    throw new Error(`${name}\n${String(error.stdout).split("\n").slice(-60).join("\n")}\n${error.stderr}\n${whereTheFingerWent(name)}\n${whatTheAppSaid()}\n${whatIsOnTheScreen()}`);
+  }
+}
+/** The phone's own notes about the app in the last minutes. A fault in the app is written there, a press that never arrived is not. */
+function whatTheAppSaid() {
+  try {
+    const said = simctl("spawn", PHONE, "log", "show", "--last", "3m", "--style", "compact", "--predicate", 'process == "HerPages" AND (messageType == error OR messageType == fault)');
+    const lines = said.split("\n").filter((line) => line.trim() && !line.startsWith("Timestamp"));
+    return ["The phone's notes about the app:", ...(lines.length ? lines.slice(-30).map((line) => line.slice(0, 260)) : ["Nothing went wrong in the app, as far as the phone knows."])].join("\n");
+  } catch (error) {
+    return `The phone's notes about the app could not be read: ${String(error).slice(0, 300)}`;
   }
 }
 /** Maestro's own notes on the flow that failed: where it pressed and what it waited for. */
