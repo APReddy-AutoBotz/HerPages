@@ -70,9 +70,11 @@ interface TxtProps {
   plain?: boolean;
   level?: 1 | 2;
   testID?: string;
+  /** For the name of a field: pressing it puts the cursor in the field. It is no button and no stop for a keyboard. */
+  onPress?: () => void;
 }
 
-export function Txt({ variant = "body", tone = "text", children, style, numberOfLines, live, selectable, plain, level: asked, testID }: TxtProps) {
+export function Txt({ variant = "body", tone = "text", children, style, numberOfLines, live, selectable, plain, level: asked, testID, onPress }: TxtProps) {
   const { colors } = useTheme();
   const type = useType(variant);
   const level = plain ? undefined : asked ? asked : PAGE_HEADINGS.includes(variant) ? 1 : variant === "heading" ? 2 : undefined;
@@ -81,6 +83,7 @@ export function Txt({ variant = "body", tone = "text", children, style, numberOf
       testID={testID}
       numberOfLines={numberOfLines}
       selectable={selectable}
+      onPress={onPress}
       {...(level ? { role: "heading", "aria-level": level } : {})}
       {...(live ? { "aria-live": "polite" } : {})}
       style={[type, { color: colors[tone] }, style]}
@@ -235,16 +238,19 @@ export function Field({ label, hint, error, hideLabel, optional, minHeight, secu
   const { ring, handlers } = useFocusRing();
   const type = useType(hers === "title" ? "hersTitle" : hers === "body" ? "hersBody" : "body");
   const id = useId();
+  // Pressing the name of a field is as good as pressing the field.
+  const box = useRef<TextInput>(null);
   return (
     <View style={{ gap: 6 }}>
       {hideLabel || hers || search ? null : (
-        <Txt variant="strong">
+        <Txt variant="strong" onPress={() => box.current?.focus()}>
           {label}
           {optional ? ` (${copy.common.optional})` : ""}
         </Txt>
       )}
       {hint ? <Txt variant="small" tone="mutedText">{hint}</Txt> : null}
       <TextInput
+        ref={box}
         placeholder={search ? label : undefined}
         {...input}
         {...handlers}

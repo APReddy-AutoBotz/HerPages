@@ -14,7 +14,10 @@ test("a new person sets up, writes a Page and finds it again", async ({ page }) 
   await button(page, "Write a Page").click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("Second-hand sari");
   await page.getByLabel("Write here").fill("Blue, with a mend near the border.");
-  await page.getByLabel("Tags").fill("clothes, family");
+  // Pressing the name of a field is as good as pressing the field.
+  await page.getByText("Tags (optional)").click();
+  await expect(page.getByLabel("Tags")).toBeFocused();
+  await page.keyboard.type("clothes, family");
   await page.getByRole("switch", { name: "Mark as a milestone" }).click();
   await button(page, "Save Page").click();
   await expect(page.getByRole("heading", { name: "Second-hand sari" })).toBeVisible();
