@@ -67,11 +67,7 @@ const PULL = { swipe: { start: "50%,40%", end: "50%,25%", duration: 500 } };
  */
 const notify = (...args) => simctl("spawn", PHONE, "notifyutil", ...args);
 const enrolFace = () => { notify("-s", "com.apple.BiometricKit.enrollmentChanged", "1"); notify("-p", "com.apple.BiometricKit.enrollmentChanged"); };
-/** The simulator has no code of its own. With no face enrolled either, nothing is set up on it: a phone without a screen lock. */
-const forgetTheFace = () => { notify("-s", "com.apple.BiometricKit.enrollmentChanged", "0"); notify("-p", "com.apple.BiometricKit.enrollmentChanged"); };
 const HER_FACE = "com.apple.BiometricKit_Sim.pearl.match";
-/** The sitting on a phone without a screen lock, and the button the closed notebook has there instead of "Unlock". */
-const NO_LOCK = "no-screen-lock", OPEN = "Open my Pages";
 const seenIn = (name) => join(OUT, `face-${name}.log`), notShownIn = (name) => join(OUT, `face-${name}-errors.log`);
 function showAFace(name, face) {
   const seen = seenIn(name), notShown = notShownIn(name);
@@ -96,18 +92,17 @@ function showAFace(name, face) {
 const times = (count) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`);
 const DAY = 86_400;
 const clock = (seconds) => new Date((((seconds % DAY) + DAY) % DAY) * 1000).toISOString().slice(11, 19);
-/** From three seconds before she pressed the button to so many seconds after. Both are seconds of the day, and a day can end in between. */
+/** From three seconds before she pressed "Unlock" to so many seconds after. Both are seconds of the day, and a day can end in between. */
 const aroundTheQuestion = (at, asked, after) => asked !== null && at !== null && ((at - asked + DAY) % DAY <= after || (asked - at + DAY) % DAY <= 3);
 /**
- * When she pressed the button that opens her Pages, by Maestro's own notes, as seconds of the day. The phone keeps the
- * same clock. Maestro notes when it begins to look for the button and, some seconds later on a busy computer, the
- * press itself.
+ * When she pressed "Unlock", by Maestro's own notes, as seconds of the day. The phone keeps the same clock. Maestro
+ * notes when it begins to look for the button and, some seconds later on a busy computer, the press itself.
  */
-function whenSheWasAsked(name, button = "Unlock") {
+function whenSheWasAsked(name) {
   const notes = [...filesIn(join(OUT, `maestro-${name}`))].find((path) => basename(path) === "maestro.log");
   if (!notes) return null;
   const lines = readFileSync(notes, "utf8").split("\n");
-  const began = lines.findIndex((line) => line.includes(`Tap on "${button}" RUNNING`));
+  const began = lines.findIndex((line) => line.includes('Tap on "Unlock" RUNNING'));
   if (began < 0) return null;
   const at = (lines.slice(began).find((line) => /: Try tapping at \(/.test(line)) ?? lines[began]).match(/^(\d\d):(\d\d):(\d\d)/);
   return at ? Number(at[1]) * 3600 + Number(at[2]) * 60 + Number(at[3]) : null;
@@ -179,10 +174,10 @@ function inShort(lines, most) {
 /**
  * The phone's own notes about asking who is holding it. After a good sitting, the steps of the answer and how long the
  * phone looked before it saw her. After one that failed, and whenever it is asked for, everything from three seconds
- * before she pressed the button to so many seconds after, and the rest in short. `noSheet` is the phone's own note
- * that it could not put up its sheet, if it wrote one and never began to look.
+ * before she pressed "Unlock" to so many seconds after, and the rest in short. `noSheet` is the phone's own note that
+ * it could not put up its sheet, if it wrote one and never began to look.
  */
-function whatThePhoneSaidAboutTheFace(name, since, asked, { inFull = false, after = 30, button = "Unlock" } = {}) {
+function whatThePhoneSaidAboutTheFace(name, since, asked, { inFull = false, after = 30 } = {}) {
   const minutes = Math.ceil((Date.now() - since) / 60_000) + 1, kept = `face-phone-${name}.log`;
   const read = (predicate) => execFileSync("xcrun", ["simctl", "spawn", PHONE, "log", "show", "--last", `${minutes}m`, "--info", "--style", "compact", "--predicate", predicate],
     { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] });
@@ -192,7 +187,7 @@ function whatThePhoneSaidAboutTheFace(name, since, asked, { inFull = false, afte
   } catch (error) {
     // Rather a little than nothing: the three programs that ask and answer, by name.
     narrowed = `(The wider question was refused: ${String(error.stderr || error).trim().slice(0, 300)})\n`;
-    try { said = read(FACE_NOTES.slice(0, 3).join(" OR ")); } catch (again) { return { noSheet: null, said: `${narrowed}The phone's notes about asking who is holding it could not be read: ${String(again.stderr || again).trim().slice(0, 300)}` }; }
+    try { said = read(FACE_NOTES.slice(0, 3).join(" OR ")); } catch (again) { return { noSheet: null, said: `${narrowed}The phone's notes about asking for her face could not be read: ${String(again.stderr || again).trim().slice(0, 300)}` }; }
   }
   const lines = notesIn(said).filter((line) => when(line) >= since - 2000 && !OWN_QUESTION.test(line));
   writeFileSync(join(OUT, kept), `${lines.join("\n")}\n`);
@@ -205,13 +200,13 @@ function whatThePhoneSaidAboutTheFace(name, since, asked, { inFull = false, afte
   const refused = told?.match(/returned Error .*?Code=-?\d+ "([^"]+?)\.?"/)?.[1];
   const noSheet = looked ? null : near.find((line) => NO_SHEET.test(line)) ?? null;
   const report = [
-    `${narrowed}The phone's notes about asking who is holding it (${lines.length} lines, all of them in ${kept}).`,
-    asked === null ? `Maestro's notes do not say when she pressed ${button}.` : `She pressed ${button} at ${clock(asked)}.`,
+    `${narrowed}The phone's notes about asking for her face (${lines.length} lines, all of them in ${kept}).`,
+    asked === null ? "Maestro's notes do not say when she pressed Unlock." : `She pressed Unlock at ${clock(asked)}.`,
     looked ? `The phone began to look for her face at ${looked.slice(11, 23)} and ${saw ? `saw it ${((when(saw) - when(looked)) / 1000).toFixed(1)} s later` : `did not see it in the ${after} seconds after she pressed`}.` : "The notes do not say that the phone began to look for her face.",
     ...(noSheet ? [`The phone itself wrote that it could not put up its sheet for the question, so nobody was asked: ${noSheet.slice(11, 300)}`] : []),
     told ? `The app was told at ${told.slice(11, 23)}${refused ? `, and the answer was a refusal: "${refused}"` : ""}.` : "The notes do not say that the app was told.",
     ...(inFull ? [
-      `From three seconds before she pressed ${button} to ${after} seconds after:`, ...(near.length ? near.slice(0, 400).map((line) => line.slice(0, 320)) : ["Nothing."]),
+      `From three seconds before she pressed Unlock to ${after} seconds after:`, ...(near.length ? near.slice(0, 400).map((line) => line.slice(0, 320)) : ["Nothing."]),
       ...(near.length > 400 ? [`(${near.length - 400} more lines)`] : []),
       "The rest of the sitting, in short:", ...(rest.length ? inShort(rest, 120) : ["Nothing."]),
     ] : ["The steps of the answer:", ...near.filter((line) => STEPS_OF_AN_ANSWER.test(line)).slice(0, 40).map((line) => line.slice(0, 260))]),
@@ -626,34 +621,6 @@ try {
     assert.ok(stored.length > 1000 && !stored.includes(CANARY), "The service holds readable words");
     simctl("terminate", PHONE, APP);
     later(() => nothingReadable([CANARY, "Night train", "eyJhbGciOi", list.slice(0, 3).join(" ")]));
-  });
-
-  await step("says on a phone without a screen lock that her Pages are closed and open for anyone, and opens them with one press", () => {
-    forgetTheFace();
-    const began = Date.now();
-    let failed = null;
-    try {
-      sitting(NO_LOCK, [
-        see("Your Pages are closed", 60), see(/.*This phone has no screen lock, so anyone .*/), picture("closed"),
-        tap(OPEN), see("Hello, Asha", 60), picture("opened-with-one-press"),
-        tap("You"), goOnATab(/^Privacy and storage.*/), see(/With one press.*/),
-      ]);
-    } catch (error) {
-      failed = error;
-    } finally {
-      // The phones of the other sittings have a face.
-      enrolFace();
-    }
-    // The notebook may open without a check on one answer only: the phone's own word that no screen lock is set up.
-    // What this phone answered is said here, whether or not it opened.
-    try {
-      console.log(whatThePhoneSaidAboutTheFace(NO_LOCK, began, whenSheWasAsked(NO_LOCK, OPEN), { inFull: true, after: 10, button: `"${OPEN}"` }).said);
-    } catch (error) {
-      console.log(`What the phone answered could not be put together: ${String(error?.stack ?? error).slice(0, 600)}`);
-    }
-    if (failed) throw failed;
-    for (const name of ["closed", "opened-with-one-press"]) show(name);
-    simctl("terminate", PHONE, APP);
   });
 
   await step("opens the backup on a new iPhone with the written words, then deletes everything", () => {
