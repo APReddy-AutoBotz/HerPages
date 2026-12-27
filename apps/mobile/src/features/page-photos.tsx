@@ -6,10 +6,11 @@ import { copy } from "@/copy";
 import { useTheme } from "@/theme/theme";
 import { Button, Dialog, Field, Notice, Txt } from "@/ui/kit";
 import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
+import { sizeOfJpeg } from "./photo-size";
 import { pickPhoto, type PickedPhoto } from "./pick-photo";
 
-/** The callback form, because the browser version of React Native has no promise form. */
-const ratioOf = (uri: string) => new Promise<number>((resolve, reject) => Image.getSize(uri, (width, height) => resolve(width / height), reject));
+/** The shape of the frame when the photo itself does not say how large it is. */
+const UNKNOWN_SHAPE = 4 / 3;
 
 /** Decrypted only in memory, only while on screen. */
 function Photo({ media }: { media: Media }) {
@@ -22,9 +23,10 @@ function Photo({ media }: { media: Media }) {
       try {
         const bytes = await photos?.read(media);
         if (!bytes) return;
+        // Asking the phone for the size is not possible: Android refuses that for a picture that is only in memory (ADR-032).
+        const size = sizeOfJpeg(bytes);
         const uri = `data:${media.mimeType};base64,${bytesToBase64(bytes)}`;
-        const ratio = await ratioOf(uri);
-        if (current) setState({ uri, ratio });
+        if (current) setState({ uri, ratio: size ? size.width / size.height : UNKNOWN_SHAPE });
       } catch {
         if (current) setState("failed");
       }
@@ -35,7 +37,13 @@ function Photo({ media }: { media: Media }) {
   }, [photos, media]);
   if (state === "failed") return <Notice tone="danger">{copy.photos.unreadable}</Notice>;
   if (!state) return <View style={{ height: 180, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: line }} />;
-  return <Image source={{ uri: state.uri }} alt={media.altText || copy.photos.unnamed} accessibilityLabel={media.altText || copy.photos.unnamed} style={{ width: "100%", aspectRatio: state.ratio, borderRadius: 18 }} />;
+  // The whole photo always, never a cut of it; and what cannot be drawn says so.
+  return (
+    <Image
+      source={{ uri: state.uri }} alt={media.altText || copy.photos.unnamed} accessibilityLabel={media.altText || copy.photos.unnamed}
+      resizeMode="contain" onError={() => setState("failed")} style={{ width: "100%", aspectRatio: state.ratio, borderRadius: 18 }}
+    />
+  );
 }
 
 export function PagePhotos({ pageId }: { pageId: string }) {

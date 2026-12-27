@@ -6,11 +6,18 @@ import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { te } from "../src/copy/te.ts";
+import { alike, fields, light, middleOf, pixelsOfPng, pngOf, sameScreen, unevenness } from "../e2e/pictures.mjs";
 import { adb, APP, gone, launch, OUT, screen, see, shell, shot, show, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
 
 const apk = process.argv[2];
 const CANARY = "canary9f3a";
 const NAME = "Zephyrine";
+/**
+ * Her photo in the phone's gallery: six grey fields across and four down, each as light as this list says. No two
+ * neighbours are alike, and the picture is like itself by nothing when it is mirrored or turned upside down.
+ */
+const PHOTO = { described: "The road home", columns: 6, side: 150, lights: [20, 170, 110, 20, 230, 170, 200, 50, 230, 110, 20, 80, 140, 230, 50, 170, 80, 140, 50, 110, 200, 80, 170, 20] };
+const HER_PHOTO = 0.9, SAME_SHAPE = 0.05;
 /**
  * The field of the phone's own question for her code, once it is as wanted. The question is a window of the phone
  * and not of the app, and its field holds one sign for every digit that was typed.
@@ -54,6 +61,10 @@ async function step(title, work) {
  */
 const CLOSED = "Your Pages are closed", OPEN = "Open my Pages";
 const NO_PHONE_LOCK = /^This phone has no screen lock, so anyone .*/;
+// For the picture of the app in the phone's list of open apps. A smaller copy of the screen she left is like that
+// screen by nearly 1, and a picture with nothing of it by about 0. One flat colour is uneven by 0, and a screen with
+// words by 20 and more.
+const SAME_SCREEN = 0.5, FLAT = 6;
 
 async function reopen() {
   stop();
@@ -93,6 +104,97 @@ function inspect(moment, secrets) {
   assert.deepEqual(found, [], "Readable private text on disk");
 }
 
+/**
+ * Her photo itself is on the Page, and not only the words beside it. The app offers "Remove: …" for a photo whether
+ * or not it can draw it, so that button says nothing about the picture. This waits for a picture that carries her
+ * description, and then looks at the screen: no word that the photo cannot be opened, a frame of the photo's own
+ * shape, and in it the fields of the photo she chose, each where it was.
+ */
+async function herPhotoIsOnThePage(name) {
+  // A picture is told what it shows; the words beside it are text, and the button to remove it is named otherwise.
+  const rows = PHOTO.lights.length / PHOTO.columns, picture = (node) => node.label === PHOTO.described && !node.type.endsWith("TextView");
+  const [, down] = shell("wm size").match(/(\d+)x(\d+)/).slice(1).map(Number);
+  let frame = await see(PHOTO.described, { scroll: true, filter: picture });
+  // All of it on the screen, so that all of it can be looked at: at an edge of the screen a part of it is out of sight.
+  for (let round = 0; round < 4 && (frame.bounds[1] < 250 || frame.bounds[3] > down - 150); round++) {
+    shell(frame.bounds[1] < 250 ? "input swipe 500 900 500 1300 300" : "input swipe 500 1300 500 900 300");
+    await sleep(900);
+    frame = screen().find(picture) ?? frame;
+  }
+  // The frame is there before the photo is decrypted and drawn into it.
+  await sleep(1500);
+  const nodes = screen(), now = nodes.find(picture) ?? frame, seen = pixelsOfPng(shot(name));
+  show(name);
+  assert.deepEqual(nodes.filter((node) => /can't be opened/.test(node.text)).map((node) => node.text), [], "What the Page says of her photo");
+  const [left, top, right, bottom] = now.bounds, same = alike(light(seen, now.bounds, PHOTO.columns, rows), PHOTO.lights);
+  console.log(`Her photo is on the Page at ${now.bounds.join(",")} of a screen ${seen.width} by ${seen.height}, ${right - left} by ${bottom - top}, and it is the photo she chose by ${same.toFixed(2)} (1 is that photo, about 0 has nothing of it).`);
+  assert.ok(Math.abs(((right - left) / (bottom - top)) * (rows / PHOTO.columns) - 1) < SAME_SHAPE, `The frame of her photo is ${right - left} by ${bottom - top}, which is not the shape of the photo she chose (${PHOTO.columns} by ${rows})`);
+  assert.ok(same >= HER_PHOTO, `What is drawn in the frame of her photo is not the photo she chose (by ${same.toFixed(2)}, and less than ${HER_PHOTO} is another picture or none)`);
+}
+
+/**
+ * A phone keeps a picture of every open app for its list of open apps, and whoever holds the phone can turn to that
+ * list without opening the app. She goes to the home screen with something of hers on the screen, and then somebody
+ * opens that list. This says what the list shows of it: where the picture of HerPages is, how much it is the screen
+ * she left, and how uneven its middle is, which is nothing for one flat colour.
+ *
+ * It returns what is wrong, one sentence for each thing, and nothing when the picture of HerPages is there, is one
+ * flat colour and is not the screen she left. A list that cannot be read is wrong too: it says nothing about her Page.
+ */
+async function inTheListOfOpenApps(name) {
+  const hers = pixelsOfPng(shot(`${name}-as-she-left-it`));
+  shell("input keyevent KEYCODE_HOME");
+  await sleep(2500);
+  shell("input keyevent KEYCODE_APP_SWITCH");
+  await sleep(4000);
+  // The launcher's own name for the picture of an app is "snapshot". The app that was left last is in the middle of
+  // the list, and its neighbours reach in from the sides: the one with the most of it on the screen is hers.
+  const onTheScreen = ({ bounds: [left, top, right, bottom] }) => [Math.max(0, left), Math.max(0, top), Math.min(hers.width, right), Math.min(hers.height, bottom)];
+  const area = (node) => { const [left, top, right, bottom] = onTheScreen(node); return Math.max(0, right - left) * Math.max(0, bottom - top); };
+  const pictureOfAnApp = (nodes) => nodes.filter((node) => /[:/]snapshot$/.test(node.id)).sort((a, b) => area(b) - area(a))[0];
+  const told = (nodes) => JSON.stringify(nodes.map((node) => `${node.id.split("/").pop()}|${node.type.split(".").pop()}|${node.text || node.label}|${node.bounds.join(",")}`));
+  // The first times the list is opened, the launcher lays a hint of its own over it, and while the hint is there it
+  // tells a reader of the screen about the hint alone. It takes the hint away by itself after some seconds.
+  let nodes = screen(), waited = 0;
+  const first = told(nodes);
+  for (; !pictureOfAnApp(nodes) && waited < 30; waited += 3) {
+    await sleep(3000);
+    nodes = screen();
+  }
+  const list = pixelsOfPng(shot(`${name}-in-the-list`));
+  // What the phone itself says of its open apps, newest first, and the pictures it has kept of them as files.
+  let kept = "";
+  try { kept = shell("dumpsys activity recents 2>&1 | grep -E 'Recent #|realActivity=' | head -12; ls -la /data/system_ce/0/snapshots/ 2>&1").trim(); } catch (error) { kept = `could not be listed: ${String(error.message).slice(0, 200)}`; }
+  // The launcher gives the picture of an app no name. The phone's own list says which app was left last, and that
+  // is the app the launcher puts in the middle. Each app in that list has a number, and the phone names its files by it.
+  const last = /Recent #\d+: Task\{\S+ #(\d+) type=standard [^}]*\}/.exec(kept);
+  let file = "";
+  for (const kind of last ? ["_reduced.jpg", ".jpg"] : []) {
+    try {
+      const bytes = execFileSync("adb", ["exec-out", "cat", `/data/system_ce/0/snapshots/${last[1]}${kind}`], { maxBuffer: 64 * 1024 * 1024 });
+      // A JPEG, which this cannot open: it goes into the log as it is, for whoever reads the run.
+      if (bytes.length > 0 && bytes.length <= 150_000) file = `PICTURE ${name}-kept-by-the-phone${kind} ${bytes.toString("base64")}`;
+    } catch {}
+    if (file) break;
+  }
+  shell("input keyevent KEYCODE_HOME");
+  show(`${name}-as-she-left-it`, `${name}-in-the-list`);
+  if (file) console.log(file);
+  if (waited > 0) console.log(`In the list of open apps the launcher at first showed: ${first}`);
+  console.log(`In the list of open apps the launcher shows${waited > 0 ? `, ${waited} s later` : ""}: ${told(nodes)}`);
+  console.log(`What the phone has kept of its open apps:\n${kept}`);
+  const found = pictureOfAnApp(nodes), wrong = [];
+  if (!found) return ["The launcher names no picture of an app in its list of open apps, so nothing can be said about what the list shows of her Page"];
+  const card = { bounds: onTheScreen(found) }, [left, top, right, bottom] = card.bounds;
+  if (!last?.[0].endsWith(`:${APP}}`)) wrong.push(`The phone's own list of open apps says that the app left last is ${last?.[0] ?? "none"} and not HerPages, so the picture that was looked at may be of another app`);
+  const same = sameScreen(list, card.bounds, hers), uneven = unevenness(light(list, middleOf(card.bounds)));
+  console.log(`The picture of HerPages in the list of open apps is at ${card.bounds.join(",")} of a screen ${list.width} by ${list.height}. It is the screen she left by ${same.toFixed(2)} (1 is that screen, about 0 has nothing of it), and its middle is uneven by ${uneven.toFixed(1)} (0 is one flat colour; the screen she left is uneven by ${unevenness(light(hers, middleOf([0, 0, hers.width, hers.height]))).toFixed(1)}).`);
+  if (right - left < list.width / 4 || bottom - top < list.height / 4) wrong.push(`The picture of an app in the list of open apps is only ${right - left} by ${bottom - top}, too small to say what it shows`);
+  if (!(same < SAME_SCREEN)) wrong.push(`The picture of HerPages in the list of open apps is the screen she left (by ${same.toFixed(2)}, and ${SAME_SCREEN} or more counts as that screen)`);
+  if (!(uneven < FLAT)) wrong.push(`The picture of HerPages in the list of open apps is not one flat colour (uneven by ${uneven.toFixed(1)}, and ${FLAT} or more is not flat): something is drawn on it`);
+  return wrong;
+}
+
 /** Three minutes from now by the phone's own clock, with its weekday. */
 function soon() {
   const [day, time] = shell("date -d @$(($(date +%s) + 180)) '+%a %H:%M'").trim().split(" ");
@@ -111,7 +213,9 @@ try {
   adb("wait-for-device");
   shell("cmd connectivity airplane-mode enable");
   shell("mkdir -p /sdcard/Documents /sdcard/Pictures");
-  shell("screencap -p /sdcard/Pictures/road.png");
+  const road = join(mkdtempSync(join(tmpdir(), "herpages-photo-")), "road.png");
+  writeFileSync(road, pngOf(fields(PHOTO.lights, PHOTO.columns, PHOTO.side)));
+  adb("push", road, "/sdcard/Pictures/road.png");
   shell("content call --uri content://media --method scan_volume --arg external_primary");
   useHardwareKeyboard();
   shell("logcat -c");
@@ -164,11 +268,21 @@ try {
     await tap("Night train");
     await tap("Add a photo");
     await tap(/^(Photo|Image)\b/i, { timeout: 40_000, scroll: false });
-    await type("Describe this photo", "The road home");
+    await type("Describe this photo", PHOTO.described);
     await tap("Add to this Page");
-    await see("Remove: The road home", { scroll: true });
-    shot("photo");
+    await see(`Remove: ${PHOTO.described}`, { scroll: true });
+    await herPhotoIsOnThePage("photo");
     await tap("Back");
+  });
+
+  await step("keeps her Page out of the phone's list of open apps", async () => {
+    await tap("My Pages");
+    await tap("Night train");
+    await see(new RegExp(CANARY));
+    // Somebody else has the phone now, and it is not locked. They do not open HerPages: they open the list of open apps.
+    assert.deepEqual(await inTheListOfOpenApps("page"), [], "What the phone's list of open apps shows of her Page");
+    await reopen();
+    await see(`Hello, ${NAME}`, { timeout: 40_000 });
   });
 
   await step("reminds her without saying of what, also while locked", async () => {
@@ -319,8 +433,8 @@ try {
     await tap("My Pages");
     await tap("Night train");
     await see(new RegExp(CANARY));
-    await see("Remove: The road home", { scroll: true });
-    shot("restored");
+    await see(`Remove: ${PHOTO.described}`, { scroll: true });
+    await herPhotoIsOnThePage("restored");
     await tap("Back");
   });
 

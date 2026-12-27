@@ -7,6 +7,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { alike, light, pixelsOfBmp } from "../e2e/pictures.mjs";
 import { te } from "../src/copy/te.ts";
 
 const APP = "com.herpages.app";
@@ -15,6 +16,9 @@ const OUT = resolve(process.env.EVIDENCE_DIR ?? "ios-evidence");
 const PHONE = process.env.SIMULATOR ?? "booted";
 const EMAIL = `asha-iphone-${Date.now()}@example.com`;
 const CANARY = "canary77aa";
+// For the pictures the phone keeps of the app for its list of open apps. A picture of the screen she left is like that
+// screen by nearly 1, and a picture with nothing of it by about 0. Back in the app, the screen has to be the one she left.
+const SAME_SCREEN = 0.5, BACK_AS_IT_WAS = 0.9;
 mkdirSync(OUT, { recursive: true });
 
 /** Every picture a flow was asked to take, and those already in the log. */
@@ -419,6 +423,8 @@ const CANCEL_ON_THE_PHONES_SHEET = "Cancel";
 const SAYS_STILL_LOCKED = "Still locked.*";
 /** Out to the home screen and back into the app, which is left as it is. Maestro is kept from answering questions of the phone on the way. */
 const AWAY_AND_BACK = [{ pressKey: "Home" }, { launchApp: { appId: APP, stopApp: false, permissions: {} } }];
+/** Nothing is pressed for so many seconds. Maestro has no word for waiting, so it looks for something that never comes. */
+const waits = (seconds) => waitsFor("Nothing on the phone has this name", seconds);
 /** How Maestro ended a step of a sitting, by the line it printed about it: COMPLETED, WARNED, SKIPPED, FAILED, or nothing. */
 const howItEnded = (did, about) => did.split("\n").map((line) => line.trim()).find((line) => line.includes(about) && /(COMPLETED|WARNED|SKIPPED|FAILED)$/.test(line))?.match(/\w+$/)?.[0] ?? "no line about it";
 /** The first time, the phone asks whether the app may use the face at all. */
@@ -817,6 +823,84 @@ function nothingReadable(secrets) {
   }
   assert.deepEqual(found, [], "Readable on disk");
 }
+/** The Mac's own reader of the words in a picture, built once from read-words.swift. */
+let reader;
+function wordsIn(picture) {
+  if (!reader) {
+    const built = join(OUT, "read-words");
+    run("xcrun", "swiftc", "-O", resolve("e2e-ios/read-words.swift"), "-o", built);
+    reader = built;
+  }
+  return run(reader, picture).split("\n").map((line) => line.trim()).filter(Boolean);
+}
+/** A picture as the Mac can make it small and plain: 74 across and 160 down, which is the shape of the phone's screen. */
+function plainAndSmall(picture, as) {
+  const small = join(OUT, `${as}.bmp`);
+  run("sips", "-s", "format", "bmp", "-z", "160", "74", picture, "--out", small);
+  return pixelsOfBmp(readFileSync(small));
+}
+/**
+ * A phone keeps a picture of every open app for its list of open apps, and whoever holds the phone can turn to that
+ * list without opening the app. An iPhone writes that picture into the app's own folder when the app leaves the
+ * screen. In this sitting she left for the home screen with her Page open, and `hers` is the picture of the screen
+ * she left. This finds every picture the phone has kept since the sitting began and says of each how much it is the
+ * screen she left and which words the Mac can read in it.
+ *
+ * It returns what is wrong, one sentence for each thing, and nothing when the phone kept at least one picture, none
+ * of them is the screen she left, and the Mac reads none of `herWords` in any. A picture that cannot be opened or
+ * read is wrong too: it says nothing about her Page.
+ */
+function whatThePhoneKept(hers, began, herWords) {
+  const folder = simctl("get_app_container", PHONE, APP, "data").trim(), phone = folder.split("/Containers/")[0], wrong = [];
+  const under = (directory) => { try { return [...filesIn(directory)]; } catch { return []; } };
+  const all = [...new Set([...under(join(folder, "Library")), ...under(join(phone, "Library/Caches/Snapshots")), ...under(join(phone, "Library/SplashBoard"))])];
+  const files = all.filter((path) => /\.(ktx|atx|png|jpe?g|heic|tiff?)$/i.test(path)).map((path) => ({ path, ...statSync(path) })).sort((a, b) => b.mtimeMs - a.mtimeMs);
+  console.log(`What the phone kept as pictures, newest first (${files.length} of ${all.length} files; the sitting in which she left for the home screen, with her Page on the screen, began ${Math.round((Date.now() - began) / 1000)} s ago):\n${files.slice(0, 30).map(({ path, size, mtimeMs }) => `  ${Math.round((Date.now() - mtimeMs) / 1000)} s ago, ${size} bytes: ${path.replace(phone, "")}`).join("\n")}`);
+  const said = (error) => String(error.stderr || error.message).trim().slice(0, 300);
+  // The Mac's reader has to find her words where they are, or finding none in a kept picture says nothing.
+  const has = (lines, word) => lines.some((line) => line.toLowerCase().includes(word.toLowerCase()));
+  let left = null;
+  try {
+    left = light(plainAndSmall(hers, "left"), undefined, 6, 10);
+    const read = wordsIn(hers);
+    console.log(`In the picture of the screen she left the Mac reads: ${JSON.stringify(read)}`);
+    const missed = herWords.filter((word) => !has(read, word));
+    if (missed.length) wrong.push(`The Mac does not read ${missed.map((word) => `"${word}"`).join(" and ")} in the picture of the screen she left, so it cannot say that a kept picture is without her words`);
+  } catch (error) {
+    wrong.push(`The picture of the screen she left could not be looked at, so the kept pictures cannot be compared with it: ${said(error)}`);
+  }
+  // What the phone had kept before this sitting is not of her Page. In the runs so far the newest of it was the picture the app starts with.
+  const sinceSheLeft = files.filter(({ mtimeMs }) => mtimeMs >= began), before = files.find(({ mtimeMs }) => mtimeMs < began);
+  if (sinceSheLeft.length === 0) wrong.push(`The phone kept no picture of the app in the sitting in which she left it with her Page open (${files.length} older ones), so nothing can be said about what its list of open apps shows`);
+  const plain = (path, name) => {
+    const png = join(OUT, `${name}.png`);
+    run("sips", "-s", "format", "png", path, "--out", png);
+    return png;
+  };
+  let earlier = null;
+  try { if (before) earlier = light(plainAndSmall(plain(before.path, "kept-before"), "kept-before"), undefined, 6, 10); } catch (error) { console.log(`The newest picture from before this sitting could not be opened: ${said(error)}`); }
+  sinceSheLeft.slice(0, 8).forEach(({ path }, i) => {
+    const name = `kept-${i + 1}`, where = path.replace(phone, "");
+    try {
+      const opened = plain(path, name), cells = light(plainAndSmall(opened, name), undefined, 6, 10), read = wordsIn(opened);
+      const same = left ? alike(cells, left) : null, hersInIt = herWords.filter((word) => has(read, word));
+      console.log(`${name} (${where}): ${same === null ? "it could not be compared with the screen she left" : `it is the screen she left by ${same.toFixed(2)} (1 is that screen, about 0 has nothing of it)`}${earlier ? `, and the newest picture the phone had kept before this sitting by ${alike(cells, earlier).toFixed(2)}` : ""}. The Mac reads in it: ${JSON.stringify(read)}`);
+      if (same !== null && !(same < SAME_SCREEN)) wrong.push(`A picture the phone kept of the app for its list of open apps is the screen she left (${name}, by ${same.toFixed(2)}, and ${SAME_SCREEN} or more counts as that screen)`);
+      if (hersInIt.length) wrong.push(`In a picture the phone kept of the app for its list of open apps the Mac reads ${hersInIt.map((word) => `"${word}"`).join(" and ")} (${name})`);
+      const small = join(OUT, `${name}.jpg`);
+      run("sips", "-Z", "700", "-s", "format", "jpeg", "-s", "formatOptions", "45", opened, "--out", small);
+      console.log(`PICTURE ${name} ${readFileSync(small).toString("base64")}`);
+    } catch (error) {
+      wrong.push(`A picture the phone kept of the app for its list of open apps could not be looked at (${name}, ${where}), so nothing can be said about it: ${said(error)}`);
+    }
+  });
+  if (sinceSheLeft.length > 8) wrong.push(`The phone kept ${sinceSheLeft.length} pictures in this sitting, and only the newest 8 were looked at`);
+  return wrong;
+}
+/** How much two pictures of the phone's screen show the same screen: 1 for the same, about 0 for nothing in common. */
+function sameScreens(one, other) {
+  return alike(light(plainAndSmall(join(OUT, `${one}.png`), one), undefined, 6, 10), light(plainAndSmall(join(OUT, `${other}.png`), other), undefined, 6, 10));
+}
 const results = [];
 /** Something that is wrong but does not stop her. It fails the run at the end, so that one run says everything it found. */
 const findings = [];
@@ -841,6 +925,7 @@ try {
   });
 
   await step("shows the welcome, Telugu and the help numbers, then sets up and writes a Page", () => {
+    const began = Date.now();
     sitting("first-evening", [
       see("Start my own Pages", 90), picture("welcome"),
       go(/తెలుగులో చూడండి.*/), see(te.welcome.title), picture("telugu"),
@@ -849,9 +934,22 @@ try {
       go("Start my own Pages"), see("Your Pages are kept in an encrypted store on this phone. HerPages has no copy."), go("Continue"),
       write("What should we call you?", "Asha"), go("I'm 18 or older"), go("Continue"), see("What matters most to you now?"), go("Continue"), go("Create my Pages"),
       see("Hello, Asha", 60), goOnATab("Write a Page"), write("Title", "Night train"), writeAndPull(/Write here.*/, `Shared an orange ${CANARY}`), go("Save Page"),
-      see(new RegExp(`.*${CANARY}.*`)), picture("page"), tap("Back"), see(/^1 leaf.*/), picture("today"),
+      see(new RegExp(`.*${CANARY}.*`)), picture("page"),
+      // With her Page on the screen she leaves for the home screen and comes back. The phone keeps a picture of the app as she leaves.
+      { pressKey: "Home" }, waits(4), { launchApp: { appId: APP, stopApp: false, permissions: {} } }, see(new RegExp(`.*${CANARY}.*`)), picture("page-again"),
+      tap("Back"), see(/^1 leaf.*/), picture("today"),
     ]);
-    for (const name of ["welcome", "telugu", "telugu-help", "page", "today"]) show(name);
+    for (const name of ["welcome", "telugu", "telugu-help", "page", "page-again", "today"]) show(name);
+    // Somebody else has the phone now, and it is not locked. They do not open HerPages: they open the list of open
+    // apps. What the phone kept of the app for that list must be nothing of hers, and the Mac's reader has to find
+    // her words in the picture of her own screen, or finding none in a kept picture would say nothing.
+    for (const sentence of whatThePhoneKept(join(OUT, "page.png"), began, ["Night train", CANARY])) later(() => assert.fail(sentence));
+    // Whatever hides her Page as she leaves has to be gone when she is back.
+    later(() => {
+      const again = sameScreens("page", "page-again");
+      console.log(`Back from the home screen, the screen is the Page she left by ${again.toFixed(2)}.`);
+      assert.ok(again >= BACK_AS_IT_WAS, `Back from the home screen, the screen is not the Page she left (by ${again.toFixed(2)}, and less than ${BACK_AS_IT_WAS} is another screen)`);
+    });
     // The notebook is open and her Page is in it. None of it may be readable in the app's files.
     nothingReadable([CANARY, "Night train"]);
   });

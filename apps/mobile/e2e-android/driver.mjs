@@ -3,7 +3,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { crc32, deflateSync, inflateSync } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
+import { pixelsOfPng } from "../e2e/pictures.mjs";
 
 export const APP = "com.herpages.app";
 export const OUT = process.env.EVIDENCE_DIR ?? "android-evidence";
@@ -101,8 +102,9 @@ export function useHardwareKeyboard() {
 let count = 0;
 const plain = (name) => name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60);
 export function shot(name) {
-  const file = `${OUT}/${String(++count).padStart(2, "0")}-${plain(name)}.png`;
-  writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 * 1024 * 1024 }));
+  const file = `${OUT}/${String(++count).padStart(2, "0")}-${plain(name)}.png`, png = execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 * 1024 * 1024 });
+  writeFileSync(file, png);
+  return png;
 }
 
 /**
@@ -110,28 +112,7 @@ export function shot(name) {
  * with 8 bits for each colour, with or without transparency, and is not interlaced.
  */
 export function small(png, by = 4) {
-  let width = 0, height = 0, channels = 0;
-  const packed = [];
-  for (let at = 8; at < png.length; ) {
-    const length = png.readUInt32BE(at), type = png.toString("latin1", at + 4, at + 8), body = png.subarray(at + 8, at + 8 + length);
-    if (type === "IHDR") {
-      [width, height, channels] = [body.readUInt32BE(0), body.readUInt32BE(4), body[9] === 6 ? 4 : body[9] === 2 ? 3 : 0];
-      if (body[8] !== 8 || !channels || body[12] !== 0) throw new Error("Not a picture this can make smaller");
-    }
-    if (type === "IDAT") packed.push(body);
-    at += 12 + length;
-  }
-  // Each row was stored as its difference from the pixel before, the row above, or both.
-  const stored = inflateSync(Buffer.concat(packed)), row = width * channels, pixels = Buffer.alloc(row * height);
-  for (let y = 0; y < height; y++) {
-    const how = stored[y * (row + 1)], from = y * (row + 1) + 1, to = y * row;
-    for (let x = 0; x < row; x++) {
-      const left = x >= channels ? pixels[to + x - channels] : 0, up = y ? pixels[to + x - row] : 0, corner = x >= channels && y ? pixels[to + x - row - channels] : 0;
-      const guess = left + up - corner, byLeft = Math.abs(guess - left), byUp = Math.abs(guess - up), byCorner = Math.abs(guess - corner);
-      const before = how === 0 ? 0 : how === 1 ? left : how === 2 ? up : how === 3 ? (left + up) >> 1 : byLeft <= byUp && byLeft <= byCorner ? left : byUp <= byCorner ? up : corner;
-      pixels[to + x] = (stored[from + x] + before) & 255;
-    }
-  }
+  const { width, height, channels, pixels } = pixelsOfPng(png);
   const w = Math.floor(width / by), h = Math.floor(height / by), rows = Buffer.alloc((w * 3 + 1) * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
