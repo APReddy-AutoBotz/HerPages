@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awayWatch } from "./away";
+import { awayWatch, coversOnLeaving } from "./away";
 
 const MINUTE = 60_000;
 
@@ -47,5 +47,24 @@ describe("the phone asking for her face while the notebook is locked", () => {
     const watch = awayWatch();
     watch.left(true, 0);
     expect(watch.back(false, 5 * MINUTE, MINUTE)).toBe(false);
+  });
+});
+
+describe("covering her screens when the app is put away", () => {
+  it("covers them when the app goes to the background with her notebook open", () => {
+    expect(coversOnLeaving("background", true, false)).toBe(true);
+  });
+
+  it("has nothing to cover while her notebook is closed, or while a sample is on the screen", () => {
+    expect(coversOnLeaving("background", false, false)).toBe(false);
+  });
+
+  it("leaves them as they are while the app only stands behind a sheet of the phone that it opened itself", () => {
+    expect(coversOnLeaving("background", true, true)).toBe(false);
+  });
+
+  it("leaves them as they are under the phone's own notices, where the app is still on the screen", () => {
+    expect(coversOnLeaving("inactive", true, false)).toBe(false);
+    expect(coversOnLeaving("active", true, false)).toBe(false);
   });
 });

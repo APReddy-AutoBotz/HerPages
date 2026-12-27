@@ -5,7 +5,10 @@
  *
  * iPhone: the phone takes its picture as the app's `applicationDidEnterBackground` returns, and no animation gets to
  * finish before it (Apple's QA1838). So the app lays the picture it starts with over each of its windows there,
- * without animation, and takes it off when the app is in front again.
+ * without animation, and takes it off when the app is in front again. From that moment on the screen is the app's
+ * own business again: what it lays over her screens until it knows whether her notebook has to close is drawn a
+ * moment after the app has left the screen (`src/ui/cover.tsx`), so the iPhone is asked to let the app run for two
+ * seconds more instead of stopping it at once.
  *
  * Android 13 and later: the app asks the phone to keep no picture of it. Screenshots still work. Android 12 and
  * older know one way only, a window that cannot be photographed at all, so there the whole app is such a window and
@@ -20,6 +23,12 @@ const IPHONE_BEFORE = "  // Linking API\n";
 const IPHONE = `  // The picture the iPhone keeps of the app for its list of open apps shows nothing of hers. ${SEE}
   private var coversOfHerPages: [UIView] = []
   private var whereTheCoversComeFrom: [UIViewController] = []
+  private var timeForTheAppsOwnCover = UIBackgroundTaskIdentifier.invalid
+
+  private func theAppsOwnCoverHadItsTime() {
+    if timeForTheAppsOwnCover != .invalid { UIApplication.shared.endBackgroundTask(timeForTheAppsOwnCover) }
+    timeForTheAppsOwnCover = .invalid
+  }
 
   public override func applicationDidEnterBackground(_ application: UIApplication) {
     if coversOfHerPages.isEmpty {
@@ -41,6 +50,11 @@ const IPHONE = `  // The picture the iPhone keeps of the app for its list of ope
         window.addSubview(cover)
         coversOfHerPages.append(cover)
       }
+    }
+    // The app's own cover over her screens is drawn a moment after this. Until then the iPhone must not stop the app.
+    if timeForTheAppsOwnCover == .invalid {
+      timeForTheAppsOwnCover = application.beginBackgroundTask(expirationHandler: { [weak self] in self?.theAppsOwnCoverHadItsTime() })
+      DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.theAppsOwnCoverHadItsTime() }
     }
     super.applicationDidEnterBackground(application)
   }

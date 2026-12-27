@@ -1,11 +1,13 @@
+import { roomOf } from "@herpages/design-tokens";
 import { Stack } from "expo-router";
-import { View } from "react-native";
+import { useColorScheme, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DailyBackup } from "@/account/daily-backup";
 import { copy } from "@/copy";
 import { ReminderSync } from "@/features/reminder-sync";
 import { useLettering } from "@/theme/fonts";
 import { useTheme } from "@/theme/theme";
+import { Cover } from "@/ui/cover";
 import { Loading } from "@/ui/kit";
 import { useVault, VaultProvider } from "@/vault/vault-provider";
 
@@ -26,9 +28,13 @@ function Navigator() {
   const { status } = useVault();
   const { colors, language, reduceMotion } = useTheme();
   const lettering = useLettering(language);
+  const night = useColorScheme() === "dark";
   if (status === "loading" || !lettering) {
     return <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.background }}><Loading /></View>;
   }
+  // Her screens are taken away whole before her notebook closes, so that none of them is drawn while it does. What
+  // stands there for that moment is the bare wall of the room in which the closed notebook is shown next.
+  if (status === "closing") return <View style={{ flex: 1, backgroundColor: roomOf(null, night).wall }} />;
   return (
     <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? "none" : "default", contentStyle: { backgroundColor: colors.background } }}>
@@ -87,6 +93,7 @@ function Navigator() {
           <Stack.Screen name="help-now" options={{ title: copy.help.title }} />
         </Stack.Protected>
       </Stack>
+      <Cover />
     </View>
   );
 }

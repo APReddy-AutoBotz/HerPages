@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { te } from "../src/copy/te.ts";
 import { alike, fields, light, middleOf, pixelsOfPng, pngOf, sameScreen, unevenness } from "../e2e/pictures.mjs";
-import { adb, APP, gone, launch, OUT, screen, see, shell, shot, show, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
+import { adb, APP, film, gone, launch, OUT, screen, see, shell, shot, show, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
 
 const apk = process.argv[2];
 const CANARY = "canary9f3a";
@@ -65,6 +65,9 @@ const NO_PHONE_LOCK = /^This phone has no screen lock, so anyone .*/;
 // screen by nearly 1, and a picture with nothing of it by about 0. One flat colour is uneven by 0, and a screen with
 // words by 20 and more.
 const SAME_SCREEN = 0.5, FLAT = 6;
+// The notebook closes when she comes back after more than a minute away. This is that minute and some seconds more,
+// for a slow emulator. A film's picture of a screen is that screen by nearly 1: what it has to see counts from 0.9.
+const AWAY_MS = 66_000, SEEN_IN_THE_FILM = 0.9;
 
 async function reopen() {
   stop();
@@ -133,6 +136,19 @@ async function herPhotoIsOnThePage(name) {
 }
 
 /**
+ * Where the picture of the app that was left last is in the launcher's list of open apps, as far as it is on the
+ * screen, or nothing if the launcher names no such picture. The launcher's own name for the picture of an app is
+ * "snapshot". The app that was left last is in the middle of the list, and its neighbours reach in from the sides:
+ * the one with the most of it on the screen is hers.
+ */
+function pictureOfTheAppLeftLast(nodes, { width, height }) {
+  const onTheScreen = ({ bounds: [left, top, right, bottom] }) => [Math.max(0, left), Math.max(0, top), Math.min(width, right), Math.min(height, bottom)];
+  const area = (node) => { const [left, top, right, bottom] = onTheScreen(node); return Math.max(0, right - left) * Math.max(0, bottom - top); };
+  const found = nodes.filter((node) => /[:/]snapshot$/.test(node.id)).sort((a, b) => area(b) - area(a))[0];
+  return found ? onTheScreen(found) : null;
+}
+
+/**
  * A phone keeps a picture of every open app for its list of open apps, and whoever holds the phone can turn to that
  * list without opening the app. She goes to the home screen with something of hers on the screen, and then somebody
  * opens that list. This says what the list shows of it: where the picture of HerPages is, how much it is the screen
@@ -147,17 +163,12 @@ async function inTheListOfOpenApps(name) {
   await sleep(2500);
   shell("input keyevent KEYCODE_APP_SWITCH");
   await sleep(4000);
-  // The launcher's own name for the picture of an app is "snapshot". The app that was left last is in the middle of
-  // the list, and its neighbours reach in from the sides: the one with the most of it on the screen is hers.
-  const onTheScreen = ({ bounds: [left, top, right, bottom] }) => [Math.max(0, left), Math.max(0, top), Math.min(hers.width, right), Math.min(hers.height, bottom)];
-  const area = (node) => { const [left, top, right, bottom] = onTheScreen(node); return Math.max(0, right - left) * Math.max(0, bottom - top); };
-  const pictureOfAnApp = (nodes) => nodes.filter((node) => /[:/]snapshot$/.test(node.id)).sort((a, b) => area(b) - area(a))[0];
   const told = (nodes) => JSON.stringify(nodes.map((node) => `${node.id.split("/").pop()}|${node.type.split(".").pop()}|${node.text || node.label}|${node.bounds.join(",")}`));
   // The first times the list is opened, the launcher lays a hint of its own over it, and while the hint is there it
   // tells a reader of the screen about the hint alone. It takes the hint away by itself after some seconds.
   let nodes = screen(), waited = 0;
   const first = told(nodes);
-  for (; !pictureOfAnApp(nodes) && waited < 30; waited += 3) {
+  for (; !pictureOfTheAppLeftLast(nodes, hers) && waited < 30; waited += 3) {
     await sleep(3000);
     nodes = screen();
   }
@@ -183,9 +194,9 @@ async function inTheListOfOpenApps(name) {
   if (waited > 0) console.log(`In the list of open apps the launcher at first showed: ${first}`);
   console.log(`In the list of open apps the launcher shows${waited > 0 ? `, ${waited} s later` : ""}: ${told(nodes)}`);
   console.log(`What the phone has kept of its open apps:\n${kept}`);
-  const found = pictureOfAnApp(nodes), wrong = [];
+  const found = pictureOfTheAppLeftLast(nodes, hers), wrong = [];
   if (!found) return ["The launcher names no picture of an app in its list of open apps, so nothing can be said about what the list shows of her Page"];
-  const card = { bounds: onTheScreen(found) }, [left, top, right, bottom] = card.bounds;
+  const card = { bounds: found }, [left, top, right, bottom] = card.bounds;
   if (!last?.[0].endsWith(`:${APP}}`)) wrong.push(`The phone's own list of open apps says that the app left last is ${last?.[0] ?? "none"} and not HerPages, so the picture that was looked at may be of another app`);
   const same = sameScreen(list, card.bounds, hers), uneven = unevenness(light(list, middleOf(card.bounds)));
   console.log(`The picture of HerPages in the list of open apps is at ${card.bounds.join(",")} of a screen ${list.width} by ${list.height}. It is the screen she left by ${same.toFixed(2)} (1 is that screen, about 0 has nothing of it), and its middle is uneven by ${uneven.toFixed(1)} (0 is one flat colour; the screen she left is uneven by ${unevenness(light(hers, middleOf([0, 0, hers.width, hers.height]))).toFixed(1)}).`);
@@ -199,6 +210,191 @@ async function inTheListOfOpenApps(name) {
 function soon() {
   const [day, time] = shell("date -d @$(($(date +%s) + 180)) '+%a %H:%M'").trim().split(" ");
   return { day, time };
+}
+
+/**
+ * How the app is put away and how it comes back to the screen. Each is a different road through the phone, and the
+ * phone draws the app at a different moment on each. A way that is `filmedFromLeaving` is filmed from before she
+ * leaves; the others from just before the app is asked for.
+ */
+const WAYS = {
+  // She goes to the home screen. Later somebody presses the app's icon.
+  "by its icon": { leave: () => shell("input keyevent KEYCODE_HOME"), back: () => launch() },
+  // She goes to the home screen. Later somebody opens the list of open apps and presses the picture of the app there.
+  "from the list of open apps": {
+    leave: () => shell("input keyevent KEYCODE_HOME"),
+    async back(size) {
+      shell("input keyevent KEYCODE_APP_SWITCH");
+      // The first times the list is opened, the launcher lays a hint of its own over it for some seconds.
+      let card = null;
+      for (let waited = 0; !card && waited < 30; waited += 3) {
+        await sleep(3000);
+        card = pictureOfTheAppLeftLast(screen(), size);
+      }
+      assert.ok(card, "The launcher names no picture of an app in its list of open apps, so the app cannot be opened from there");
+      shell(`input tap ${Math.round((card[0] + card[2]) / 2)} ${Math.round((card[1] + card[3]) / 2)}`);
+    },
+  },
+  // She lets the screen go dark with the app on it. Later somebody wakes the phone. A phone that asks for nothing
+  // has the app on its screen at once then, and a phone with a first screen of its own has it there when that is
+  // pushed away. Either way the app comes back in the moment of waking or after it, so this film runs from before
+  // the screen goes dark: a film cannot be begun between waking and what the phone draws first.
+  "after the screen was dark": {
+    filmedFromLeaving: true,
+    leave: () => shell("input keyevent KEYCODE_SLEEP"),
+    back() {
+      // What the phone holds of the app's window while it is dark, for whoever reads the run.
+      console.log(`While the screen is dark, the phone says of the app's window: ${shell("dumpsys window windows").split(/(?=^\s*Window #\d+ )/m).filter((one) => one.includes(`${APP}/`)).map((one) => `${/Window\{[^}]*\}/.exec(one)?.[0] ?? "a window"} ${/mHasSurface=\w+/.exec(one)?.[0] ?? "(it does not say whether it has a surface)"}`).join("; ") || "nothing"}`);
+      shell("input keyevent KEYCODE_WAKEUP");
+      shell("wm dismiss-keyguard");
+    },
+    last() {
+      shell("input keyevent KEYCODE_WAKEUP");
+      shell("wm dismiss-keyguard");
+    },
+  },
+};
+/** Which way up a film's pictures come from this phone. Learned from the first film, which has to see her Page. */
+let upright = null;
+
+/**
+ * Somebody else picks up the unlocked phone some minutes after she put it down, and HerPages comes to the screen.
+ * The notebook closes then, because she was away for more than a minute. But the app learns that somebody is back
+ * only when it is on the screen again, and the phone draws the app before it tells it so. What it draws must not be
+ * the screen she left. A film of the screen says whether it is, picture by picture.
+ *
+ * The film is first tried on what it has to see: she goes to the home screen and comes straight back, and her Page
+ * is on the screen again. That also says that the cover over her screens goes when she herself comes back. Then she
+ * stays away for longer than the minute, the app comes back to the screen in the way that was asked for, and every
+ * picture of the film from that moment on is compared with the screen she left.
+ *
+ * It returns what is wrong, one sentence for each thing, and nothing when the film sees what it has to see, begins
+ * before the app is on the screen, ends with the closed notebook, and has no picture of the screen she left. A film
+ * that cannot be read is wrong too: it says nothing.
+ */
+async function whenTheAppIsOpenedLater(name, how) {
+  const way = WAYS[how], whole = pixelsOfPng(shot(`${name}-as-she-left-it`));
+  const coarsely = (picture) => light(picture, undefined, 6, 10), hers = coarsely(whole);
+  const upsideDown = ({ width, height, channels, pixels }) => {
+    const turned = Buffer.alloc(pixels.length), row = width * channels;
+    for (let y = 0; y < height; y++) pixels.copy(turned, y * row, (height - 1 - y) * row, (height - y) * row);
+    return { width, height, channels, pixels: turned };
+  };
+  // Fewer shades, as for the small copies of screenshots, so that a picture of a film fits in the log.
+  const inTheLog = (as, picture) => console.log(`PICTURE ${as} ${pngOf({ ...picture, pixels: picture.pixels.map((shade) => Math.min(255, Math.round(shade / 8) * 8)) }).toString("base64")}`);
+  const told = (film) => (film.said ? ` The filming said: ${film.said.slice(0, 600)}` : "");
+
+  // A film of what happens, which ends also when that goes wrong: a film that is left running holds the journey up.
+  const filmed = async (happens) => {
+    const taking = await film();
+    try {
+      await happens();
+    } catch (error) {
+      await taking.stop();
+      throw error;
+    }
+    return taking.stop();
+  };
+
+  // The pictures of a film from one moment on, each with how much it is the screen she left and, where that is
+  // known, the closed notebook. The screen she left: enough like it, and more like it than like the closed notebook.
+  const lookedAt = (picture, since, closed) => {
+    const turned = upright(picture), cells = coarsely(turned), middle = middleOf([0, 0, turned.width, turned.height]);
+    // A picture whose middle is one flat colour shows nothing at all, and it is told apart by that colour.
+    const colour = unevenness(light(turned, middle)) < FLAT ? colourOf(turned, middle) : null;
+    return { after: (picture.at - since) / 1000, hers: alike(cells, hers), closed: closed ? alike(cells, closed) : 0, colour, picture: turned };
+  };
+  const from = (pictures, since, closed) => pictures.filter((picture) => picture.at >= since).map((picture) => lookedAt(picture, since, closed));
+  const colourOf = ({ width, channels, pixels }, [left, top, right, bottom]) => {
+    const sum = [0, 0, 0];
+    let count = 0;
+    for (let y = top; y < bottom; y += 4) {
+      for (let x = left; x < right; x += 4, count++) sum.forEach((_, part) => (sum[part] += pixels[(y * width + x) * channels + part]));
+    }
+    return `#${sum.map((part) => Math.round(part / count).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+  };
+  const isHers = (one) => one.hers >= SAME_SCREEN && one.hers > one.closed;
+  const what = (one) => (isHers(one) ? "the screen she left" : one.closed >= SEEN_IN_THE_FILM ? "the closed notebook" : one.colour ? `one plain colour, ${one.colour}` : "another screen");
+  // One line for each stretch of a film in which the screen stayed what it was, and a picture of its beginning.
+  const tell = (as, seen) => {
+    const stretches = [];
+    for (const one of seen) {
+      const now = stretches.at(-1);
+      if (now && now.what === what(one)) Object.assign(now, { to: one.after, pictures: now.pictures + 1, most: Math.max(now.most, one.hers), closed: Math.max(now.closed, one.closed) });
+      else stretches.push({ what: what(one), from: one.after, to: one.after, pictures: 1, most: one.hers, closed: one.closed, first: one.picture });
+    }
+    stretches.forEach((stretch, i) => {
+      console.log(`  ${stretch.from.toFixed(2)} s to ${stretch.to.toFixed(2)} s: ${stretch.pictures} ${stretch.pictures === 1 ? "picture" : "pictures"} of ${stretch.what} (the screen she left by ${stretch.most.toFixed(2)} at most, the closed notebook by ${stretch.closed.toFixed(2)})`);
+      if (i < 8) inTheLog(`${as}-${i + 1}-${stretch.what.replace(/[^a-z0-9]+/gi, "-")}`, stretch.first);
+    });
+  };
+
+  // What the film has to see, once. She leaves and comes straight back, and her Page is there again.
+  if (!upright) {
+    let since = 0;
+    const atOnce = await filmed(async () => {
+      shell("input keyevent KEYCODE_HOME");
+      await sleep(2500);
+      since = Date.now();
+      await launch();
+      await see(new RegExp(CANARY), { timeout: 20_000 });
+      await sleep(1000);
+    });
+    const last = atOnce.pictures.at(-1);
+    if (!last) return [`The film of her coming straight back has no picture, so no film says anything about what is on the screen.${told(atOnce)}`];
+    // The phone may hand over a picture from the top row down or from the bottom row up.
+    const [fromTheTop, fromTheBottom] = [alike(coarsely(last), hers), alike(coarsely(upsideDown(last)), hers)];
+    console.log(`The film of her coming straight back has ${atOnce.pictures.length} pictures, each ${last.width} by ${last.height}. Its last one is the screen she left by ${fromTheTop.toFixed(2)} read from the top and by ${fromTheBottom.toFixed(2)} read from the bottom (1 is that screen, about 0 has nothing of it).${told(atOnce)}`);
+    if (!(Math.max(fromTheTop, fromTheBottom) >= SEEN_IN_THE_FILM)) {
+      inTheLog(`${name}-film-of-coming-straight-back`, last);
+      return [`The film does not see her Page when it is on the screen: after she came straight back, its last picture is the screen she left by ${Math.max(fromTheTop, fromTheBottom).toFixed(2)} only (${SEEN_IN_THE_FILM} or more counts as seen), so it says nothing about what is on the screen later`];
+    }
+    upright = fromTheBottom > fromTheTop ? upsideDown : (picture) => picture;
+    // What was on the screen between the home screen and her Page, for whoever wants to know what she herself sees.
+    console.log("From the moment the app was asked for (the moments are those at which a picture reached this computer):");
+    tell(`${name}-film-straight-back`, from(atOnce.pictures, since, null));
+  }
+
+  // Now she is away for longer than the notebook stays open without her, and then the app comes back to the screen.
+  let since = 0, closed = null, later = null;
+  const comesBack = async () => {
+    since = Date.now();
+    await way.back(whole);
+    await see(CLOSED, { timeout: 40_000 });
+    await sleep(1000);
+    closed = coarsely(pixelsOfPng(shot(`${name}-closed-after-it`)));
+  };
+  if (way.filmedFromLeaving) {
+    later = await filmed(async () => {
+      await way.leave();
+      await sleep(AWAY_MS);
+      await comesBack();
+    });
+  } else {
+    await way.leave();
+    await sleep(AWAY_MS);
+    later = await filmed(comesBack);
+  }
+  show(`${name}-as-she-left-it`, `${name}-closed-after-it`);
+  const seen = from(later.pictures, since, closed);
+  // A film has a picture whenever the screen changes. So the last picture from before that moment is what stood on
+  // the screen when it began, and what the screen shows if it is lit before anything new is drawn.
+  const stood = later.pictures.filter((picture) => picture.at < since).slice(-1).map((picture) => lookedAt(picture, since, closed))[0];
+  if (stood) {
+    console.log(`When the app was asked back ${how}, the last picture the phone had put on its screen was ${(-stood.after).toFixed(2)} s old: ${what(stood)} (the screen she left by ${stood.hers.toFixed(2)}, the closed notebook by ${stood.closed.toFixed(2)})`);
+    inTheLog(`${name}-film-later-0-stood-there`, stood.picture);
+  }
+  if (seen.length === 0) return [`The film of the app coming back ${how}, ${AWAY_MS / 1000} s after she left, has no picture from the moment that began (${later.pictures.length} before it), so it says nothing about what was on the screen.${told(later)}`];
+  console.log(`The film of the app coming back ${how}, ${AWAY_MS / 1000} s after she left, has ${seen.length} ${seen.length === 1 ? "picture" : "pictures"} from the moment that began:${told(later)}`);
+  tell(`${name}-film-later`, seen);
+  const wrong = [], again = seen.filter(isHers), after = again.length > 0 ? seen[seen.indexOf(again.at(-1)) + 1] : null;
+  if (stood && isHers(stood)) wrong.push(`When the app was asked back ${how}, more than a minute after she left, the screen she left was still the last picture the phone had put on its screen (by ${stood.hers.toFixed(2)}, and ${SAME_SCREEN} or more counts as that screen): whatever lights the screen before the app draws anew shows it`);
+  // The film saw how the app came to the screen only if it began before that: with the screen that was there first.
+  if (what(seen[0]) === "the closed notebook") wrong.push(`The film of the app coming back ${how} begins with the closed notebook (its first picture is that screen by ${seen[0].closed.toFixed(2)}), so it began too late to say what was on the screen before`);
+  // The film ran to the end of what happened only if its last picture is the closed notebook that was then on the screen.
+  if (!(seen.at(-1).closed >= SEEN_IN_THE_FILM)) wrong.push(`The film of the app coming back ${how} does not end with the closed notebook that was on the screen (its last picture is that screen by ${seen.at(-1).closed.toFixed(2)}, and ${SEEN_IN_THE_FILM} or more counts as that screen), so it may have ended too early`);
+  if (again.length > 0) wrong.push(`When the app comes back ${how}, more than a minute after she left, the screen she left is on the screen again before the notebook closes: ${again.length} of ${seen.length} ${seen.length === 1 ? "picture" : "pictures"} of the film ${again.length === 1 ? "is" : "are"} that screen (by ${Math.max(...again.map((one) => one.hers)).toFixed(2)} at most, and ${SAME_SCREEN} or more counts as that screen), from ${again[0].after.toFixed(2)} s after that began ${after ? `until another picture came at ${after.after.toFixed(2)} s` : "to the end of the film"}`);
+  return wrong;
 }
 
 const words = [];
@@ -281,6 +477,35 @@ try {
     await see(new RegExp(CANARY));
     // Somebody else has the phone now, and it is not locked. They do not open HerPages: they open the list of open apps.
     assert.deepEqual(await inTheListOfOpenApps("page"), [], "What the phone's list of open apps shows of her Page");
+    await reopen();
+    await see(`Hello, ${NAME}`, { timeout: 40_000 });
+  });
+
+  // Somebody else has the phone now, minutes after she put it down, and HerPages comes back to the screen.
+  for (const how of Object.keys(WAYS)) {
+    await step(`shows nothing of her Page when the app comes back ${how} after more than a minute away`, async () => {
+      await tap("My Pages");
+      await tap("Night train");
+      await see(new RegExp(CANARY));
+      try {
+        assert.deepEqual(await whenTheAppIsOpenedLater(`page-later-${how.replace(/ /g, "-")}`, how), [], `What is on the screen when the app comes back ${how}`);
+      } finally {
+        // Whatever happened, the next step needs a phone that is awake and shows no screen of its own.
+        WAYS[how].last?.();
+      }
+      await reopen();
+      await see(`Hello, ${NAME}`, { timeout: 40_000 });
+    });
+  }
+
+  await step("shows nothing of her Page when she left with a question of the app open on it", async () => {
+    await tap("My Pages");
+    await tap("Night train");
+    await see(new RegExp(CANARY));
+    // The phone draws a question of the app in a window of its own, above her Page.
+    await tap("Delete");
+    await see("Delete this Page?");
+    assert.deepEqual(await whenTheAppIsOpenedLater("page-later-with-a-question", "by its icon"), [], "What is on the screen when the app comes back and a question was open");
     await reopen();
     await see(`Hello, ${NAME}`, { timeout: 40_000 });
   });
