@@ -32,11 +32,19 @@ async function step(title, work) {
   }
 }
 
+/**
+ * The emulator has no screen lock for most of this journey, as many real phones have none. Then one press opens the
+ * notebook for whoever holds the phone, and the app says "closed" and "open", never "locked" and "unlock".
+ */
+const CLOSED = "Your Pages are closed", OPEN = "Open my Pages";
+const NO_PHONE_LOCK = /^This phone has no screen lock, so anyone .*/;
+
 async function reopen() {
   stop();
   await launch();
-  const first = await see(/^(Unlock|Start my own Pages)$/, { timeout: 40_000 }).catch(() => null);
-  if (first?.text === "Unlock" || first?.label === "Unlock") await tap("Unlock").catch(() => undefined);
+  const first = await see(/^(Unlock|Open my Pages|Start my own Pages)$/, { timeout: 40_000 }).catch(() => null);
+  const door = [first?.text, first?.label].find((name) => name === "Unlock" || name === OPEN);
+  if (door) await tap(door).catch(() => undefined);
 }
 
 function* filesIn(directory) {
@@ -98,6 +106,9 @@ try {
     shot("welcome");
     await tap("Start my own Pages");
     await see("Your Pages are kept in an encrypted store on this phone. HerPages has no copy.");
+    // This phone has no screen lock, and she is told before she writes anything.
+    await see(NO_PHONE_LOCK);
+    shot("no-phone-lock");
     await tap("Continue");
     await type("What should we call you?", NAME);
     await tap("I'm 18 or older");
@@ -176,8 +187,8 @@ try {
     await sleep(1500);
     shot("reminder");
     await tap("You planned something for about now.", { scroll: false });
-    await see("Your Pages are locked", { timeout: 40_000 });
-    await tap("Unlock");
+    await see(CLOSED, { timeout: 40_000 });
+    await tap(OPEN);
     await see(/^(Today|Routines)$/, { timeout: 40_000 });
   });
 
@@ -188,10 +199,13 @@ try {
     await sleep(1500);
     stop();
     await launch();
-    await see("Your Pages are locked", { timeout: 40_000 });
+    await see(CLOSED, { timeout: 40_000 });
+    // Closed is not locked on this phone, and the screen says so where she decides whether to open.
+    await see(NO_PHONE_LOCK);
+    assert.ok(!screen().some((node) => [node.text, node.label].some((said) => said === "Your Pages are locked" || said === "Unlock")), "The screen calls the Pages locked on a phone without a screen lock");
     shot("locked");
     assert.ok(!screen().some((node) => node.text.includes(NAME)));
-    await tap("Unlock");
+    await tap(OPEN);
     await tap("Carry on writing", { timeout: 40_000 });
     await see(new RegExp(`Half a thought ${CANARY}`));
     await tap("Discard it");
@@ -204,11 +218,11 @@ try {
     try {
       stop();
       await launch();
-      await see("Your Pages are locked", { timeout: 40_000 });
+      await see(CLOSED, { timeout: 40_000 });
       await see("plant", { timeout: 40_000 });
       shot("locked");
       shell(`dumpsys gfxinfo ${APP} reset`);
-      const { x, y } = await see("Unlock");
+      const { x, y } = await see(OPEN);
       shell(`input tap ${x} ${y}`);
       for (let i = 0; i < 3; i++) shot(`opening-${i}`);
       await see(`Hello, ${NAME}`, { timeout: 40_000 });
@@ -262,7 +276,7 @@ try {
     inspect("while-open", [CANARY, NAME, "Night train", "The road home", words.slice(0, 3).join(" ")]);
     stop();
     await launch();
-    await see("Your Pages are locked", { timeout: 40_000 });
+    await see(CLOSED, { timeout: 40_000 });
     inspect("while-locked", [CANARY, NAME, "Night train", "The road home", words.slice(0, 3).join(" ")]);
     // Reading the screen for this test makes Android's own test tool log the items that are
     // scrolled out of sight. Nobody runs that tool on a real phone, so only its lines are set aside.
@@ -294,22 +308,44 @@ try {
     await tap("Back");
   });
 
-  await step("asks for the phone's own lock before opening", async () => {
+  await step("says plainly that a phone without a screen lock opens for anyone, and asks for the phone's own lock once there is one", async () => {
+    // Without a screen lock: one press, and the app says so under Privacy and storage too.
+    await tap("You");
+    await tap("Privacy and storage");
+    await see(/^With one press\. This phone has no screen lock, so anyone holding it can open your Pages\..*/, { scroll: true });
+    shot("opens-for-anyone");
+    await tap("Back");
+    await see("Close my Pages", { scroll: true });
+    // She sets a code in the phone's settings. From then on the phone asks, and the words change with it.
     shell("locksettings set-pin 1234");
-    stop();
-    await launch();
-    await tap("Unlock", { timeout: 40_000 });
-    await sleep(2000);
-    shot("phone-lock");
-    shell("input keyevent 4");
-    await sleep(1500);
-    await see("Your Pages are locked");
-    await tap("Unlock");
-    await sleep(2000);
-    shell("input text 1234");
-    shell("input keyevent 66");
-    await see(`Hello, ${NAME}`, { timeout: 40_000 });
-    shell("locksettings clear --old 1234");
+    try {
+      stop();
+      await launch();
+      await see("Your Pages are locked", { timeout: 40_000 });
+      assert.ok(!screen().some((node) => /no screen lock|Your Pages are closed|Open my Pages/.test(`${node.text} ${node.label}`)), "The screen still speaks of a phone without a screen lock");
+      await tap("Unlock");
+      await sleep(2000);
+      shot("phone-lock");
+      // She gives up at the phone's question: nothing opens.
+      shell("input keyevent 4");
+      await sleep(1500);
+      await see("Your Pages are locked");
+      await see("Still locked. Try again when you're ready.");
+      assert.ok(!screen().some((node) => node.text.includes(NAME)), "Her name is on the screen although the phone's question was not answered");
+      await tap("Unlock");
+      await sleep(2000);
+      shell("input text 1234");
+      shell("input keyevent 66");
+      await see(`Hello, ${NAME}`, { timeout: 40_000 });
+      await tap("You");
+      await see("Lock my Pages", { scroll: true });
+      await tap("Privacy and storage");
+      await see(/^With this phone's own screen lock: your face, your fingerprint or your code\..*/, { scroll: true });
+      await tap("Back");
+    } finally {
+      // The steps after this one expect the phone as it was.
+      shell("locksettings clear --old 1234");
+    }
   });
 
   await step("deletes everything, files and key included", async () => {

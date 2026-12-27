@@ -23,7 +23,7 @@ function Bar({ done }: { done: boolean }) {
 export default function Setup() {
   const t = copy.setup;
   const router = useRouter();
-  const { create, storageKind, preferences } = useVault();
+  const { create, storageKind, opensForAnyone, preferences } = useVault();
   const { language } = preferences;
   const [step, setStep] = useState<Step>("storage");
   const [name, setName] = useState("");
@@ -81,6 +81,7 @@ export default function Setup() {
       {step === "storage" ? (
         <>
           {storageKind === "demo_memory" ? <Notice tone="warning">{t.storageDemo}</Notice> : null}
+          {opensForAnyone ? <Notice tone="warning">{t.noPhoneLock}</Notice> : null}
           {t.storage.map((item, i) => (
             <Card key={item.title} style={{ flexDirection: "row", gap: 14 }}>
               <Disc icon={STORAGE_ICONS[i] ?? "info"} />

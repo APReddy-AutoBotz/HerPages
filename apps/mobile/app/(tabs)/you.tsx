@@ -6,7 +6,7 @@ import { useVault } from "@/vault/vault-provider";
 export default function You() {
   const t = copy.you;
   const router = useRouter();
-  const { profile, persona, child, lock, leaveSample, accountAllowed } = useVault();
+  const { profile, persona, child, lock, opensForAnyone, leaveSample, accountAllowed } = useVault();
   return (
     <Screen
       tab
@@ -31,7 +31,7 @@ export default function You() {
         {accountAllowed ? <RowLink icon="cloud" label={copy.account.link} onPress={() => router.push("/account")} /> : null}
         {accountAllowed ? <RowLink icon="heart" label={copy.family.link} onPress={() => router.push("/family")} /> : null}
       </Group>
-      {persona ? <Button label={t.leaveSample} onPress={() => void leaveSample()} /> : <Button kind="secondary" icon="lock" label={child ? copy.family.close : t.lock} onPress={() => void lock()} />}
+      {persona ? <Button label={t.leaveSample} onPress={() => void leaveSample()} /> : <Button kind="secondary" icon={opensForAnyone ? undefined : "lock"} label={child ? copy.family.close : opensForAnyone ? t.close : t.lock} onPress={() => void lock()} />}
     </Screen>
   );
 }

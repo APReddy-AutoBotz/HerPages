@@ -55,6 +55,7 @@ export const en = {
       { title: "What this can't protect", body: "Someone using your unlocked phone can read what you can read." },
     ],
     storageDemo: "You are using the browser demo, which keeps nothing. The phone app is where private Pages live.",
+    noPhoneLock: "This phone has no screen lock, so anyone who picks it up can open your Pages. If other people can reach this phone, set a screen lock in its settings first.",
     aboutTitle: "A little about you",
     name: "What should we call you?", nameHint: "Any name. It stays on this device.",
     birth: "Date of birth", birthHint: "Used on this device to suggest a style and suitable activities. For example 21 4 1968.",
@@ -68,7 +69,12 @@ export const en = {
     create: "Create my Pages", creating: "Creating your Pages",
     failed: "HerPages couldn't create an encrypted store on this device, so nothing was saved.",
   },
-  unlock: { title: "Your Pages are locked", action: "Unlock", prompt: "Unlock your Pages", failed: "Still locked. Try again when you're ready." },
+  unlock: {
+    title: "Your Pages are locked", action: "Unlock", prompt: "Unlock your Pages", failed: "Still locked. Try again when you're ready.",
+    /** On a phone without a screen lock nothing is locked, and the screen does not pretend. */
+    closedTitle: "Your Pages are closed", open: "Open my Pages",
+    noPhoneLock: "This phone has no screen lock, so anyone holding it can open them. You can set one in the phone's settings.",
+  },
   blocked: {
     title: "Your Pages can't be opened",
     key_missing: "The key that unlocks them is no longer on this phone. This can happen after a reset or a restore. Without the key, nobody can read them, including us.",
@@ -218,7 +224,7 @@ export const en = {
     plant: "My plant",
     groups: { story: "Your story", app: "This app and your data" },
     title: "You", profile: "About you", appearance: "Appearance and reading", interests: "Interests", goals: "Goals", routines: "Routines",
-    privacy: "Privacy and storage", lock: "Lock my Pages", leaveSample: "Leave sample data", noName: "No name added", context: "You are viewing",
+    privacy: "Privacy and storage", lock: "Lock my Pages", close: "Close my Pages", leaveSample: "Leave sample data", noName: "No name added", context: "You are viewing",
     ownPages: "Your own Pages", childContext: "Sample child profile, viewed as a guardian",
   },
   profile: { title: "About you", saved: "Saved on this device", clearBirth: "Remove date of birth" },
@@ -321,6 +327,9 @@ export const en = {
   },
   privacy: {
     title: "Privacy and storage", where: "Where things are",
+    opens: "How they open",
+    opensWithPhoneLock: "With this phone's own screen lock: your face, your fingerprint or your code. HerPages has no password of its own and can't open them for you.",
+    opensForAnyone: "With one press. This phone has no screen lock, so anyone holding it can open your Pages. Set a screen lock in the phone's settings to change that.",
     device: (n: number) => `${n === 1 ? "1 Page is" : `${n} Pages are`} encrypted on this device`, demo: (n: number) => `${n === 1 ? "1 Page is" : `${n} Pages are`} in this browser tab's memory and will disappear`,
     copies: "Encrypted copy", copiesHint: "Save your Pages somewhere safe", backup: "Cloud backup", backupOff: "Off. HerPages has no backup service yet, so nothing is uploaded.", backupChoice: "Off unless you turn it on under Account and backup.",
     sharing: "Sharing", sharingOff: "Nothing is shared with anyone.", sharingChoice: "Nothing from your Pages is shared. Under Online with HerPages you choose yourself what an organization or a circle sees.", ai: "AI", aiOff: "Off. Nothing is sent to an AI service.", aiChoice: "Off unless you agree to the AI helper. It then gets only the text you approve each time, never your Pages.",

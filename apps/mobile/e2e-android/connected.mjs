@@ -118,7 +118,8 @@ try {
 
   await step("asks before it uses the camera, and the camera opens", async () => {
     await launch();
-    await tap("Unlock", { timeout: 40_000 });
+    // The emulator has no screen lock, and the app says "open" where nothing is locked.
+    await tap("Open my Pages", { timeout: 40_000 });
     await tap("You");
     await tap("Account and backup");
     await tap("Add a new phone");
@@ -187,7 +188,8 @@ try {
     await tap("Back");
     await tap("You");
     await tap("Close her Pages");
-    await tap("Unlock", { timeout: 40_000 });
+    // The emulator has no screen lock, and the app says "open" where nothing is locked.
+    await tap("Open my Pages", { timeout: 40_000 });
     await see("Hello, Asha", { timeout: 40_000 });
     const files = () => shell(`find /data/data/${APP}/files -type f`).split("\n").map((line) => line.trim());
     assert.ok(files().some((path) => path.includes(`herpages_child_${child}.db`)), "Her Pages have no file of their own");

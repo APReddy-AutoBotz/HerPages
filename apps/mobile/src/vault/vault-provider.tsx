@@ -42,6 +42,11 @@ interface VaultState {
   age: number | null;
   preferences: Preferences;
   storageKind: "encrypted_device" | "demo_memory";
+  /**
+   * This phone has no screen lock, so one press opens her Pages for anyone holding it. Looked at again whenever the
+   * app comes to the front, because she changes it in the phone's settings and not here.
+   */
+  opensForAnyone: boolean;
   /** Goes up after every write so screens reload. */
   version: number;
   create(profile: Profile, preferences: Preferences): Promise<void>;
@@ -87,6 +92,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [child, setChild] = useState<Child | null>(null);
   const [profile, setProfileState] = useState<Profile>(NO_PROFILE);
   const [preferences, setPreferencesState] = useState<Preferences>(DEFAULT_PREFERENCES);
+  const [opensForAnyone, setOpensForAnyone] = useState(false);
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const storeRef = useRef<VaultStore | null>(null);
@@ -94,6 +100,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const personaRef = useRef<Persona | null>(null);
   storeRef.current = open?.store ?? null;
   personaRef.current = persona;
+
+  const lookAtThePhoneLock = useCallback(async () => {
+    // If the phone will not say, nothing is claimed either way: the words stay as they are.
+    try { setOpensForAnyone(await deviceBackend.opensForAnyone()); } catch { /* unknown */ }
+  }, []);
 
   const settle = useCallback(async () => {
     setOpen(null);
@@ -103,6 +114,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     // Her language stays while the notebook is locked: the lock screen and the help numbers have to be readable.
     setPreferencesState((last) => ({ ...DEFAULT_PREFERENCES, language: last.language }));
     try {
+      // Before the first screen is chosen, so that it never says "locked" and then takes it back.
+      await lookAtThePhoneLock();
       const presence = await deviceBackend.presence();
       setBlocked(presence === "key_missing" ? "key_missing" : null);
       setStatus(presence === "none" ? "new" : presence === "present" ? "locked" : "blocked");
@@ -110,7 +123,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       setBlocked("failed");
       setStatus("blocked");
     }
-  }, []);
+  }, [lookAtThePhoneLock]);
 
   useEffect(() => void settle(), [settle]);
 
@@ -136,11 +149,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     // Her own notebook only: the sample is not hers and has nothing to protect.
     const hersIsOpen = () => storeRef.current !== null && !personaRef.current;
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") away.left(hersIsOpen(), Date.now());
-      else if (away.back(hersIsOpen(), Date.now(), pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS)) void lock();
+      if (state !== "active") {
+        away.left(hersIsOpen(), Date.now());
+        return;
+      }
+      // She may have been in the phone's settings.
+      void lookAtThePhoneLock();
+      if (away.back(hersIsOpen(), Date.now(), pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS)) void lock();
     });
     return () => subscription.remove();
-  }, [lock]);
+  }, [lock, lookAtThePhoneLock]);
 
   const bringBack = useCallback(async <T,>(fill: (target: { db: VaultDatabase; photos: PhotoFiles }) => Promise<T>): Promise<T> => {
     let result: { of: T } | null = null;
@@ -165,6 +183,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       version,
       age,
       storageKind: persona ? "demo_memory" : deviceBackend.kind,
+      opensForAnyone,
       async create(nextProfile, nextPreferences) {
         const next = await VaultStore.open(await deviceBackend.create(), deps);
         await begin(next, nextProfile, nextPreferences);
@@ -253,7 +272,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setPreferencesState(next);
       },
     }),
-    [status, blocked, persona, child, profile, preferences, version, age, adopt, bringBack, lock, settle],
+    [status, blocked, persona, child, profile, preferences, opensForAnyone, version, age, adopt, bringBack, lock, settle],
   );
   const storeValue = useMemo(() => ({ open, changed }), [open, changed]);
 
