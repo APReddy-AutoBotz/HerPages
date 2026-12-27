@@ -1,7 +1,8 @@
-// What two pictures of a phone's screen have in common. The phone journeys use it for one question: is the picture
-// that a phone keeps of an app, for its list of open apps, a picture of what she had on the screen? It is plain
-// arithmetic on how light each part of a picture is. No test code is in the app.
-import { inflateSync } from "node:zlib";
+// What two pictures of a phone's screen have in common. The phone journeys use it for two questions: is the picture
+// that a phone keeps of an app, for its list of open apps, a picture of what she had on the screen? And is the photo
+// on her Page the photo she chose? It is plain arithmetic on how light each part of a picture is. No test code is in
+// the app.
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 /** The pixels of a screenshot: a PNG with 8 bits for each colour, with or without transparency, and not interlaced. */
 export function pixelsOfPng(png) {
@@ -28,6 +29,39 @@ export function pixelsOfPng(png) {
     }
   }
   return { width, height, channels, pixels };
+}
+
+/** A picture as a PNG with 8 bits for each of red, green and blue: what pixelsOfPng reads back. */
+export function pngOf({ width, height, channels, pixels }) {
+  const row = width * 3 + 1, rows = Buffer.alloc(row * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      for (let colour = 0; colour < 3; colour++) rows[y * row + 1 + x * 3 + colour] = pixels[(y * width + x) * channels + colour];
+    }
+  }
+  const part = (type, body) => {
+    const named = Buffer.concat([Buffer.from(type, "latin1"), body]), ends = Buffer.alloc(8);
+    ends.writeUInt32BE(body.length, 0);
+    ends.writeUInt32BE(crc32(named), 4);
+    return Buffer.concat([ends.subarray(0, 4), named, ends.subarray(4)]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), part("IHDR", head), part("IDAT", deflateSync(rows)), part("IEND", Buffer.alloc(0))]);
+}
+
+/**
+ * A picture of square grey fields, each as light as a list says, row by row from the top left. A phone can make it
+ * smaller, pack it as a JPEG and draw it again, and every field is still where it was and as light as it was.
+ */
+export function fields(lights, columns, side) {
+  const width = columns * side, height = (lights.length / columns) * side, pixels = Buffer.alloc(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) pixels.fill(lights[Math.floor(y / side) * columns + Math.floor(x / side)], (y * width + x) * 3, (y * width + x) * 3 + 3);
+  }
+  return { width, height, channels: 3, pixels };
 }
 
 /**

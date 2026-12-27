@@ -853,7 +853,7 @@ function plainAndSmall(picture, as) {
 function whatThePhoneKept(hers, began, herWords) {
   const folder = simctl("get_app_container", PHONE, APP, "data").trim(), phone = folder.split("/Containers/")[0], wrong = [];
   const under = (directory) => { try { return [...filesIn(directory)]; } catch { return []; } };
-  const all = [...under(join(folder, "Library")), ...under(join(phone, "Library/Caches/Snapshots")), ...under(join(phone, "Library/SplashBoard"))];
+  const all = [...new Set([...under(join(folder, "Library")), ...under(join(phone, "Library/Caches/Snapshots")), ...under(join(phone, "Library/SplashBoard"))])];
   const files = all.filter((path) => /\.(ktx|atx|png|jpe?g|heic|tiff?)$/i.test(path)).map((path) => ({ path, ...statSync(path) })).sort((a, b) => b.mtimeMs - a.mtimeMs);
   console.log(`What the phone kept as pictures, newest first (${files.length} of ${all.length} files; the sitting in which she left for the home screen, with her Page on the screen, began ${Math.round((Date.now() - began) / 1000)} s ago):\n${files.slice(0, 30).map(({ path, size, mtimeMs }) => `  ${Math.round((Date.now() - mtimeMs) / 1000)} s ago, ${size} bytes: ${path.replace(phone, "")}`).join("\n")}`);
   const said = (error) => String(error.stderr || error.message).trim().slice(0, 300);
@@ -940,18 +940,16 @@ try {
       tap("Back"), see(/^1 leaf.*/), picture("today"),
     ]);
     for (const name of ["welcome", "telugu", "telugu-help", "page", "page-again", "today"]) show(name);
-    // Only looked at and said for now: nothing here can fail the run. Once the app hides her Page from the list of
-    // open apps, every sentence below fails it.
-    try {
-      const wrong = whatThePhoneKept(join(OUT, "page.png"), began, ["Night train", CANARY]);
-      // Whatever hides her Page as she leaves has to be gone when she is back.
+    // Somebody else has the phone now, and it is not locked. They do not open HerPages: they open the list of open
+    // apps. What the phone kept of the app for that list must be nothing of hers, and the Mac's reader has to find
+    // her words in the picture of her own screen, or finding none in a kept picture would say nothing.
+    for (const sentence of whatThePhoneKept(join(OUT, "page.png"), began, ["Night train", CANARY])) later(() => assert.fail(sentence));
+    // Whatever hides her Page as she leaves has to be gone when she is back.
+    later(() => {
       const again = sameScreens("page", "page-again");
       console.log(`Back from the home screen, the screen is the Page she left by ${again.toFixed(2)}.`);
-      if (!(again >= BACK_AS_IT_WAS)) wrong.push(`Back from the home screen, the screen is not the Page she left (by ${again.toFixed(2)}, and less than ${BACK_AS_IT_WAS} is another screen)`);
-      console.log(wrong.length ? `What the check of the pictures the phone kept finds, which will fail the run once the app hides her Page there:\n${wrong.map((sentence) => `  ${sentence}`).join("\n")}` : "The check of the pictures the phone kept finds nothing wrong.");
-    } catch (error) {
-      console.log(`The look at what the phone kept did not work: ${error?.stack ?? error}`);
-    }
+      assert.ok(again >= BACK_AS_IT_WAS, `Back from the home screen, the screen is not the Page she left (by ${again.toFixed(2)}, and less than ${BACK_AS_IT_WAS} is another screen)`);
+    });
     // The notebook is open and her Page is in it. None of it may be readable in the app's files.
     nothingReadable([CANARY, "Night train"]);
   });

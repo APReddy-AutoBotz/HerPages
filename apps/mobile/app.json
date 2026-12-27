@@ -122,7 +122,8 @@
       ],
       "./plugins/no-device-transfer.js",
       "./plugins/code-scanner.js",
-      "./plugins/nothing-kept-from-the-network.js"
+      "./plugins/nothing-kept-from-the-network.js",
+      "./plugins/nothing-of-hers-in-the-list-of-open-apps.js"
     ],
     "icon": "./assets/icon.png"
   }
