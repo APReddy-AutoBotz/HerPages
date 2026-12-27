@@ -116,9 +116,13 @@ class EncryptedDeviceBackend implements VaultBackend {
     }
   }
 
+  /** A phone with no code, pattern, fingerprint or face set up asks nobody anything. */
+  async opensForAnyone(): Promise<boolean> {
+    return (await LocalAuthentication.getEnrolledLevelAsync()) === LocalAuthentication.SecurityLevel.NONE;
+  }
+
   async unlock(prompt: string): Promise<VaultDatabase | null> {
-    const enrolled = await LocalAuthentication.getEnrolledLevelAsync();
-    if (enrolled !== LocalAuthentication.SecurityLevel.NONE) {
+    if (!(await this.opensForAnyone())) {
       const result = await LocalAuthentication.authenticateAsync({ promptMessage: prompt });
       if (!result.success) return null;
     }

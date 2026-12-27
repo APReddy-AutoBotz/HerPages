@@ -9,6 +9,11 @@ export interface VaultBackend {
   kind: "encrypted_device" | "demo_memory";
   presence(): Promise<VaultPresence>;
   create(): Promise<VaultDatabase>;
+  /**
+   * True when nothing but a press stands between whoever holds this phone and these Pages: the phone has no screen
+   * lock, so `unlock` has nobody to ask. The screens say so then, and never call the Pages locked.
+   */
+  opensForAnyone(): Promise<boolean>;
   /** Resolves null when the person cancels or fails the device check. */
   unlock(prompt: string): Promise<VaultDatabase | null>;
   /** Opens without asking who is there. Only for a child's Pages, from the open notebook of the adult who keeps them. */

@@ -133,6 +133,7 @@ Everything that needs an account is still in English, because the exact words sh
 | setup.storage.2.title | What this can't protect | ఇది కాపాడలేనిది |
 | setup.storage.2.body | Someone using your unlocked phone can read what you can read. | తెరిచి ఉన్న మీ ఫోన్‌ను వాడేవారు, మీరు చదవగలిగేవన్నీ చదవగలరు. |
 | setup.storageDemo | You are using the browser demo, which keeps nothing. The phone app is where private Pages live. | మీరు బ్రౌజర్ డెమోను వాడుతున్నారు. ఇది ఏదీ దాచుకోదు. వ్యక్తిగత పేజీలు ఫోన్ యాప్‌లో ఉంటాయి. |
+| setup.noPhoneLock | This phone has no screen lock, so anyone who picks it up can open your Pages. If other people can reach this phone, set a screen lock in its settings first. | ఈ ఫోన్‌కు స్క్రీన్ లాక్ లేదు. కాబట్టి దీన్ని చేతిలోకి తీసుకున్న ఎవరైనా మీ పేజీలను తెరవగలరు. ఈ ఫోన్ ఇతరులకు అందుబాటులో ఉంటే, ముందుగా ఫోన్ సెట్టింగ్‌లలో స్క్రీన్ లాక్ పెట్టుకోండి. |
 | setup.aboutTitle | A little about you | మీ గురించి కొంచెం |
 | setup.name | What should we call you? | మిమ్మల్ని ఏమని పిలవాలి? |
 | setup.nameHint | Any name. It stays on this device. | ఏ పేరైనా సరే. అది ఈ పరికరంలోనే ఉంటుంది. |
@@ -158,6 +159,9 @@ Everything that needs an account is still in English, because the exact words sh
 | unlock.action | Unlock | తెరవండి |
 | unlock.prompt | Unlock your Pages | మీ పేజీలను తెరవండి |
 | unlock.failed | Still locked. Try again when you're ready. | ఇంకా తాళం వేసే ఉంది. మీకు వీలైనప్పుడు మళ్లీ ప్రయత్నించండి. |
+| unlock.closedTitle | Your Pages are closed | మీ పేజీలు మూసి ఉన్నాయి |
+| unlock.open | Open my Pages | నా పేజీలను తెరవండి |
+| unlock.noPhoneLock | This phone has no screen lock, so anyone holding it can open them. You can set one in the phone's settings. | ఈ ఫోన్‌కు స్క్రీన్ లాక్ లేదు. కాబట్టి ఇది ఎవరి చేతిలో ఉంటే వారు వీటిని తెరవగలరు. ఫోన్ సెట్టింగ్‌లలో స్క్రీన్ లాక్ పెట్టుకోవచ్చు. |
 
 ## blocked
 
@@ -569,6 +573,7 @@ Everything that needs an account is still in English, because the exact words sh
 | you.routines | Routines | అలవాట్లు |
 | you.privacy | Privacy and storage | గోప్యత, నిల్వ |
 | you.lock | Lock my Pages | నా పేజీలకు తాళం వేయండి |
+| you.close | Close my Pages | నా పేజీలను మూసివేయండి |
 | you.leaveSample | Leave sample data | నమూనా నుంచి బయటకు రండి |
 | you.noName | No name added | పేరు చేర్చలేదు |
 | you.context | You are viewing | మీరు చూస్తున్నది |
@@ -701,6 +706,9 @@ Everything that needs an account is still in English, because the exact words sh
 |---|---|---|
 | privacy.title | Privacy and storage | గోప్యత, నిల్వ |
 | privacy.where | Where things are | ఏది ఎక్కడ ఉంది |
+| privacy.opens | How they open | ఇవి ఎలా తెరుచుకుంటాయి |
+| privacy.opensWithPhoneLock | With this phone's own screen lock: your face, your fingerprint or your code. HerPages has no password of its own and can't open them for you. | ఈ ఫోన్ సొంత స్క్రీన్ లాక్‌తో: మీ ముఖం, మీ వేలిముద్ర లేదా మీ కోడ్. HerPagesకు సొంత పాస్‌వర్డ్ లేదు. మీ కోసం వీటిని తెరవడం దానికి సాధ్యం కాదు. |
+| privacy.opensForAnyone | With one press. This phone has no screen lock, so anyone holding it can open your Pages. Set a screen lock in the phone's settings to change that. | ఒక్కసారి నొక్కితే చాలు. ఈ ఫోన్‌కు స్క్రీన్ లాక్ లేదు. కాబట్టి ఇది ఎవరి చేతిలో ఉంటే వారు మీ పేజీలను తెరవగలరు. దీన్ని మార్చాలంటే ఫోన్ సెట్టింగ్‌లలో స్క్రీన్ లాక్ పెట్టుకోండి. |
 | privacy.device | ‹1› Pages are encrypted on this device | ‹1› పేజీలు ఈ పరికరంలో తాళం వేసి ఉన్నాయి |
 | privacy.demo | ‹1› Pages are in this browser tab's memory and will disappear | ‹1› పేజీలు ఈ బ్రౌజర్ ట్యాబ్ మెమరీలో ఉన్నాయి, తర్వాత చెరిగిపోతాయి |
 | privacy.copies | Encrypted copy | తాళం వేసిన ప్రతి |

@@ -18,6 +18,11 @@ class MemoryBackend implements VaultBackend {
     return this.db;
   }
 
+  /** The browser demo keeps nothing, so there is nothing for a lock to guard and nothing to warn about. */
+  async opensForAnyone(): Promise<boolean> {
+    return false;
+  }
+
   async unlock(): Promise<VaultDatabase | null> {
     return this.db;
   }

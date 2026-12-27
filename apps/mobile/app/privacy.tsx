@@ -9,12 +9,14 @@ import { useVault, useVaultData } from "@/vault/vault-provider";
 export default function Privacy() {
   const t = copy.privacy;
   const router = useRouter();
-  const { storageKind, destroy, persona, child, leaveSample, accountAllowed } = useVault();
+  const { storageKind, opensForAnyone, destroy, persona, child, leaveSample, accountAllowed } = useVault();
   const count = useVaultData((store) => store.countPages(), "count");
   const [asking, setAsking] = useState(false);
   if (count === undefined) return <Screen back title={t.title}><Loading /></Screen>;
   const facts = [
     [t.where, storageKind === "encrypted_device" ? t.device(count) : t.demo(count)],
+    // Only where Pages are kept: the browser demo and the samples have nothing that a lock would guard.
+    ...(storageKind === "encrypted_device" ? [[t.opens, opensForAnyone ? t.opensForAnyone : t.opensWithPhoneLock] as const] : []),
     ...(child ? [[copy.family.whoReads, copy.family.whoReadsBody] as const] : []),
     [t.backup, child ? copy.family.backupHere : accountAllowed ? t.backupChoice : t.backupOff],
     [t.sharing, child ? copy.family.noSharing : accountAllowed ? t.sharingChoice : t.sharingOff],
