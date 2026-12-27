@@ -28,6 +28,7 @@
 - On a phone without a screen lock the app no longer calls her Pages locked. It says that they are closed and that anyone holding the phone can open them, at set-up, on the closed notebook and under Privacy and storage, which now says on every phone how the Pages open.
 - The phone is asked for its own check every time her Pages are opened. They open without one only when the phone itself says that no screen lock is set up. Any other answer, a fault of the phone included, leaves them locked.
 - The app that talks to a service is now tried on an Android emulator and in Apple's iPhone simulator, with the real API and a database on the same computer (stage 16). On the iPhone that includes opening her backup on a new phone with the written words. No real phone of either kind yet.
+- Both phone tests now also try somebody else: a face that Apple's iPhone simulator does not know, and a wrong code on the Android emulator. Her Pages have to stay locked, and the lock screen has to say so. Nothing in the app changed.
 
 ## 1.0 documentation baseline — 2026-09-16
 

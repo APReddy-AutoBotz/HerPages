@@ -64,10 +64,13 @@ const PULL = { swipe: { start: "50%,40%", end: "50%,25%", duration: 500 } };
  * face twice a second for as long as a sitting lasts, and whenever the phone asks, it sees her within half a second.
  * The rest of the time nobody is asking and nothing happens. (A program started on the Mac for every showing took
  * between three and forty seconds to start on a busy computer: the phone waited, and the showings piled up.)
+ *
+ * The simulator can also be shown a face that it does not know, in the same way: then whenever the phone asks, it
+ * sees within half a second that this is not her.
  */
 const notify = (...args) => simctl("spawn", PHONE, "notifyutil", ...args);
 const enrolFace = () => { notify("-s", "com.apple.BiometricKit.enrollmentChanged", "1"); notify("-p", "com.apple.BiometricKit.enrollmentChanged"); };
-const HER_FACE = "com.apple.BiometricKit_Sim.pearl.match";
+const HER_FACE = "com.apple.BiometricKit_Sim.pearl.match", ANOTHER_FACE = "com.apple.BiometricKit_Sim.pearl.nomatch";
 const seenIn = (name) => join(OUT, `face-${name}.log`), notShownIn = (name) => join(OUT, `face-${name}-errors.log`);
 function showAFace(name, face) {
   const seen = seenIn(name), notShown = notShownIn(name);
@@ -86,7 +89,14 @@ function showAFace(name, face) {
   return () => {
     try { process.kill(-looking.pid); } catch { /* it has ended by itself */ }
     // The program inside the phone belongs to the phone and outlives the one that started it.
-    try { execFileSync("pkill", ["-f", `notifyutil -z 500 -p ${face}`], { stdio: "ignore" }); } catch { /* nothing of it is left */ }
+    const shown = `notifyutil -z 500 -p ${face}`, left = () => { try { execFileSync("pgrep", ["-f", shown], { stdio: "ignore" }); return true; } catch { return false; } };
+    try { execFileSync("pkill", ["-f", shown], { stdio: "ignore" }); } catch { /* nothing of it is left */ }
+    // A face that stays in front of the phone would answer the next sitting's question. So this looks until it is gone.
+    for (let tries = 0; left() && tries < 20; tries += 1) {
+      if (tries === 10) try { execFileSync("pkill", ["-9", "-f", shown], { stdio: "ignore" }); } catch { /* it went by itself */ }
+      execFileSync("/bin/sleep", ["0.3"]);
+    }
+    if (left()) console.log(`A program that shows a face to the phone could not be ended after the sitting ${name}. The next question of the phone may be answered by it.`);
   };
 }
 const times = (count) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`);
@@ -146,14 +156,18 @@ const HOW_THE_MAC_IS_NOTED = "its load over the last minute, five minutes and qu
  * ten seconds for a press instead of under one, the sheet for her face comes after the phone has given up waiting
  * for it, and reading the screen takes longer than a flow waits. Nobody uses a phone while it is still starting.
  *
- * So before the app is put on the phone and before every sitting the journey waits until the Mac has time to spare:
- * at least half of its processors' time free in each of three seconds running, by the Mac's own count. It waits a
- * quarter of an hour at most the first time and two minutes at most each time after, twenty minutes in all, says how
- * long it waited and goes on either way: a Mac that never comes to rest is still tested, and the sittings say what
- * it did. (The three limits can be set from outside, in seconds, so that the stand-in for a Mac can try them without
- * waiting for them.)
+ * So before the app is put on the phone and before every sitting the journey waits until the Mac has time to spare,
+ * by the Mac's own count of its processors' time that is free in each of three seconds running. The first time that
+ * is at least half, and the journey waits a quarter of an hour at most for it: this is the wait for a Mac that has
+ * just been switched on, which reads 0 % for minutes. Before every sitting after that it is three tenths, for two
+ * minutes at most. Between two sittings the Mac can read 0 % again for a minute (run 52074368185), and that is what
+ * this wait is for. At one half, though, two such waits ran to their two minutes with the Mac at 31 to 38 % free,
+ * and both sittings then went as they should (run 52071213629): a Mac at rest reads 51 to 77 %, so one half is
+ * near what it reads when nothing is wrong. Twenty minutes in all. The journey says how long it waited and goes on
+ * either way: a Mac that never comes to rest is still tested, and the sittings say what it did. (The three limits
+ * can be set from outside, in seconds, so that the stand-in for a Mac can try them without waiting for them.)
  */
-const SPARE = 50, PROCESSORS = cpus().length;
+const SPARE_AT_FIRST = 50, SPARE_LATER = 30, PROCESSORS = cpus().length;
 const [WAIT_AT_FIRST_S, WAIT_LATER_S, WAIT_IN_ALL_S] = (process.env.WAITS_FOR_THE_MAC ?? "900,120,1200").split(",").map(Number);
 let waitedForTheMac = 0, askedTheMacBefore = false;
 /**
@@ -176,9 +190,10 @@ function timeToSpare() {
 }
 function untilTheMacHasTimeToSpare(before) {
   const began = Date.now(), most = Math.max(0, Math.min(askedTheMacBefore ? WAIT_LATER_S : WAIT_AT_FIRST_S, WAIT_IN_ALL_S - waitedForTheMac));
+  const spare = askedTheMacBefore ? SPARE_LATER : SPARE_AT_FIRST, share = askedTheMacBefore ? "three tenths" : "half";
   askedTheMacBefore = true;
-  const said = (count) => (count ? `${count.free.map((share) => Math.round(share)).join(", ")} % of its processors' time free in three seconds running (${count.about})` : "no answer within a minute and a half");
-  const enough = (count) => count !== null && count.free.every((share) => share >= SPARE);
+  const said = (count) => (count ? `${count.free.map((free) => Math.round(free)).join(", ")} % of its processors' time free in three seconds running (${count.about})` : "no answer within a minute and a half");
+  const enough = (count) => count !== null && count.free.every((free) => free >= spare);
   let first, last, asked = 0;
   try {
     do {
@@ -197,7 +212,7 @@ function untilTheMacHasTimeToSpare(before) {
   const seconds = Math.round((Date.now() - began) / 1000);
   waitedForTheMac += seconds;
   console.log(enough(last)
-    ? `Before ${before} the Mac was busy with itself, and the journey waited ${seconds} s until at least half of the time of its ${PROCESSORS} processors was free in three seconds running. At first: ${said(first)}. At last: ${said(last)}.`
+    ? `Before ${before} the Mac was busy with itself, and the journey waited ${seconds} s until at least ${share} of the time of its ${PROCESSORS} processors was free in three seconds running. At first: ${said(first)}. At last: ${said(last)}.`
     : `Before ${before} the Mac was busy with itself and still was after ${seconds} s${most === 0 ? `; the ${Math.round(WAIT_IN_ALL_S / 60)} minutes that the journey waits in all are used up` : ""}. At first: ${said(first)}. At last: ${said(last)}. The journey goes on all the same.`);
 }
 const clock = (seconds) => new Date((((seconds % DAY) + DAY) % DAY) * 1000).toISOString().slice(11, 19);
@@ -254,8 +269,23 @@ function notesIn(said) {
 }
 /** The phone also notes the question that is put to its notes, with the very words that are looked for. */
 const OWN_QUESTION = /^\S+ \S+ \w+\s+log\[/;
-/** The steps of an answer: the app asks, the phone's sheet comes up, the phone looks, sees her or not, and the app is told. */
-const STEPS_OF_AN_ANSWER = /Interactive\] evaluatePolicy:|showing UI:|Did show UI|showUI result|glyph did appear|will start matching|has matched by|has failed|evaluatePolicy on LAContext|UI dismissed with error|finishing with error|Unable to create XPC listener|No connection endpoint for request/;
+/**
+ * The steps of an answer: the app asks, the phone's sheet comes up, the phone looks, sees her or not, and the app is
+ * told. For a face the phone does not know, also what its sheet then shows and what is pressed on it.
+ */
+const STEPS_OF_AN_ANSWER = /Interactive\] evaluatePolicy:|showing UI:|Did show UI|showUI result|glyph did appear|MechanismPearl|will start matching|has matched by|has failed|evaluatePolicy on LAContext|UI dismissed with error|finishing with error|Unable to create XPC listener|No connection endpoint for request|BiometryNoMatch|FaceIdAlertViewController|UI event/;
+/**
+ * The phone's own note that the face in front of it is not one it knows. The simulator of iOS 26.5 wrote it, in the
+ * first run with another face (52074368185), a sixth of a second after it had begun to look:
+ * `MechanismPearl[22](run)(par:24) has received no-match from <BKMatchPearlOperation: 0x1050d6300> (lockout state:1)`,
+ * and again every half second for as long as the other face stayed in front of it.
+ */
+const FOUND_UNKNOWN = "has received no-match from";
+/**
+ * The app's question who is holding the phone, as the phone's service notes it when the question arrives. What the
+ * app asks without a sheet, such as whether a face is set up at all, is noted otherwise and is not counted.
+ */
+const THE_APP_ASKS = /Server,Interactive\] evaluatePolicy:/;
 /**
  * The phone's own word that its sheet for the question did not come up. Seen twice, in two forms. Once the service
  * that asks who is there had been started by her press a third of a second before, wrote as a fault that it could not
@@ -267,29 +297,41 @@ const STEPS_OF_AN_ANSWER = /Interactive\] evaluatePolicy:|showing UI:|Did show U
  * known.
  */
 const NO_SHEET = /^\S+ \S+ [FE]\s+(coreauthd|LocalAuthenticationUIService)\[.*(Unable to create XPC listener|No connection endpoint for request|showUI result: Error [^"]*"UI activation timed out)/;
-/** A long list of notes made short: what is said over and over is said once, with how often and until when. */
-function inShort(lines, most) {
+/**
+ * A long list of notes made short, in the order in which they were written: what is said over and over is said once,
+ * where it is said first, with how often and until when. `often` is how many times the same may be said in full.
+ */
+function inShort(lines, most, long = 320, often = 20) {
   const kindOf = (line) => line.slice(23).replace(/\[\d+:[0-9a-f]+\]/i, "").replace(/0x[0-9a-f]+|\d+/gi, "#");
   const kinds = new Map();
   for (const line of lines) {
     const kind = kindOf(line), known = kinds.get(kind);
     if (known) Object.assign(known, { times: known.times + 1, last: line.slice(11, 23) });
-    else kinds.set(kind, { times: 1, first: line, last: line.slice(11, 23) });
+    else kinds.set(kind, { times: 1, last: line.slice(11, 23), said: false });
   }
-  const once = lines.filter((line) => kinds.get(kindOf(line)).times <= 20);
-  return [
-    ...once.slice(0, most).map((line) => line.slice(0, 320)),
-    ...(once.length > most ? [`(${once.length - most} more lines are in the file)`] : []),
-    ...[...kinds.values()].filter(({ times }) => times > 20).map(({ times, first, last }) => `(${times} times, until ${last}) ${first.slice(0, 280)}`),
-  ];
+  const short = [];
+  let inFull = 0;
+  for (const line of lines) {
+    const kind = kinds.get(kindOf(line));
+    if (kind.times <= often) {
+      if (inFull++ < most) short.push(line.slice(0, long));
+    } else if (!kind.said) {
+      kind.said = true;
+      short.push(`(${kind.times} times, until ${kind.last}) ${line.slice(0, Math.min(long, 280))}`);
+    }
+  }
+  return inFull > most ? [...short, `(${inFull - most} more lines are in the file)`] : short;
 }
 /**
  * The phone's own notes about asking who is holding it. After a good sitting, the steps of the answer and how long the
  * phone looked before it saw her. After one that failed, and whenever it is asked for, everything from three seconds
- * before she pressed "Unlock" to so many seconds after, and the rest in short. `noSheet` is the phone's own note that
- * it could not put up its sheet, if it wrote one and never began to look.
+ * before she pressed "Unlock" to so many seconds after, and the rest in short; that longer account is also given
+ * back as `inFull`, for a sitting that turns out not to count only after its notes were read. `noSheet` is the phone's
+ * own note that it could not put up its sheet, if it wrote one and never began to look. `unknown` is how often the
+ * phone noted that it does not know the face, `toldYes` whether the app was given a yes, and `asks` how often the app
+ * put its question to the phone.
  */
-function whatThePhoneSaidAboutTheFace(name, since, asked, { inFull = false, after = 30 } = {}) {
+function whatThePhoneSaidAboutTheFace(name, since, asked, { inFull = false, after = 30, hers = true } = {}) {
   const minutes = Math.ceil((Date.now() - since) / 60_000) + 1, kept = `face-phone-${name}.log`;
   const read = (predicate) => execFileSync("xcrun", ["simctl", "spawn", PHONE, "log", "show", "--last", `${minutes}m`, "--info", "--style", "compact", "--predicate", predicate],
     { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] });
@@ -299,7 +341,7 @@ function whatThePhoneSaidAboutTheFace(name, since, asked, { inFull = false, afte
   } catch (error) {
     // Rather a little than nothing: the three programs that ask and answer, by name.
     narrowed = `(The wider question was refused: ${String(error.stderr || error).trim().slice(0, 300)})\n`;
-    try { said = read(FACE_NOTES.slice(0, 3).join(" OR ")); } catch (again) { return { noSheet: null, said: `${narrowed}The phone's notes about asking for her face could not be read: ${String(again.stderr || again).trim().slice(0, 300)}` }; }
+    try { said = read(FACE_NOTES.slice(0, 3).join(" OR ")); } catch (again) { return { ...NOTHING_READ, said: `${narrowed}The phone's notes about asking ${hers ? "for her face" : "who is holding it"} could not be read: ${String(again.stderr || again).trim().slice(0, 300)}` }; }
   }
   const lines = notesIn(said).filter((line) => when(line) >= since - 2000 && !OWN_QUESTION.test(line));
   writeFileSync(join(OUT, kept), `${lines.join("\n")}\n`);
@@ -310,30 +352,75 @@ function whatThePhoneSaidAboutTheFace(name, since, asked, { inFull = false, afte
   const told = near.find((line) => line.includes("evaluatePolicy on LAContext") && when(line) >= when(looked ?? line));
   // A refusal comes with the phone's reason in words, such as "Authentication canceled."
   const refused = told?.match(/returned Error .*?Code=-?\d+ "([^"]+?)\.?"/)?.[1];
+  // Anything but an error is a yes: the phone gives the app what it has found out about whoever is there.
+  const toldYes = Boolean(told) && !told.includes(" returned Error ");
   const noSheet = looked ? null : near.find((line) => NO_SHEET.test(line)) ?? null;
-  const report = [
-    `${narrowed}The phone's notes about asking for her face (${lines.length} lines, all of them in ${kept}).`,
-    asked === null ? "Maestro's notes do not say when she pressed Unlock." : `She pressed Unlock at ${clock(asked)}.`,
-    looked ? `The phone began to look for her face at ${looked.slice(11, 23)} and ${saw ? `saw it ${((when(saw) - when(looked)) / 1000).toFixed(1)} s later` : `did not see it in the ${after} seconds after she pressed`}.` : "The notes do not say that the phone began to look for her face.",
+  const unknown = looked ? near.filter((line) => line.includes(FOUND_UNKNOWN) && when(line) >= when(looked)) : [];
+  const asks = near.filter((line) => THE_APP_ASKS.test(line)).length;
+  const head = [
+    `${narrowed}The phone's notes about asking ${hers ? "for her face" : "who is holding it"} (${lines.length} lines, all of them in ${kept}).`,
+    asked === null ? `Maestro's notes do not say when ${hers ? "she pressed Unlock" : "Unlock was pressed"}.` : `${hers ? "She pressed Unlock" : "Unlock was pressed"} at ${clock(asked)}.`,
+    `The app put its question to the phone ${times(asks)}.`,
+    looked
+      ? `The phone began to look for ${hers ? "her face" : "a face"} at ${looked.slice(11, 23)} and ${saw ? `saw ${hers ? "it" : "one it knows"} ${((when(saw) - when(looked)) / 1000).toFixed(1)} s later` : `did not see ${hers ? "it" : "one it knows"} in the ${after} seconds after ${hers ? "she pressed" : "the press"}`}.`
+      : `The notes do not say that the phone began to look for ${hers ? "her" : "a"} face.`,
+    ...(unknown.length ? [`The phone noted ${times(unknown.length)} that it does not know the face, first ${((when(unknown[0]) - when(looked)) / 1000).toFixed(1)} s after it began to look and last at ${unknown.at(-1).slice(11, 23)}.`] : []),
     ...(noSheet ? [`The phone itself wrote that it could not put up its sheet for the question, so nobody was asked: ${noSheet.slice(11, 300)}`] : []),
-    told ? `The app was told at ${told.slice(11, 23)}${refused ? `, and the answer was a refusal: "${refused}"` : ""}.` : "The notes do not say that the app was told.",
-    ...(inFull ? [
-      `From three seconds before she pressed Unlock to ${after} seconds after:`, ...(near.length ? near.slice(0, 400).map((line) => line.slice(0, 320)) : ["Nothing."]),
-      ...(near.length > 400 ? [`(${near.length - 400} more lines)`] : []),
-      "The rest of the sitting, in short:", ...(rest.length ? inShort(rest, 120) : ["Nothing."]),
-    ] : ["The steps of the answer:", ...near.filter((line) => STEPS_OF_AN_ANSWER.test(line)).slice(0, 40).map((line) => line.slice(0, 260))]),
+    told ? `The app was told at ${told.slice(11, 23)}${refused ? `, and the answer was a refusal: "${refused}"` : toldYes ? ", and the answer was a yes" : ", and the answer was an error"}.` : "The notes do not say that the app was told.",
   ];
-  return { noSheet, said: report.join("\n") };
+  const whole = [
+    `From three seconds before ${hers ? "she pressed Unlock" : "the press on Unlock"} to ${after} seconds after:`, ...(near.length ? inShort(near, 300) : ["Nothing."]),
+    "The rest of the sitting, in short:", ...(rest.length ? inShort(rest, 120) : ["Nothing."]),
+  ];
+  // What the phone notes twice a second while another face stays in front of it is said once, with how often.
+  const steps = ["The steps of the answer:", ...inShort(near.filter((line) => STEPS_OF_AN_ANSWER.test(line)), 60, 260, 3)];
+  return { noSheet, looked: Boolean(looked), saw: Boolean(saw), unknown: unknown.length, toldYes, asks, said: [...head, ...(inFull ? whole : steps)].join("\n"), inFull: whole.join("\n") };
 }
+/** What is known about the phone's question when its notes could not be read: nothing. */
+const NOTHING_READ = { noSheet: null, looked: null, saw: null, unknown: null, toldYes: null, asks: null, inFull: "" };
 /** Everything this test can say about the phone's question for her face in a sitting. Said after every run, also a good one. */
 function aboutTheFace(name, since, { whose = "her", ...how } = {}) {
   try {
-    const phone = whatThePhoneSaidAboutTheFace(name, since, whenSheWasAsked(name), how);
-    return { noSheet: phone.noSheet, said: `${howTheFaceWasShown(name, whose)}\n${phone.said}` };
+    const phone = whatThePhoneSaidAboutTheFace(name, since, whenSheWasAsked(name), { ...how, hers: whose === "her" });
+    return { ...phone, said: `${howTheFaceWasShown(name, whose)}\n${phone.said}` };
   } catch (error) {
-    return { noSheet: null, said: `What happened around her face could not be put together: ${String(error?.stack ?? error).slice(0, 600)}` };
+    return { ...NOTHING_READ, said: `What happened around her face could not be put together: ${String(error?.stack ?? error).slice(0, 600)}` };
   }
 }
+/**
+ * The notebook is shut: the lock screen is what Maestro reads, and neither her name nor the name of her Page is
+ * anywhere on it. The lock screen has to be seen first, because a screen that Maestro cannot read shows no name either.
+ */
+const SHUT = [see("Your Pages are locked", 60), { assertNotVisible: "Hello, Asha" }, { assertNotVisible: { text: ".*Night train.*" } }];
+/**
+ * Waits so many seconds for something on the screen, and goes on when it has not come. Maestro marks such a wait as
+ * done or, when it ended without what it waited for, as a warning, and the journey reads which.
+ *
+ * Maestro counts a wait from the last press, pull or typed word, and not from the place where the wait stands in the
+ * flow: one that comes later after the last press than it is long is over at once (`adjustedToLatestInteraction` in
+ * its Orchestra.kt). Looking at the screen until it is still counts as such a press. So this looks at the screen for
+ * a second at most first, and the wait after it is as long as it says.
+ */
+const waitsFor = (text, seconds) => [{ waitForAnimationToEnd: { timeout: 1000 } }, { extendedWaitUntil: { visible: text, timeout: seconds * 1000, optional: true } }];
+/**
+ * What Apple's own sheet says when it does not know the face in front of the phone. Read in the first run with
+ * another face (52074368185): the sheet came up, the phone looked for a sixth of a second, and then its sheet said
+ * "Face Not Recognized" and "Try Again" over the buttons "Try Face ID Again" and "Cancel". It stays until somebody
+ * presses one of them: the app waits underneath it, and Maestro reads the sheet in place of the app, its words and
+ * its two buttons and nothing of the lock screen.
+ */
+const THE_PHONE_SAYS_NO = "Face Not Recognized";
+/**
+ * The button on that sheet with which somebody gives up. Nothing on the app's lock screen has that name, so a
+ * press on it cannot be a second press on "Unlock" when the sheet is not there.
+ */
+const CANCEL_ON_THE_PHONES_SHEET = "Cancel";
+/** What the lock screen says when the phone has refused. */
+const SAYS_STILL_LOCKED = "Still locked.*";
+/** Out to the home screen and back into the app, which is left as it is. Maestro is kept from answering questions of the phone on the way. */
+const AWAY_AND_BACK = [{ pressKey: "Home" }, { launchApp: { appId: APP, stopApp: false, permissions: {} } }];
+/** How Maestro ended a step of a sitting, by the line it printed about it: COMPLETED, WARNED, SKIPPED, FAILED, or nothing. */
+const howItEnded = (did, about) => did.split("\n").map((line) => line.trim()).find((line) => line.includes(about) && /(COMPLETED|WARNED|SKIPPED|FAILED)$/.test(line))?.match(/\w+$/)?.[0] ?? "no line about it";
 /** The first time, the phone asks whether the app may use the face at all. */
 const ALLOW = { runFlow: { when: { visible: "Allow|OK" }, commands: [{ tapOn: { text: "Allow|OK" } }] } };
 /** Asks the world outside the phone from inside a sitting and keeps the answer under a name, as she would read a code in her email. */
@@ -467,8 +554,8 @@ function howThePhoneTookHerTyping(name, since) {
 const begunAgain = [];
 /** A sitting begins again once at most, whatever the reason. */
 const hasBegunAgain = (name) => begunAgain.some((one) => one.name === name);
-const CANCELLED_PRESS = { key: "begunAgainAfterTheSimulatorCancelledTheFirstPress", why: "the simulator cancelled her first press before the app got it" };
-const NOBODY_ASKED = { key: "begunAgainAfterTheSimulatorCouldNotAskForHerFace", why: "the simulator could not put up its own sheet for her face, so nobody was asked" };
+const CANCELLED_PRESS = { key: "begunAgainAfterTheSimulatorCancelledTheFirstPress", why: "the simulator cancelled the first press of the sitting before the app got it" };
+const NOBODY_ASKED = { key: "begunAgainAfterTheSimulatorCouldNotAskWhoIsThere", why: "the simulator could not put up its own sheet for the question who is holding it, so nobody was asked" };
 
 /**
  * One sitting with the phone, as a single flow. Maestro starts its helper on the phone once for a flow, which takes
@@ -482,25 +569,32 @@ const NOBODY_ASKED = { key: "begunAgainAfterTheSimulatorCouldNotAskForHerFace", 
  * Here, one thing only begins a sitting again, once: the phone's own notes say that it cancelled her first press
  * before the app got it. Nothing has been pressed in the app then, so beginning again is the same sitting. A cancelled
  * press later in a sitting fails it, with the phone's notes, because the app is no longer as it was.
+ *
+ * `againWhenFailed: false` is for a sitting in which the notebook has to stay shut. There a flow that failed may have
+ * failed because the notebook was open, and nothing may begin it again. What a flow that ran to its end says about
+ * her first press is given back with what Maestro printed.
  */
-function sitting(name, steps) {
+function sitting(name, steps, { asItBegins, againWhenFailed = true } = {}) {
   const file = join(OUT, `${name}.yaml`);
   const commands = [{ launchApp: { appId: APP, clearState: false, stopApp: true } }, ...steps].flat();
   writeFileSync(file, `appId: ${APP}\n---\n${commands.map((command) => `- ${JSON.stringify(command)}`).join("\n")}\n`);
   for (;;) {
     untilTheMacHasTimeToSpare(`the sitting ${name}`);
+    // A face comes in front of the phone when the Mac is ready for the sitting, and not before.
+    asItBegins?.();
     const began = Date.now();
     console.log(`The Mac as the sitting ${name} begins: ${theMacAt(began) ?? "it has noted nothing about itself"}`);
     try {
-      execFileSync("maestro", ["--udid", PHONE, "test", "--debug-output", join(OUT, `maestro-${name}`), "--test-output-dir", join(OUT, `maestro-${name}`), "--flatten-debug-output", file], { cwd: OUT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
-      console.log(howThePhoneTookHerTouches(name, began).said);
-      return;
+      const did = execFileSync("maestro", ["--udid", PHONE, "test", "--debug-output", join(OUT, `maestro-${name}`), "--test-output-dir", join(OUT, `maestro-${name}`), "--flatten-debug-output", file], { cwd: OUT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+      const touches = howThePhoneTookHerTouches(name, began);
+      console.log(touches.said);
+      return { did, firstPressNeverArrived: touches.firstPressNeverArrived };
     } catch (error) {
       const touches = howThePhoneTookHerTouches(name, began, true);
       // Maestro says in its last lines why a flow failed. When it says nothing, how it ended is all there is.
       const ended = error.signal ? `Maestro was ended from outside (${error.signal}).` : `Maestro ended by itself, with ${error.status}.`;
       const told = `${String(error.stdout).split("\n").slice(-80).join("\n")}\n${error.stderr}\n${ended}\n${whereTheFingerWent(name)}\n${touches.said}`;
-      if (touches.firstPressNeverArrived && !hasBegunAgain(name)) {
+      if (againWhenFailed && touches.firstPressNeverArrived && !hasBegunAgain(name)) {
         const seen = `cancelled-${name}`;
         simctl("io", PHONE, "screenshot", join(OUT, `${seen}.png`));
         console.log(`BEGUN AGAIN ${name}: the phone cancelled her first press before the app got it, so nothing in the app was pressed and the sitting begins once more.\n${told}`);
@@ -519,28 +613,47 @@ function sitting(name, steps) {
   }
 }
 /**
- * A sitting in which the phone asks for her face. Her face is in front of the phone from before the app opens until
- * the sitting is over, and what the phone noted about its question is said after every run, also a good one.
+ * A sitting in which the phone asks who is holding it. Unless told otherwise, her face is in front of the phone from
+ * before the app opens until the sitting is over. What the phone noted about its question is said after every run,
+ * also a good one.
  *
  * The flow never presses "Unlock" a second time, so that a fault of the app cannot hide behind a second try. One
  * thing only begins such a sitting again, once: the sitting failed, the phone never began to look for a face, and the
  * phone's own service wrote that it could not put up its sheet for the question. Nobody was asked then, the notebook
  * is as locked as before, and beginning again is the same sitting. A refusal without that note fails the run.
+ *
+ * `shut` is for a sitting in which the notebook has to stay shut. A locked notebook stays shut also when the phone
+ * never asks, so such a sitting counts only if the phone, by its own notes, began to look for a face, noted that it
+ * does not know it, never saw one it knows, never gave the app a yes, and was asked by the app once and no more. A
+ * flow that failed there never begins again: it may have failed because the notebook was open, and a second try must
+ * not be able to hide that. A flow that ran to its end has seen the notebook shut at every step. If the phone's notes
+ * then say that nobody was asked at all, because its sheet did not come up or because it cancelled the one press on
+ * "Unlock", the sitting has shown nothing, and it begins again, once.
  */
-function sittingWithHerFace(name, steps) {
-  const lookAway = showAFace(name, HER_FACE);
+function sittingWithAFace(name, steps, { whose = "her", inFront = () => showAFace(name, HER_FACE), shut = false, after = 30 } = {}) {
+  let lookAway = () => {};
+  // The face comes anew for every try, so that every try is the whole sitting.
+  const asItBegins = () => { lookAway(); lookAway = inFront(); };
   try {
     for (;;) {
       const began = Date.now();
-      let failed = null;
-      try { sitting(name, steps); } catch (error) { failed = error; }
+      let failed = null, sat = null;
+      try { sat = sitting(name, steps, { asItBegins, againWhenFailed: !shut }); } catch (error) { failed = error; }
       // The pretended face is the one part of this test that the phone does not do by itself.
-      const face = aboutTheFace(name, began, { inFull: failed !== null });
+      const face = aboutTheFace(name, began, { whose, inFull: failed !== null, after });
       console.log(face.said);
-      if (!failed) return;
-      if (!face.noSheet || hasBegunAgain(name)) throw failed;
-      console.log(`BEGUN AGAIN ${name}: the phone could not put up its own sheet for the question, by its own notes, so nobody was asked. Nothing was opened, and the sitting begins once more.\n${failed.message}`);
-      begunAgain.push({ name, ...NOBODY_ASKED });
+      let nobodyAsked = !shut && face.noSheet ? NOBODY_ASKED : null;
+      const nothingShown = sat && shut ? whyAShutSittingShowsNothing(face) : null;
+      if (nothingShown) {
+        // The notes in full, which a sitting that counts does not need.
+        console.log(face.inFull);
+        failed = new Error(`${name}\n${nothingShown}`);
+        nobodyAsked = face.noSheet ? NOBODY_ASKED : face.looked === false && sat.firstPressNeverArrived ? CANCELLED_PRESS : null;
+      }
+      if (!failed) return sat.did;
+      if (!nobodyAsked || hasBegunAgain(name)) throw failed;
+      console.log(`BEGUN AGAIN ${name}: ${nobodyAsked === NOBODY_ASKED ? "the phone could not put up its own sheet for the question" : "the phone cancelled the press on \"Unlock\" before the app got it"}, by its own notes, so nobody was asked. Nothing was opened, and the sitting begins once more.\n${failed.message}`);
+      begunAgain.push({ name, ...nobodyAsked });
       // What Maestro and the phone noted about the sitting that did not count stays, under another name.
       const aside = join(OUT, `maestro-${name}-nobody-asked`);
       renameSync(join(OUT, `maestro-${name}`), aside);
@@ -548,13 +661,29 @@ function sittingWithHerFace(name, steps) {
         try { renameSync(join(OUT, kept), join(aside, as)); } catch { /* the phone's notes could not be read */ }
       }
       try {
-        renameSync(join(OUT, `failed-${name}.png`), join(OUT, `nobody-asked-${name}.png`));
+        // A flow that failed left a picture of the screen. One that ran to its end did not: the screen as it is now.
+        const seen = join(OUT, `nobody-asked-${name}.png`), left = join(OUT, `failed-${name}.png`);
+        if (existsSync(left)) renameSync(left, seen);
+        else simctl("io", PHONE, "screenshot", seen);
         show(`nobody-asked-${name}`);
       } catch { /* the picture is only for whoever reads this */ }
     }
   } finally {
     lookAway();
   }
+}
+/**
+ * Why a sitting in which the notebook had to stay shut, and did, shows nothing about a face the phone does not know.
+ * Null when it does: the phone looked, found the face unknown, and the app got no yes.
+ */
+function whyAShutSittingShowsNothing(face) {
+  if (face.looked === null) return "The phone's notes could not be read, so nothing says whether it looked for a face.";
+  if (face.saw) return "The phone saw a face it knows, and hers was never shown.";
+  if (face.toldYes) return "The phone gave the app a yes, and her face was never shown.";
+  if (!face.looked) return "The phone never began to look for a face, so this sitting has shown nothing about a face it does not know.";
+  if (!face.unknown) return "The phone began to look for a face, and its notes do not say that it found the face unknown. Without that note nothing says why the notebook stayed shut.";
+  if (face.asks !== 1) return `The app put its question to the phone ${times(face.asks)} in this sitting. It may ask once: nothing presses "Unlock" a second time, and the app does not ask by itself when it is brought back.`;
+  return null;
 }
 /**
  * The phone's own notes about the app in the last minutes: a fault in the app is written there, and so is every time
@@ -630,17 +759,17 @@ function whereTheFingerWent(name) {
   const reasons = lines.length ? [] : all.filter((line) => /launch|unable|exception|error|fail|timed? ?out/i.test(line));
   return ["Maestro's notes:", ...[...lines.slice(-60), ...reasons.slice(-30)].map((line) => line.slice(0, 280))].join("\n");
 }
-/** Every label a finger could find now, with its place. */
+/** Every label a finger could find now, with its place, and set in by how deep it lies in what Maestro read. */
 function whatIsOnTheScreen() {
   try {
     const said = run("maestro", "--udid", PHONE, "hierarchy");
     const labels = [];
-    const read = (node) => {
+    const read = (node, depth) => {
       const { text, accessibilityText, bounds } = node.attributes ?? {};
-      if (text || accessibilityText) labels.push(`${String(text || accessibilityText).replace(/\s+/g, " ").slice(0, 60)} ${bounds}`);
-      for (const child of node.children ?? []) read(child);
+      if (text || accessibilityText) labels.push(`${" ".repeat(Math.min(depth, 30))}${String(text || accessibilityText).replace(/\s+/g, " ").slice(0, 60)} ${bounds}`);
+      for (const child of node.children ?? []) read(child, depth + 1);
     };
-    read(JSON.parse(said.slice(said.indexOf("{"))));
+    read(JSON.parse(said.slice(said.indexOf("{"))), 0);
     return ["On the screen:", ...labels.slice(0, 80)].join("\n");
   } catch (error) {
     return `What is on the screen could not be read: ${String(error).slice(0, 300)}`;
@@ -727,9 +856,42 @@ try {
     nothingReadable([CANARY, "Night train"]);
   });
 
+  await step("stays locked when somebody else looks at the phone", () => {
+    // Somebody else has her phone. Their face is in front of it for the whole sitting, as hers is in the next one.
+    const did = sittingWithAFace("not-her", [
+      see("Your Pages are locked", 60), tap("Unlock"), { waitForAnimationToEnd: { timeout: 3000 } }, ALLOW,
+      // The phone looks, does not know the face, and says so on a sheet of its own that stays until it is answered.
+      // While it stands Maestro reads the sheet and not the app, so nothing of hers can be read there either way:
+      // what the app shows is looked at when the sheet is gone.
+      waitsFor(THE_PHONE_SAYS_NO, 60), { assertNotVisible: "Hello, Asha" }, { assertNotVisible: { text: ".*Night train.*" } }, picture("another-face"),
+      // Whoever it is gives up, with "Cancel" on the phone's sheet. (The short wait gives the look for it its full time.)
+      { waitForAnimationToEnd: { timeout: 1000 } }, { tapOn: { text: CANCEL_ON_THE_PHONES_SHEET, optional: true } }, { waitForAnimationToEnd: { timeout: 3000 } },
+      // A sheet that still stands was not reached by that press. Then they give up the other way: out of the app.
+      { runFlow: { when: { visible: THE_PHONE_SAYS_NO }, commands: AWAY_AND_BACK } },
+      // The app has its answer now. It says that her Pages are still locked, and they are.
+      waitsFor(SAYS_STILL_LOCKED, 20), SHUT, picture("still-locked"),
+      // Leaving the app and coming back opens nothing either, and the app does not ask the phone again by itself.
+      AWAY_AND_BACK, { waitForAnimationToEnd: { timeout: 2000 } }, SHUT, picture("came-back"),
+    ], { whose: "somebody else's", inFront: () => showAFace("not-her", ANOTHER_FACE), shut: true, after: 150 });
+    // What the phone offered on the way is in what Maestro did: a step that it could not do is marked there.
+    const steps = did.split("\n").map((line) => line.trim()).filter((line) => /(COMPLETED|WARNED|SKIPPED|FAILED)$/.test(line));
+    console.log(`What Maestro did in this sitting:\n${steps.map((line) => line.slice(0, 200)).join("\n")}`);
+    for (const name of ["another-face", "still-locked", "came-back"]) show(name);
+    const words = howItEnded(did, `(Optional) "${THE_PHONE_SAYS_NO}" is visible`), cancel = howItEnded(did, `Tap on (Optional) "${CANCEL_ON_THE_PHONES_SHEET}"`);
+    const left = howItEnded(did, `Run flow when "${THE_PHONE_SAYS_NO}" is visible`), still = howItEnded(did, `(Optional) "${SAYS_STILL_LOCKED}" is visible`);
+    // By its notes the phone found the face unknown, or the sitting would not have come this far. A person holding the phone has to be told.
+    assert.equal(words, "COMPLETED", `The phone found the face unknown, by its own notes, and Maestro did not read "${THE_PHONE_SAYS_NO}" on the screen within a minute (${words}).`);
+    console.log(left === "COMPLETED"
+      ? `${cancel === "COMPLETED" ? "\"Cancel\" was pressed on the phone's sheet, and the sheet stayed" : `Maestro did not find "Cancel" on the phone's sheet (${cancel})`}. Leaving the app for the home screen took the sheet away, and the app was brought back.`
+      : cancel === "COMPLETED" ? `"Cancel" was pressed on the phone's sheet, and the sheet went away.` : `Nothing was pressed on the phone's sheet (${cancel}), and it was gone all the same (${left}).`);
+    assert.equal(still, "COMPLETED", `After the phone had refused the face and its question was over, the lock screen did not say within twenty seconds that her Pages are still locked (${still}).`);
+    console.log("With the phone's question over, the lock screen said that her Pages are still locked. It was still the lock screen after the app had been left for the home screen and brought back.");
+    simctl("terminate", PHONE, APP);
+  });
+
   let words = "";
   await step("is locked the next day, opens for her face, signs in and turns on an encrypted backup", async () => {
-    sittingWithHerFace("next-day", [
+    sittingWithAFace("next-day", [
       see("Your Pages are locked", 60), picture("locked"), tap("Unlock"), picture("after-unlock"), { waitForAnimationToEnd: { timeout: 3000 } }, ALLOW,
       see("Hello, Asha", 60), tap("My Pages"), tap(/.*Night train.*/), see(new RegExp(`.*${CANARY}.*`)), tap("Back"),
       see(/.*Night train.*/), tap("You"), goOnATab(/^Account and backup.*/), write("Your email", EMAIL), go("Send me a code"), see(/If .* is right, a code is on its way\./),

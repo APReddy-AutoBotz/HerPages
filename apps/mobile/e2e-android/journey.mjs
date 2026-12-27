@@ -11,6 +11,22 @@ import { adb, APP, gone, launch, OUT, screen, see, shell, shot, show, sleep, sto
 const apk = process.argv[2];
 const CANARY = "canary9f3a";
 const NAME = "Zephyrine";
+/**
+ * The field of the phone's own question for her code, once it is as wanted. The question is a window of the phone
+ * and not of the app, and its field holds one sign for every digit that was typed.
+ */
+async function untilTheCodeField(is, otherwise, timeout = 15_000) {
+  const until = Date.now() + timeout;
+  let nodes = [], field;
+  do {
+    nodes = screen();
+    field = nodes.find((node) => node.type === "android.widget.EditText");
+    if (field && is(field)) return field;
+    await sleep(300);
+  } while (Date.now() < until);
+  shot("failed-code-field");
+  throw new Error(`${otherwise}. The field of the phone's question ${field ? `holds "${field.text}"` : "is not on the screen"}. On screen: ${JSON.stringify(nodes.map((node) => node.text || node.label).filter(Boolean).slice(0, 30))}`);
+}
 const results = [];
 
 async function step(title, work) {
@@ -308,7 +324,7 @@ try {
     await tap("Back");
   });
 
-  await step("says plainly that a phone without a screen lock opens for anyone, and asks for the phone's own lock once there is one", async () => {
+  await step("says plainly that a phone without a screen lock opens for anyone, asks for the phone's own lock once there is one, and stays locked for a wrong code", async () => {
     // Without a screen lock: one press, and the app says so under Privacy and storage too.
     await tap("You");
     await tap("Privacy and storage");
@@ -326,7 +342,21 @@ try {
       await tap("Unlock");
       await sleep(2000);
       shot("phone-lock");
-      // She gives up at the phone's question: nothing opens.
+      // Somebody who does not know her code tries one. The phone's question takes the four digits, does not accept
+      // them, and stays: its field is as empty as before. What the phone says about it stands for three seconds
+      // only, so that is read if it can be, and the field is what counts. No picture is taken of it: Android puts
+      // its own question on a window that cannot be photographed, and the picture above comes out black.
+      const empty = (await untilTheCodeField(() => true, "The phone did not ask for her code")).text;
+      shell("input text 0000");
+      const typed = await untilTheCodeField((field) => field.text !== empty, "Four digits were typed and the phone's question did not take them");
+      assert.equal([...typed.text].length, 4, `After four digits the field of the phone's question holds "${typed.text}"`);
+      shell("input keyevent 66");
+      await sleep(600);
+      const said = screen().find((node) => /wrong|incorrect/i.test(`${node.text} ${node.label}`));
+      await untilTheCodeField((field) => field.text === empty, "The phone's question did not come back empty after a wrong code");
+      console.log(said ? `After a wrong code the phone said "${said.text || said.label}".` : "What the phone said after a wrong code was not on the screen when it was read.");
+      assert.ok(!screen().some((node) => `${node.text} ${node.label}`.includes(NAME)), "Her name is on the screen after a wrong code");
+      // Whoever it is gives up at the phone's question: nothing opens.
       shell("input keyevent 4");
       await sleep(1500);
       await see("Your Pages are locked");
