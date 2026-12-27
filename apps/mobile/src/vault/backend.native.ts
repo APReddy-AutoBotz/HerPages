@@ -5,8 +5,10 @@ import * as Crypto from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 import * as LocalAuthentication from "expo-local-authentication";
 import { defaultDatabaseDirectory, deleteDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
+import { Platform } from "react-native";
 import type { VaultBackend, VaultPresence } from "./backend";
 import { MemoryPhotoFiles } from "./memory-photo-files";
+import { opensWithoutACheck } from "./phone-lock";
 
 export { MemoryPhotoFiles };
 export type { VaultBackend, VaultPresence } from "./backend";
@@ -116,15 +118,27 @@ class EncryptedDeviceBackend implements VaultBackend {
     }
   }
 
-  /** A phone with no code, pattern, fingerprint or face set up asks nobody anything. */
+  /**
+   * A phone with no code, pattern, fingerprint or face set up asks nobody anything. This is what the phone says when
+   * it is asked what is set up, and it is for the words on the screens. An iPhone that cannot answer reads the same,
+   * so `unlock` never opens on this alone.
+   */
   async opensForAnyone(): Promise<boolean> {
     return (await LocalAuthentication.getEnrolledLevelAsync()) === LocalAuthentication.SecurityLevel.NONE;
   }
 
   async unlock(prompt: string): Promise<VaultDatabase | null> {
-    if (!(await this.opensForAnyone())) {
-      const result = await LocalAuthentication.authenticateAsync({ promptMessage: prompt });
-      if (!result.success) return null;
+    // The phone is asked every time. What its answer means for the notebook is in phone-lock.ts.
+    let answer: LocalAuthentication.LocalAuthenticationResult;
+    try {
+      answer = await LocalAuthentication.authenticateAsync({ promptMessage: prompt });
+    } catch {
+      // The phone could not put its question at all. Nobody was checked, so nothing opens.
+      return null;
+    }
+    if (!answer.success) {
+      const nothingSetUp = await this.opensForAnyone().catch(() => false);
+      if (!opensWithoutACheck(Platform.OS, answer.error, nothingSetUp)) return null;
     }
     return this.open();
   }

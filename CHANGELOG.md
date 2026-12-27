@@ -26,6 +26,7 @@
 - A new leaf waits until she is back from the Page she wrote, then opens while she watches, and its label comes down onto it. It used to open behind the Page, unseen.
 - The iPhone app keeps nothing it fetches in a file. The phone's own web cache had kept her sign-in readable. A form sent to the website from a page of another website is refused by the website itself.
 - On a phone without a screen lock the app no longer calls her Pages locked. It says that they are closed and that anyone holding the phone can open them, at set-up, on the closed notebook and under Privacy and storage, which now says on every phone how the Pages open.
+- The phone is asked for its own check every time her Pages are opened. They open without one only when the phone itself says that no screen lock is set up. Any other answer, a fault of the phone included, leaves them locked.
 - The app that talks to a service is now tried on an Android emulator and in Apple's iPhone simulator, with the real API and a database on the same computer (stage 16). On the iPhone that includes opening her backup on a new phone with the written words. No real phone of either kind yet.
 
 ## 1.0 documentation baseline — 2026-09-16
