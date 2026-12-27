@@ -186,9 +186,9 @@ export const online = {
     link: "What you've agreed to", linkHint: "And what's being erased", title: "What you've agreed to",
     intro: "Each agreement is for one purpose. You end it on the screen it belongs to.", none: "You haven't agreed to anything.",
     purposes: {
-      service_account: "Having an account", encrypted_backup: "Encrypted backup", child_history: "A child's Pages", minor_participation: "A child taking part in a program", program_application: "An application to a program",
+      service_account: "Having an account", encrypted_backup: "Encrypted backup", child_history: "Looking after her Pages", minor_participation: "Taking part in a program", program_application: "An application to a program",
       adult_community: "Circles and mentoring", adult_ai_selected: "AI helper", adult_safety_session: "Check-ins",
-    } as Record<string, string>,
+    } as Record<string, string>, forChild: (purpose: string) => `For a child: ${purpose}`,
     since: (date: string, version: string) => `Since ${date}. Text version ${version}.`, ended: (from: string, to: string) => `From ${from} to ${to}.`,
     where: "Where you can end it", past: "Ended",
     erasing: "Being erased", noErasing: "Nothing is waiting to be erased.",

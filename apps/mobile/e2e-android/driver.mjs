@@ -1,8 +1,9 @@
 // Drives a real Android build through adb, the way a finger would: find a
 // label on screen, scroll to it if needed, tap it. No test code is in the app.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 export const APP = "com.herpages.app";
 export const OUT = process.env.EVIDENCE_DIR ?? "android-evidence";
@@ -98,9 +99,72 @@ export function useHardwareKeyboard() {
 }
 
 let count = 0;
+const plain = (name) => name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60);
 export function shot(name) {
-  const file = `${OUT}/${String(++count).padStart(2, "0")}-${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`;
+  const file = `${OUT}/${String(++count).padStart(2, "0")}-${plain(name)}.png`;
   writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 * 1024 * 1024 }));
+}
+
+/**
+ * The same picture a quarter as wide and with fewer shades, so that it fits in the log. A screenshot is a PNG
+ * with 8 bits for each colour, with or without transparency, and is not interlaced.
+ */
+export function small(png, by = 4) {
+  let width = 0, height = 0, channels = 0;
+  const packed = [];
+  for (let at = 8; at < png.length; ) {
+    const length = png.readUInt32BE(at), type = png.toString("latin1", at + 4, at + 8), body = png.subarray(at + 8, at + 8 + length);
+    if (type === "IHDR") {
+      [width, height, channels] = [body.readUInt32BE(0), body.readUInt32BE(4), body[9] === 6 ? 4 : body[9] === 2 ? 3 : 0];
+      if (body[8] !== 8 || !channels || body[12] !== 0) throw new Error("Not a picture this can make smaller");
+    }
+    if (type === "IDAT") packed.push(body);
+    at += 12 + length;
+  }
+  // Each row was stored as its difference from the pixel before, the row above, or both.
+  const stored = inflateSync(Buffer.concat(packed)), row = width * channels, pixels = Buffer.alloc(row * height);
+  for (let y = 0; y < height; y++) {
+    const how = stored[y * (row + 1)], from = y * (row + 1) + 1, to = y * row;
+    for (let x = 0; x < row; x++) {
+      const left = x >= channels ? pixels[to + x - channels] : 0, up = y ? pixels[to + x - row] : 0, corner = x >= channels && y ? pixels[to + x - row - channels] : 0;
+      const guess = left + up - corner, byLeft = Math.abs(guess - left), byUp = Math.abs(guess - up), byCorner = Math.abs(guess - corner);
+      const before = how === 0 ? 0 : how === 1 ? left : how === 2 ? up : how === 3 ? (left + up) >> 1 : byLeft <= byUp && byLeft <= byCorner ? left : byUp <= byCorner ? up : corner;
+      pixels[to + x] = (stored[from + x] + before) & 255;
+    }
+  }
+  const w = Math.floor(width / by), h = Math.floor(height / by), rows = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      for (let colour = 0; colour < 3; colour++) {
+        let sum = 0;
+        for (let dy = 0; dy < by; dy++) for (let dx = 0; dx < by; dx++) sum += pixels[((y * by + dy) * width + x * by + dx) * channels + colour];
+        rows[y * (w * 3 + 1) + 1 + x * 3 + colour] = Math.min(255, Math.round(sum / (by * by) / 8) * 8);
+      }
+    }
+  }
+  const part = (type, body) => {
+    const named = Buffer.concat([Buffer.from(type, "latin1"), body]), ends = Buffer.alloc(8);
+    ends.writeUInt32BE(body.length, 0);
+    ends.writeUInt32BE(crc32(named), 4);
+    return Buffer.concat([ends.subarray(0, 4), named, ends.subarray(4)]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([png.subarray(0, 8), part("IHDR", head), part("IDAT", deflateSync(rows, { level: 9 })), part("IEND", Buffer.alloc(0))]);
+}
+
+/** Small copies in the log: whoever reads the run may not be able to open its files. */
+export function show(...names) {
+  for (const name of names) {
+    const file = readdirSync(OUT).filter((kept) => /^\d+-/.test(kept) && kept.replace(/^\d+-/, "") === `${plain(name)}.png`).sort().at(-1);
+    try {
+      if (file) console.log(`PICTURE ${plain(name)} ${small(readFileSync(`${OUT}/${file}`)).toString("base64")}`);
+    } catch (error) {
+      console.log(`The picture ${name} could not be made smaller: ${error}`);
+    }
+  }
 }
 
 export async function launch() {

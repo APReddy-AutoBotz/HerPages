@@ -34,7 +34,7 @@ export default async function Opportunities({ searchParams }: { searchParams: Pr
             <li key={item.id}>
               <p className="margin" aria-hidden>{item.deadline ? <><b>{inCorner(item, "day")}</b>{inCorner(item, "month")}</> : null}</p>
               <div>
-                {item.is_demo ? <strong className="demo">DEMO: not a real opportunity</strong> : null}
+                {item.is_demo ? <strong className="demo">DEMO — not a real opportunity</strong> : null}
                 <h2><Link href={`/opportunities/${item.id}`}>{item.title}</Link></h2>
                 <p>{item.organizer}</p>
                 <p className="quiet">{CATEGORY[item.category]}. {ages(item.eligibility)}. {COST[item.cost_status]}. {MODE[item.mode]}, {countries(item.countries)}.</p>

@@ -244,13 +244,14 @@ describe("a guardian", () => {
     const guardian = await w.visitor();
     const { id } = (await post(guardian, "/v1/relationships")).body;
     const [relationship] = (await get(guardian, "/v1/relationships")).body.items;
-    expect(relationship).toMatchObject({ id, state: "assurance_pending" });
+    expect(relationship).toMatchObject({ id, state: "assurance_pending", assurance_reference: null });
     const consent = { subject_id: relationship.subject_id, purpose: "child_history", notice_version: NOTICE, assurance_reference: "synthetic-evidence" };
     expect((await post(guardian, "/v1/consents", consent)).status).toBe(403);
     await w.db.privileged.asAssuranceAdapter(async (q) => {
       await q.rows("select hp.record_age_assurance($1, 'minor', 'synthetic-minor')", [relationship.subject_id]);
       await q.rows("select hp.verify_guardianship($1, true, 'synthetic-evidence')", [id]);
     });
+    expect((await get(guardian, "/v1/relationships")).body.items[0].assurance_reference).toBe("synthetic-evidence");
     expect((await post(guardian, "/v1/consents", consent)).status).toBe(201);
     expect((await post(guardian, "/v1/consents", { ...consent, purpose: "adult_ai_selected" })).status).toBe(403);
     expect((await post(guardian, `/v1/relationships/${id}/suspend`, {})).status).toBe(202);

@@ -1,15 +1,19 @@
 import { ageOn, civilDateOf, type CivilDate } from "@herpages/domain";
-import { PhotoVault, restoreArchive, type ArchiveSummary, type PhotoFiles } from "@herpages/vault-archive";
+import { restoreArchive, type ArchiveSummary, type PhotoFiles } from "@herpages/vault-archive";
 import { UnsupportedSchemaError, VaultStore } from "@herpages/vault-core";
-import * as Crypto from "expo-crypto";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
+import { canHaveAccount } from "@/account/settings";
 import { copy } from "@/copy";
 import { DEFAULT_PREFERENCES, ThemeProvider, type Preferences } from "@/theme/theme";
 import { fillWithSampleData, sampleClock, suggestedChapter, type Persona } from "@/features/personas";
 import type { VaultDatabase } from "@herpages/vault-port";
-import { ExpoCryptoAeadProvider } from "@herpages/vault-native/crypto";
-import { deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend";
+import { childBackend, deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend";
+import { awayWatch } from "./away";
+import { borrowChild, type Child, closeChildren, deleteChild, deleteChildren, mayOpen } from "./children";
+import { deps, openNotebook, type OpenVault } from "./notebook";
+
+export { deps } from "./notebook";
 
 /** Being away longer than this locks the vault again. */
 const LOCK_AFTER_MS = 60_000;
@@ -29,6 +33,10 @@ interface VaultState {
   blocked: BlockedReason | null;
   /** Null while a person's own vault is open. */
   persona: Persona | null;
+  /** Set while the Pages on the screens are a child's, kept by the guardian whose phone this is. */
+  child: Child | null;
+  /** Accounts are for adults, in their own notebook. Never in a sample and never in a child's Pages. */
+  accountAllowed: boolean;
   profile: Profile;
   /** Age from the locally entered birth date. For suggestions only, never for permission. */
   age: number | null;
@@ -41,7 +49,12 @@ interface VaultState {
   lock(): Promise<void>;
   startSample(persona: Persona): Promise<void>;
   leaveSample(): Promise<void>;
+  /** Deletes the notebook that is open. Her own takes the children's on this phone with it. */
   destroy(): Promise<void>;
+  /** Makes empty Pages for a child. Her own notebook stays the open one. */
+  createChild(child: Child): Promise<void>;
+  /** Puts a child's Pages on the screens and closes her own. `lock` is the way back. */
+  openChild(child: Child): Promise<void>;
   setProfile(profile: Profile): Promise<void>;
   setPreferences(change: Partial<Preferences>): Promise<void>;
   /** Fills this device from an encrypted copy. Throws and keeps nothing if it cannot be read completely. */
@@ -53,22 +66,25 @@ interface VaultState {
 }
 
 const Context = createContext<VaultState | null>(null);
-interface OpenVault {
-  store: VaultStore;
-  photos: PhotoVault;
-  photoFiles: PhotoFiles;
-}
 
 const StoreContext = createContext<{ open: OpenVault | null; changed: () => void }>({ open: null, changed: () => undefined });
 
-export const deps = { newId: () => Crypto.randomUUID(), now: () => new Date(), aead: new ExpoCryptoAeadProvider() };
 const NO_PROFILE: Profile = { name: "", birthDate: null };
+
+/** The first things every notebook holds. */
+async function begin(store: VaultStore, profile: Profile, preferences: Preferences): Promise<void> {
+  await store.setSetting("profile", profile);
+  await store.setSetting("preferences", preferences);
+  // Styles were just offered during setup; Today waits for the next birthday that changes the suggestion.
+  await store.setSetting("chapter_offer_answered", suggestedChapter(profile.birthDate ? ageOn(profile.birthDate, civilDateOf(new Date())) : null));
+}
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<VaultStatus>("loading");
   const [blocked, setBlocked] = useState<BlockedReason | null>(null);
   const [open, setOpen] = useState<OpenVault | null>(null);
   const [persona, setPersona] = useState<Persona | null>(null);
+  const [child, setChild] = useState<Child | null>(null);
   const [profile, setProfileState] = useState<Profile>(NO_PROFILE);
   const [preferences, setPreferencesState] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [version, setVersion] = useState(0);
@@ -82,8 +98,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const settle = useCallback(async () => {
     setOpen(null);
     setPersona(null);
+    setChild(null);
     setProfileState(NO_PROFILE);
-    setPreferencesState(DEFAULT_PREFERENCES);
+    // Her language stays while the notebook is locked: the lock screen and the help numbers have to be readable.
+    setPreferencesState((last) => ({ ...DEFAULT_PREFERENCES, language: last.language }));
     try {
       const presence = await deviceBackend.presence();
       setBlocked(presence === "key_missing" ? "key_missing" : null);
@@ -97,31 +115,29 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   useEffect(() => void settle(), [settle]);
 
   const adopt = useCallback(async (next: VaultStore, photoFiles: PhotoFiles = deviceBackend.photos) => {
-    const photos = new PhotoVault(next, photoFiles, deps.aead, deps.newId);
-    // Leftovers are unreadable already, so failing to clear them must not keep anyone out.
-    await photos.sweep().catch(() => 0);
+    const vault = await openNotebook(next, photoFiles);
     setProfileState((await next.getSetting<Profile>("profile")) ?? NO_PROFILE);
-    setPreferencesState({ ...DEFAULT_PREFERENCES, ...(await next.getSetting<Preferences>("preferences")) });
-    setOpen({ store: next, photos, photoFiles });
+    const kept = await next.getSetting<Preferences>("preferences");
+    setPreferencesState((last) => ({ ...DEFAULT_PREFERENCES, language: last.language, ...kept }));
+    setOpen(vault);
     setStatus("open");
   }, []);
 
   const lock = useCallback(async () => {
     // The browser demo keeps its memory so "unlock" has something to return to.
+    await closeChildren();
     if (deviceBackend.kind === "encrypted_device") await storeRef.current?.close();
     await settle();
   }, [settle]);
 
   useEffect(() => {
     if (deviceBackend.kind !== "encrypted_device") return;
-    let leftAt: number | null = null;
+    const away = awayWatch();
+    // Her own notebook only: the sample is not hers and has nothing to protect.
+    const hersIsOpen = () => storeRef.current !== null && !personaRef.current;
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        if (leftAt !== null && Date.now() - leftAt > (pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS) && storeRef.current && !personaRef.current) void lock();
-        leftAt = null;
-      } else {
-        leftAt ??= Date.now();
-      }
+      if (state !== "active") away.left(hersIsOpen(), Date.now());
+      else if (away.back(hersIsOpen(), Date.now(), pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS)) void lock();
     });
     return () => subscription.remove();
   }, [lock]);
@@ -136,22 +152,22 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     return (result as { of: T }).of;
   }, [adopt]);
 
+  const age = profile.birthDate ? ageOn(profile.birthDate, civilDateOf(new Date())) : null;
   const value = useMemo<VaultState>(
     () => ({
       status,
       blocked,
       persona,
+      child,
+      accountAllowed: canHaveAccount(persona !== null || child !== null, age),
       profile,
       preferences,
       version,
-      age: profile.birthDate ? ageOn(profile.birthDate, civilDateOf(new Date())) : null,
+      age,
       storageKind: persona ? "demo_memory" : deviceBackend.kind,
       async create(nextProfile, nextPreferences) {
         const next = await VaultStore.open(await deviceBackend.create(), deps);
-        await next.setSetting("profile", nextProfile);
-        await next.setSetting("preferences", nextPreferences);
-        // Styles were just offered during setup; Today waits for the next birthday that changes the suggestion.
-        await next.setSetting("chapter_offer_answered", suggestedChapter(nextProfile.birthDate ? ageOn(nextProfile.birthDate, civilDateOf(new Date())) : null));
+        await begin(next, nextProfile, nextPreferences);
         await adopt(next);
       },
       async unlock() {
@@ -181,9 +197,41 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         await settle();
       },
       async destroy() {
-        await storeRef.current?.close();
-        await deviceBackend.destroy();
+        if (child) {
+          await deleteChild(child.id);
+        } else {
+          await deleteChildren();
+          await storeRef.current?.close();
+          await deviceBackend.destroy();
+        }
         await settle();
+      },
+      async createChild(next) {
+        const backend = childBackend(next.id);
+        const db = await backend.create();
+        try {
+          await begin(await VaultStore.open(db, deps), { name: next.name, birthDate: next.birthDate },
+            { ...DEFAULT_PREFERENCES, language: preferences.language, chapter: suggestedChapter(ageOn(next.birthDate, civilDateOf(new Date()))) });
+          if (backend.kind === "encrypted_device") await db.close();
+        } catch (error) {
+          await db.close().catch(() => undefined);
+          await backend.destroy();
+          throw error;
+        }
+      },
+      async openChild(next) {
+        if (!mayOpen(next)) throw new Error("These Pages can't be opened here any more");
+        const theirs = await borrowChild(next.id).vault;
+        const own = storeRef.current;
+        // First, so that nothing takes them for her own notebook.
+        setChild(next);
+        try {
+          await adopt(theirs.store, theirs.photoFiles);
+        } catch (error) {
+          setChild(null);
+          throw error;
+        }
+        if (deviceBackend.kind === "encrypted_device") await own?.close();
       },
       restore: (lines, words) => bringBack(async (target) => (await restoreArchive(lines, words, target, deps)).summary),
       bringBack,
@@ -205,7 +253,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setPreferencesState(next);
       },
     }),
-    [status, blocked, persona, profile, preferences, version, adopt, bringBack, lock, settle],
+    [status, blocked, persona, child, profile, preferences, version, age, adopt, bringBack, lock, settle],
   );
   const storeValue = useMemo(() => ({ open, changed }), [open, changed]);
 
@@ -222,6 +270,23 @@ export function useVault(): VaultState {
   const value = useContext(Context);
   if (!value) throw new Error("useVault needs VaultProvider");
   return value;
+}
+
+/** Gives the screens inside it a child's notebook, while her own stays open around them. */
+export function ChildNotebook({ id, children }: { id: string; children: ReactNode }) {
+  const { changed } = useContext(StoreContext);
+  const [open, setOpen] = useState<OpenVault | null>(null);
+  useEffect(() => {
+    let over = false;
+    const { vault, done } = borrowChild(id);
+    vault.then((next) => { if (!over) setOpen(next); }).catch(() => undefined);
+    return () => {
+      over = true;
+      void done();
+    };
+  }, [id]);
+  const value = useMemo(() => ({ open, changed }), [open, changed]);
+  return open ? <StoreContext.Provider value={value}>{children}</StoreContext.Provider> : null;
 }
 
 /** For writes. Call `run` so every screen refreshes afterwards. */

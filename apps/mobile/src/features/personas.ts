@@ -2,13 +2,12 @@ import { addDays, resolveStageForAge, type CivilDate } from "@herpages/domain";
 import type { GoalArea, PageInput, VaultStore } from "@herpages/vault-core";
 import type { InterestId } from "@herpages/catalog";
 import lifecycle from "../../../../contracts/lifecycle.json";
+import { copy } from "@/copy";
 import type { ChapterId } from "@/theme/theme";
 
-export const CHAPTERS = lifecycle.stages as { id: ChapterId; label: string; minAge: number; maxAge: number | null }[];
+export const CHAPTERS = lifecycle.stages as { id: ChapterId; minAge: number; maxAge: number | null }[];
 
-export function chapterLabel(id: ChapterId): string {
-  return CHAPTERS.find((chapter) => chapter.id === id)?.label ?? id;
-}
+export const chapterLabel = (id: ChapterId) => copy.appearance.chapters[id];
 
 /** A style suggestion. It never decides what someone may do. */
 export function suggestedChapter(age: number | null): ChapterId | null {

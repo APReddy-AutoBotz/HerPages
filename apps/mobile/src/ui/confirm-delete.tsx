@@ -18,7 +18,7 @@ export function ConfirmDelete({ open, title, body, action = copy.privacy.deleteA
       body={body}
       danger
       confirm={action}
-      confirmDisabled={word.trim().toUpperCase() !== copy.privacy.word}
+      confirmDisabled={![copy.privacy.word, "DELETE"].includes(word.normalize("NFC").trim().toUpperCase())}
       busy={state === "busy"}
       onClose={close}
       onConfirm={() => {

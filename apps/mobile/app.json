@@ -59,6 +59,8 @@
             "./assets/fonts/AnekText.ttf",
             "./assets/fonts/AnekTextBold.ttf",
             "./assets/fonts/AnekDisplay.ttf",
+            "./assets/fonts/AnekTelugu.ttf",
+            "./assets/fonts/AnekTeluguBold.ttf",
             "./assets/fonts/TiroHers.ttf",
             "./assets/fonts/TiroHersItalic.ttf"
           ]
@@ -119,7 +121,8 @@
         }
       ],
       "./plugins/no-device-transfer.js",
-      "./plugins/code-scanner.js"
+      "./plugins/code-scanner.js",
+      "./plugins/nothing-kept-from-the-network.js"
     ],
     "icon": "./assets/icon.png"
   }

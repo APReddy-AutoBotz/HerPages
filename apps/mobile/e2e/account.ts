@@ -1,5 +1,7 @@
+import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { CAMERA } from "./camera";
 import { box, button, link, tab } from "./helpers";
 
 /** The other side of e2e/service.mts: what a person cannot do in the app itself. */
@@ -29,4 +31,13 @@ export async function openAccount(page: Page) {
 export async function noAccessibilityFaults(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+}
+/** Holds the other phone's screen in front of this one's camera. */
+export async function pointCameraAt(shown: Locator) {
+  const picture = await shown.page().context().newPage();
+  await picture.setViewportSize({ width: 640, height: 480 });
+  await picture.setContent(`<body style="margin:0;display:grid;place-items:center;height:480px;background:#777"><img src="data:image/png;base64,${(await shown.screenshot()).toString("base64")}" style="height:400px">`);
+  const frame = await picture.screenshot({ type: "jpeg", quality: 95 });
+  await writeFile(CAMERA, Buffer.concat(Array.from({ length: 5 }, () => frame)));
+  await picture.close();
 }

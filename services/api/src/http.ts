@@ -5,7 +5,7 @@ import type { FeatureFlagName } from "@herpages/contracts";
 import type { FeatureGate } from "@herpages/policy";
 import type { Query, ServiceDatabase } from "@herpages/service-db";
 import { z } from "zod";
-import type { TokenVerifier } from "./auth.js";
+import type { TokenVerifier, VerifiedSignIn } from "./auth.js";
 import { type ProofContext, verifyDeviceProof } from "./device-proof.js";
 import { ApiError } from "./errors.js";
 import type { FieldCrypto } from "./field-crypto.js";
@@ -42,6 +42,9 @@ const FRESH_SIGN_IN_MS = 10 * 60_000;
 
 export const Id = z.object({ id: z.uuid() });
 
+/** For the few addresses that anyone may ask, signed in or not. All others ask who is asking first. */
+export const OPEN = { config: { open: true } } as const;
+
 export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
@@ -53,9 +56,16 @@ export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T
 const digest = (text: string) => createHash("sha256").update(text).digest();
 const sameText = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
+/**
+ * Mobile networks put hundreds of phones behind one address, so a limit per address may only
+ * stop a machine and never a busy evening. What a single person may do is limited per account.
+ */
+export const PER_ADDRESS = { publicReads: 1200, openings: 120 } as const;
+
 export class Guard {
   // Rate buckets are keyed by a digest that changes with every restart.
   readonly #pepper = randomBytes(32);
+  readonly #signIns = new WeakMap<FastifyRequest, Promise<VerifiedSignIn>>();
   readonly services: Services;
 
   constructor(services: Services) {
@@ -84,11 +94,18 @@ export class Guard {
     if (!ok) throw new ApiError("RATE_LIMITED", { retryAfterSeconds: seconds });
   }
 
-  async verified(request: FastifyRequest) {
-    const header = request.headers.authorization;
-    const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
-    if (!token || token.length > 8192) throw new ApiError("UNAUTHENTICATED");
-    return this.services.verifyToken(token);
+  /** Who signed in. Worked out once for each request, however often it is asked. */
+  verified(request: FastifyRequest): Promise<VerifiedSignIn> {
+    let signIn = this.#signIns.get(request);
+    if (!signIn) {
+      const header = request.headers.authorization;
+      const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
+      signIn = !token || token.length > 8192 ? Promise.reject(new ApiError("UNAUTHENTICATED")) : this.services.verifyToken(token);
+      // Whoever asks first hears about a refusal. Nobody else has to, and Node must not take it for an oversight.
+      signIn.catch(() => undefined);
+      this.#signIns.set(request, signIn);
+    }
+    return signIn;
   }
 
   /** The signed-in account, checked against the database on every request. */

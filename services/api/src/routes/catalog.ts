@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { Eligibility, Opportunity } from "@herpages/contracts";
 import { z } from "zod";
 import { ApiError } from "../errors.js";
-import { type Guard, Id, parse } from "../http.js";
+import { type Guard, Id, OPEN, parse, PER_ADDRESS } from "../http.js";
 
 const STRONG = { strong: true } as const;
 const Draft = Opportunity.omit({ id: true, status: true, verified_at: true })
@@ -36,9 +36,9 @@ function readCursor(text: string | undefined): [string, string] {
 export function catalogRoutes(app: FastifyInstance, guard: Guard) {
   const { db } = guard.services;
 
-  app.get("/v1/catalog/opportunities", async (request, reply) => {
+  app.get("/v1/catalog/opportunities", OPEN, async (request, reply) => {
     guard.requireFlag("published_catalog");
-    await guard.limit("public", guard.visitor(request), 120);
+    await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     const { cursor, limit } = parse(Page, request.query);
     const [after, afterId] = readCursor(cursor);
     const rows = await db.asPublic((q) =>
@@ -54,9 +54,9 @@ export function catalogRoutes(app: FastifyInstance, guard: Guard) {
     });
   });
 
-  app.get("/v1/catalog/opportunities/:id", async (request, reply) => {
+  app.get("/v1/catalog/opportunities/:id", OPEN, async (request, reply) => {
     guard.requireFlag("published_catalog");
-    await guard.limit("public", guard.visitor(request), 120);
+    await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     const { id } = parse(Id, request.params);
     const item = await db.asPublic((q) => q.one(`select ${PUBLIC} from hp.opportunities where id = $1`, [id]));
     return reply.header("cache-control", "public, max-age=60").send(item);
@@ -118,7 +118,8 @@ export function catalogRoutes(app: FastifyInstance, guard: Guard) {
     guard.read(request, async (q) => {
       await q.one("select 1 where hp.is_staff('editor')");
       return { items: await q.rows(
-        `select * from (select ${WORKSPACE}, hp.open_reports(id) as reports from hp.opportunities
+        `select * from (select ${WORKSPACE}, coalesce(r.reports, '{}') as reports from hp.opportunities
+             left join hp.all_open_reports() r on r.listing = id
            where status in ('under_review', 'published', 'suspended')) listing
          order by reports ?| array['suspicious_fee', 'unsafe_request'] desc, status = 'under_review' desc,
            reports <> '{}' desc, updated_at, id limit 200`) };
@@ -160,7 +161,7 @@ export function catalogRoutes(app: FastifyInstance, guard: Guard) {
   });
 
   // Anyone may say that something is wrong. Neither the person nor their address is kept.
-  app.post("/v1/catalog/opportunities/:id/reports", async (request, reply) => {
+  app.post("/v1/catalog/opportunities/:id/reports", OPEN, async (request, reply) => {
     guard.requireFlag("published_catalog");
     await guard.limit("report", guard.visitor(request), 5, 3600);
     const { id } = parse(Id, request.params);

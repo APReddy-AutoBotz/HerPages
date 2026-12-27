@@ -13,9 +13,9 @@ export default function Interests() {
     <Screen back title={t.title}>
       <Txt>{t.body}</Txt>
       <ChipRow label={t.title}>
-        {INTERESTS.map(({ id, label }) => {
+        {INTERESTS.map(({ id }) => {
           const selected = chosen.includes(id);
-          return <Chip key={id} label={label} selected={selected} onPress={() => set(selected ? chosen.filter((c) => c !== id) : [...chosen, id])} />;
+          return <Chip key={id} label={t.names[id]} selected={selected} onPress={() => set(selected ? chosen.filter((c) => c !== id) : [...chosen, id])} />;
         })}
       </ChipRow>
       {chosen.length > 0 ? <Button kind="secondary" label={t.clear} onPress={() => set([])} /> : null}

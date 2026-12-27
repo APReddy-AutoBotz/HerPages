@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { ObjectStore } from "../object-store.js";
 
 /** A small private file server with links that work once for one file, like real storage. */
-export async function startFileStore() {
+export async function startFileStore(port = 0) {
   const files = new Map<string, Buffer>();
   const links = new Map<string, { method: string; key: string; length?: number }>();
   const seen: string[] = [];
@@ -23,7 +23,7 @@ export async function startFileStore() {
     files.set(link.key, body);
     response.end();
   });
-  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  await new Promise<void>((ready) => server.listen(port, "127.0.0.1", ready));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const link = (entry: { method: string; key: string; length?: number }) => {
     const path = `/${randomBytes(16).toString("hex")}`;

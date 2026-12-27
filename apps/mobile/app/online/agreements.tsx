@@ -7,7 +7,7 @@ import { Button, Card, Loading, Screen, Txt } from "@/ui/kit";
 
 const t = copy.online.agreements;
 
-interface Receipt { receipt_id: string; purpose: string; notice_version: string; granted_at: string; withdrawn_at: string | null; state: string }
+interface Receipt { receipt_id: string; subject_id: string; purpose: string; notice_version: string; granted_at: string; withdrawn_at: string | null; state: string }
 interface Erasing { request_id: string; scope: string; state: string; requested_at: string }
 
 /** Ending one often has consequences of its own, so it happens where those are explained. */
@@ -19,7 +19,7 @@ export default function Agreements() {
   return <Permission title={t.title} purpose="service_account" capability={null} notice={[]}>{(allowed) => <Loaded {...allowed} />}</Permission>;
 }
 
-function Loaded({ account, signInAgain }: Allowed) {
+function Loaded({ account, standing, signInAgain }: Allowed) {
   const router = useRouter();
   const { data, problem, reload } = useRemote(async () => {
     const [receipts, erasing] = await Promise.all([get<{ items: Receipt[] }>(account, "/v1/consents"), get<{ items: Erasing[] }>(account, "/v1/privacy/deletions")]);
@@ -33,8 +33,9 @@ function Loaded({ account, signInAgain }: Allowed) {
         <>
           {data.running.length === 0 ? <Txt tone="mutedText">{t.none}</Txt> : null}
           {data.running.map((r) => {
-            const where = WHERE[r.purpose];
-            const purpose = t.purposes[r.purpose] ?? r.purpose;
+            const forChild = r.subject_id !== standing.me.subject_id;
+            const where = forChild ? "/family" : WHERE[r.purpose];
+            const purpose = forChild ? t.forChild(t.purposes[r.purpose] ?? r.purpose) : t.purposes[r.purpose] ?? r.purpose;
             return (
               <Card key={r.receipt_id}>
                 <Txt variant="strong">{purpose}</Txt>

@@ -22,7 +22,7 @@ export default function Sample() {
               key={persona.id}
               lead={<SmallPlant kind={kindOf(persona.matters)} count={Math.min(15, grownBy(persona))} size={84} />}
               label={persona.label.charAt(0).toUpperCase() + persona.label.slice(1)}
-              detail={`${chapter ? `${chapterLabel(chapter)} chapter` : ""}${persona.guardianView ? ". Viewed as a guardian" : ""}`}
+              detail={[chapter ? copy.sample.chapter(chapterLabel(chapter)) : "", persona.guardianView ? copy.sample.asGuardian : ""].filter(Boolean).join(". ")}
               onPress={() => void open(persona)}
             />
           );

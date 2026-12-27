@@ -3,7 +3,6 @@ import type { Account, Standing } from "@herpages/vault-backup";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { accountFor, noticeFingerprint } from "@/account/account";
-import { canHaveAccount } from "@/account/settings";
 import { SignInForm } from "@/account/sign-in-form";
 import { copy } from "@/copy";
 import { Button, Dialog, Loading, Notice, Screen, Txt } from "@/ui/kit";
@@ -34,11 +33,11 @@ interface PermissionProps {
 
 /** Everything that has to be true before a screen of the service may open: an account, a confirmed adult, a switch that is on. */
 export function Permission(props: PermissionProps) {
-  const { persona, age } = useVault();
+  const { accountAllowed } = useVault();
   const { store, run } = useStore();
   const [askAgain, setAskAgain] = useState(false);
   const record = useVaultData(async (s) => ({ of: await accountFor(s).record() }), "online");
-  if (!canHaveAccount(persona !== null, age)) return <Screen back title={props.title}><Txt>{t.notHere}</Txt></Screen>;
+  if (!accountAllowed) return <Screen back title={props.title}><Txt>{t.notHere}</Txt></Screen>;
   if (!store || !record) return <Screen back title={props.title}><Loading /></Screen>;
   const account = accountFor(store);
   if (record.of?.tokens && !askAgain) return <Checked {...props} account={account} signInAgain={() => setAskAgain(true)} />;

@@ -1,0 +1,44 @@
+name: Server images
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - pnpm-lock.yaml
+      - services/**
+      - packages/**
+      - apps/web/**
+      - contracts/**
+      - supabase/**
+      - .github/workflows/hosting.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: herpages-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Builds the images and starts them on this machine only. Nothing is pushed or deployed.
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Setup Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install exact workspace dependencies
+        run: pnpm install --frozen-lockfile --filter @herpages/project...
+      - name: Build the three images
+        run: |
+          for part in api worker web; do docker build --target "$part" --tag "herpages-$part" .; done
+      - name: Set up an empty project and start the images against it
+        run: pnpm --filter @herpages/project test:containers

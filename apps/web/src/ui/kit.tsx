@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { publicSite } from "@herpages/catalog";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Listing } from "@/server/types";
@@ -52,3 +53,13 @@ export function ListingFacts({ listing }: { listing: Listing }) {
 export const DemoMark = () => <p className="notice warning">DEMO — not a real opportunity</p>;
 
 export const Back = ({ href, children }: { href: string; children: ReactNode }) => <p className="back"><Link href={href}>{children}</Link></p>;
+
+/**
+ * A link that leaves HerPages. The service keeps nothing but https addresses of public sites, and this makes a
+ * link from nothing else, whatever arrives: an address that is not one gets no link at all.
+ */
+export function Outside({ to, kind = "button", newTab = false, children }: { to: string; kind?: "button" | "button second"; newTab?: boolean; children: (host: string) => ReactNode }) {
+  const site = publicSite(to);
+  if (!site) return null;
+  return <a className={kind} href={site.href} rel={`noopener noreferrer${newTab ? "" : " nofollow"}`} {...(newTab ? { target: "_blank" } : {})}>{children(site.hostname)}</a>;
+}

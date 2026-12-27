@@ -1,0 +1,121 @@
+name: iPhone build and journey
+# In Apple's simulator, without an Apple developer account. This proves nothing about a real
+# iPhone, its Secure Enclave or its camera.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['apps/mobile/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  EVIDENCE_DIR: ${{ github.workspace }}/ios-evidence
+  MAESTRO: 2.13.0
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      # The key covers committed files only, so this runs before anything is installed.
+      - name: Find an app already built from these sources
+        id: built
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: HerPages.app.tar
+          key: ios-app-${{ hashFiles('packages/**', 'apps/mobile/**', '!apps/mobile/e2e/**', '!apps/mobile/e2e-android/**', '!apps/mobile/e2e-ios/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json') }}
+      - name: Setup Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Install exact workspace dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Choose the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Generate the native project
+        if: steps.built.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+          # The libraries in the app that are not packages, for the license list of a release.
+          sed -n '/^PODS:/,/^DEPENDENCIES:/p' Podfile.lock | grep -E '^  - ' | sort -u
+      # One app with the address of a stand-in service on this computer. Without that address the
+      # same screens work and the account is hidden, which the browser and Android runs cover.
+      - name: Build the app for the simulator
+        if: steps.built.outputs.cache-hit != 'true'
+        working-directory: apps/mobile/ios
+        env:
+          EXPO_PUBLIC_HERPAGES_API: http://127.0.0.1:4191
+          EXPO_PUBLIC_SIGN_IN_URL: http://127.0.0.1:4192/auth/v1
+          EXPO_PUBLIC_SIGN_IN_KEY: local-publishable-key
+        run: |
+          set -o pipefail
+          mkdir -p "$EVIDENCE_DIR"
+          # Signed for this computer only: the simulator's keychain wants a signature of some kind.
+          xcodebuild -workspace HerPages.xcworkspace -scheme HerPages -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > "$EVIDENCE_DIR/build.log" 2>&1 || { grep -nE "error:|fatal|FAILED" "$EVIDENCE_DIR/build.log" | head -40; tail -40 "$EVIDENCE_DIR/build.log"; exit 1; }
+          tar -cf "$GITHUB_WORKSPACE/HerPages.app.tar" -C build/Build/Products/Release-iphonesimulator HerPages.app
+      - name: Remember the app for these sources
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: HerPages.app.tar
+          key: ${{ steps.built.outputs.cache-primary-key }}
+      - name: Check what the app says it needs from the iPhone
+        run: |
+          tar -xf HerPages.app.tar
+          plutil -p HerPages.app/Info.plist | grep -E "UsageDescription|NSAppTransportSecurity|NSAllows|MinimumOSVersion" -A1
+          if plutil -p HerPages.app/Info.plist | grep -E "NSLocation|NSContacts|NSMicrophone|NSUserTracking"; then echo "::error::The app asks for something nobody planned"; exit 1; fi
+      - name: Get the finger and the database
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO/maestro.zip"
+          echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          brew list postgresql@16 > /dev/null 2>&1 || brew install --quiet postgresql@16
+          echo "POSTGRES_BIN=$(brew --prefix postgresql@16)/bin" >> "$GITHUB_ENV"
+      - name: Start an iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json, re, sys
+          phones = [(tuple(map(int, re.findall(r'\d+', runtime))), p['name'], p['udid']) for runtime, all in json.load(sys.stdin)['devices'].items() if 'iOS' in runtime for p in all if re.fullmatch(r'iPhone \d+', p['name'])]
+          phone = max(phones); print(phone[1], phone[0], file=sys.stderr); print(phone[2])")
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b | tail -1
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+      - name: Use the app like a person
+        working-directory: apps/mobile
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_arm64:-${JAVA_HOME_17_arm64:-$JAVA_HOME}}"
+          mkdir -p "$EVIDENCE_DIR"
+          # A Mac's own temporary folder has too long a name for a database socket.
+          TMPDIR=/tmp npx tsx e2e/service.mts > "$EVIDENCE_DIR/service.log" 2>&1 &
+          for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:4193/ && break; sleep 1; done
+          node e2e-ios/journey.mjs "$GITHUB_WORKSPACE/HerPages.app" || { tail -30 "$EVIDENCE_DIR/service.log"; exit 1; }
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ios-evidence
+          path: ios-evidence
+          retention-days: 30

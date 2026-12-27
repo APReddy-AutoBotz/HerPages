@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import { canHaveAccount } from "@/account/settings";
 import { copy } from "@/copy";
 import { Button, Group, RowLink, Screen, Txt } from "@/ui/kit";
 import { useVault } from "@/vault/vault-provider";
@@ -7,15 +6,14 @@ import { useVault } from "@/vault/vault-provider";
 export default function You() {
   const t = copy.you;
   const router = useRouter();
-  const { profile, persona, age, lock, leaveSample } = useVault();
-  const online = canHaveAccount(persona !== null, age);
+  const { profile, persona, child, lock, leaveSample, accountAllowed } = useVault();
   return (
     <Screen
       tab
       head={
         <>
           <Txt variant={profile.name ? "hersGreeting" : "display"}>{profile.name || t.title}</Txt>
-          <Txt>{`${t.context}: ${persona ? persona.label : t.ownPages}`}</Txt>
+          <Txt>{`${t.context}: ${persona ? persona.label : child ? copy.family.context : t.ownPages}`}</Txt>
         </>
       }
     >
@@ -29,10 +27,11 @@ export default function You() {
       <Group title={t.groups.app}>
         <RowLink icon="letters" label={t.appearance} onPress={() => router.push("/appearance")} />
         <RowLink icon="shield" label={t.privacy} onPress={() => router.push("/privacy")} />
-        {online ? <RowLink icon="people" label={copy.online.link} onPress={() => router.push("/online")} /> : null}
-        {online ? <RowLink icon="cloud" label={copy.account.link} onPress={() => router.push("/account")} /> : null}
+        {accountAllowed ? <RowLink icon="people" label={copy.online.link} onPress={() => router.push("/online")} /> : null}
+        {accountAllowed ? <RowLink icon="cloud" label={copy.account.link} onPress={() => router.push("/account")} /> : null}
+        {accountAllowed ? <RowLink icon="heart" label={copy.family.link} onPress={() => router.push("/family")} /> : null}
       </Group>
-      {persona ? <Button label={t.leaveSample} onPress={() => void leaveSample()} /> : <Button kind="secondary" icon="lock" label={t.lock} onPress={() => void lock()} />}
+      {persona ? <Button label={t.leaveSample} onPress={() => void leaveSample()} /> : <Button kind="secondary" icon="lock" label={child ? copy.family.close : t.lock} onPress={() => void lock()} />}
     </Screen>
   );
 }

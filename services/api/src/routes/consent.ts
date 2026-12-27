@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { ConsentPurpose, type FeatureFlagName } from "@herpages/contracts";
 import { z } from "zod";
-import { accepted, type Guard, Id, parse } from "../http.js";
+import { accepted, type Guard, Id, OPEN, parse, PER_ADDRESS } from "../http.js";
 
 /** A consent can only be collected for something that is actually switched on. */
 const FLAG_FOR: Readonly<Record<ConsentPurpose, FeatureFlagName>> = {
@@ -27,8 +27,8 @@ const RECEIPT = `id as receipt_id, actor_id, subject_id, purpose, notice_version
   assurance_reference, granted_at, withdrawn_at, state`;
 
 export function consentRoutes(app: FastifyInstance, guard: Guard) {
-  app.get("/v1/notices", async (request) => {
-    await guard.limit("public", guard.visitor(request), 120);
+  app.get("/v1/notices", OPEN, async (request) => {
+    await guard.limit("public", guard.visitor(request), PER_ADDRESS.publicReads);
     const items = await guard.services.db.asPublic((q) =>
       q.rows("select purpose, version, text_sha256 from hp.notices order by purpose"));
     return { items };
@@ -57,8 +57,11 @@ export function consentRoutes(app: FastifyInstance, guard: Guard) {
 
   app.get("/v1/relationships", (request) =>
     guard.read(request, async (q) => ({
+      // Says whether asking makes sense. The switch itself is checked again on every request.
+      open: guard.services.flags.real_child_processing?.enabled === true,
       items: await q.rows(
-        `select r.id, r.subject_id, r.role, r.state, r.starts_at, r.expires_at, r.actor_id = hp.principal_id() as you_are_the_guardian
+        `select r.id, r.subject_id, r.role, r.state, r.starts_at, r.expires_at, r.actor_id = hp.principal_id() as you_are_the_guardian,
+           hp.guardian_evidence(r.id) as assurance_reference
          from hp.relationships r order by r.created_at limit 100`),
     })));
 

@@ -138,7 +138,7 @@ export function organizationRoutes(app: FastifyInstance, guard: Guard) {
       items: await q.rows(
         `select a.id, a.program_id, l.title as program_title, l.organizer, a.applicant_ref as applicant_id, a.state, a.submitted_at, a.retention_until
          from hp.applications a, hp.program_label(a.program_id) l
-         where a.applicant_ref = hp.own_subject() or hp.is_guardian_of(a.applicant_ref)
+         where a.applicant_ref = (select hp.own_subject()) or a.applicant_ref = any ((select hp.children_i_guard())::uuid[])
          order by a.submitted_at desc, a.id limit 200`),
     })));
 

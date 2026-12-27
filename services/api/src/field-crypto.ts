@@ -8,6 +8,9 @@ import { ApiError } from "./errors.js";
  *
  * Layout: version (1) | key id (1) | nonce (12) | ciphertext | tag (16).
  */
+/** The whole seal, said out loud: Node would otherwise also accept a shortened one. */
+const TAG = { authTagLength: 16 } as const;
+
 export class FieldCrypto {
   readonly #keys: ReadonlyMap<number, Buffer>;
   readonly #current: number;
@@ -27,7 +30,7 @@ export class FieldCrypto {
   /** `context` ties the value to its place, so it cannot be moved to another person's record. */
   seal(value: string, context: readonly string[]): Buffer {
     const nonce = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", this.#keys.get(this.#current)!, nonce);
+    const cipher = createCipheriv("aes-256-gcm", this.#keys.get(this.#current)!, nonce, TAG);
     cipher.setAAD(Buffer.from(JSON.stringify(context)));
     const body = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
     return Buffer.concat([Buffer.from([1, this.#current]), nonce, body, cipher.getAuthTag()]);
@@ -37,7 +40,7 @@ export class FieldCrypto {
     const key = this.#keys.get(sealed[1] ?? 0);
     if (sealed[0] !== 1 || !key || sealed.length < 30) throw new ApiError("INTEGRITY_FAILURE");
     try {
-      const decipher = createDecipheriv("aes-256-gcm", key, sealed.subarray(2, 14));
+      const decipher = createDecipheriv("aes-256-gcm", key, sealed.subarray(2, 14), TAG);
       decipher.setAAD(Buffer.from(JSON.stringify(context)));
       decipher.setAuthTag(sealed.subarray(-16));
       return Buffer.concat([decipher.update(sealed.subarray(14, -16)), decipher.final()]).toString("utf8");

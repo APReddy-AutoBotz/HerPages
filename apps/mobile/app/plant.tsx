@@ -6,7 +6,7 @@ import { copy } from "@/copy";
 import { flowersIn, growthDay, growthKind, growthName } from "@/features/growth";
 import { useTheme } from "@/theme/theme";
 import { Button, Card, Chip, ChipRow, Group, Loading, RowLink, Screen, Txt } from "@/ui/kit";
-import { Flower, Plant } from "@/ui/plant";
+import { Flower, Plant, useStanding } from "@/ui/plant";
 import { useVault, useVaultData } from "@/vault/vault-provider";
 
 /** Her whole plant. Every leaf has the number and the name of what she did, on the plant and again in a list. */
@@ -19,10 +19,12 @@ export default function MyPlant() {
   const { leaf: asked } = useLocalSearchParams<{ leaf?: string }>();
   const [chosen, setChosen] = useState<number | null>(asked ? Number(asked) : null);
   const [shown, setShown] = useState<number | null>(null);
-  if (!grown) return <Screen back title={t.title}><Loading /></Screen>;
-
-  const plants = plantsOf(kindOf(preferences.matters), grown.map((one) => ({ ...one, title: growthName(one) })));
+  const room = { width: Math.min(560, width - 24), height: Math.round(Math.max(300, Math.min(520, height * 0.52))) };
+  const plants = plantsOf(kindOf(preferences.matters), (grown ?? []).map((one) => ({ ...one, title: growthName(one) })));
   const at = Math.min(shown ?? plants.length - 1, plants.length - 1), plant = plants[at]!;
+  const stand = useStanding(plant.kind, plant.leaves.length, room.width, room.height);
+  if (!grown) return <Screen back title={t.title} plant={<View style={{ height: room.height }} />} stand={stand}><Loading /></Screen>;
+
   const leaf = plant.leaves.find(({ number }) => number === chosen) ?? plant.leaves.at(-1);
   const open = (item: (typeof grown)[number]) => router.push(item.kind === "page" ? `/page/${item.source}` : `/goals/${item.source}`);
   const label = t.label(grown.length, flowersIn(grown));
@@ -33,11 +35,10 @@ export default function MyPlant() {
         <>
           <Txt variant="title">{t.title}</Txt>
           <Txt variant="strong">{grown.length === 0 ? t.none : t.count(grown.length, flowersIn(grown))}</Txt>
-          <View style={{ alignItems: "center" }}>
-            <Plant key={at} motion="always" kind={plant.kind} leaves={plant.leaves} numbered named={leaf?.number ?? null} onChoose={setChosen} label={label} width={Math.min(560, width - 24)} height={Math.max(300, Math.min(500, height * 0.5))} />
-          </View>
         </>
       }
+      plant={<Plant key={at} motion="always" dew="stay" kind={plant.kind} leaves={plant.leaves} named={leaf?.number ?? null} onChoose={setChosen} label={label} width={room.width} height={room.height} />}
+      stand={stand}
     >
       {plants.length > 1 ? (
         <ChipRow radio label={t.plants}>

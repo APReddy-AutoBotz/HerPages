@@ -1,5 +1,5 @@
 import { setTimeout as rest } from "node:timers/promises";
-import { StorageFields, storageSettings } from "@herpages/api/config";
+import { CertificateText, StorageFields, storageSettings } from "@herpages/api/config";
 import { s3Store } from "@herpages/api/object-store";
 import { ServiceDatabase } from "@herpages/service-db";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { Worker } from "./worker.js";
 
 const env = z.object({
   WORKER_DATABASE_URL: z.string().startsWith("postgres"),
-  DATABASE_CA: z.string().optional(),
+  DATABASE_CA: CertificateText,
   SUPABASE_URL: z.url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
   ...StorageFields,

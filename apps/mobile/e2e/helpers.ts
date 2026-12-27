@@ -55,6 +55,9 @@ export async function makeWords(page: Page): Promise<string[]> {
 /** From the screen that offers to make them. */
 export async function showAndProveWords(page: Page): Promise<string[]> {
   await button(page, "Show my words").click();
+  return writeDownAndProve(page);
+}
+export async function writeDownAndProve(page: Page): Promise<string[]> {
   const words = await Promise.all(Array.from({ length: 24 }, (_, i) => page.getByTestId(`word-${i + 1}`).innerText()));
   await button(page, "I've written them down").click();
   const asked = page.getByRole("textbox", { name: /^Word \d+$/ });

@@ -1,9 +1,8 @@
 import { browseListings, suggestActivities, type Listing, type Match } from "@herpages/catalog";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { canHaveAccount } from "@/account/settings";
 import { copy, dayAndShortMonth, dayOf, deadlineText } from "@/copy";
-import { StateLabel } from "@/features/listing-state";
+import { StateLabel, whyShown } from "@/features/listing-state";
 import { ActivityRow } from "@/features/activity-row";
 import { useActivities } from "@/online/activities";
 import { useListings } from "@/online/listings";
@@ -15,7 +14,8 @@ type View_ = (typeof VIEWS)[number];
 const CATEGORIES = Object.keys(copy.discover.categories) as Listing["category"][];
 
 function ListingRow({ match, onPress }: { match: Match; onPress: () => void }) {
-  const { listing, state, reasons } = match;
+  const { listing, state } = match;
+  const reasons = whyShown(match);
   const open = listing.deadline && state !== "expired";
   // The last day in the listing's own country, not in this phone's.
   const last = listing.deadline ? dayAndShortMonth(new Intl.DateTimeFormat("en-CA", { timeZone: listing.timezone }).format(new Date(listing.deadline))) : null;
@@ -33,7 +33,7 @@ function ListingRow({ match, onPress }: { match: Match; onPress: () => void }) {
 export default function Discover() {
   const t = copy.discover;
   const router = useRouter();
-  const { age, persona } = useVault();
+  const { age, accountAllowed } = useVault();
   const { listings, from, state, at } = useListings();
   const { activities: offered } = useActivities();
   const [view, setView] = useState<View_>("opportunities");
@@ -68,7 +68,7 @@ export default function Discover() {
 
       {view === "opportunities" ? (
         <>
-          {canHaveAccount(persona !== null, age) ? <Group><RowLink icon="discover" label={copy.online.programs.link} detail={copy.online.programs.linkHint} onPress={() => router.push("/online/programs")} /></Group> : null}
+          {accountAllowed ? <Group><RowLink icon="discover" label={copy.online.programs.link} detail={copy.online.programs.linkHint} onPress={() => router.push("/online/programs")} /></Group> : null}
           <Field search label={t.search} value={query} onChangeText={setQuery} inputMode="search" />
           <FilterRow label={t.opportunities}>
             <Chip label={t.remote} selected={remoteOnly} onPress={() => setRemote(!remoteOnly)} />
@@ -82,8 +82,8 @@ export default function Discover() {
       {view === "activities" ? (
         <Group>
           {activities.length === 0 ? <Txt tone="mutedText" style={{ paddingVertical: 12 }}>{copy.today.activityNone}</Txt> : null}
-          {activities.map(({ activity, reason }) => (
-            <ActivityRow key={activity.id} activity={activity} reason={reason} purpose onPress={() => router.push(`/activity/${activity.id}`)} />
+          {activities.map(({ activity, shared }) => (
+            <ActivityRow key={activity.id} activity={activity} shared={shared} purpose onPress={() => router.push(`/activity/${activity.id}`)} />
           ))}
         </Group>
       ) : matches.length === 0 ? (

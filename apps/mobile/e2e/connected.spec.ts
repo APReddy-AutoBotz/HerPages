@@ -1,7 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
-import { ask, enterCode, noAccessibilityFaults, openAccount, signIn, someone } from "./account";
-import { CAMERA } from "./camera";
+import { readFile } from "node:fs/promises";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { ask, enterCode, noAccessibilityFaults, openAccount, pointCameraAt, signIn, someone } from "./account";
 import { addPhoto, box, button, link, openSample, setUp, showAndProveWords, tab, writePage } from "./helpers";
 
 /** The account and backup screens against the real API and database. Only the email and the age check are played. */
@@ -34,15 +33,6 @@ async function signedInElsewhere(browser: Browser, email: string) {
   await link(page, /Open my backup/).click();
   await signIn(page, email);
   return page;
-}
-/** Holds the other phone's screen in front of this one's camera. */
-async function pointCameraAt(shown: Locator) {
-  const picture = await shown.page().context().newPage();
-  await picture.setViewportSize({ width: 640, height: 480 });
-  await picture.setContent(`<body style="margin:0;display:grid;place-items:center;height:480px;background:#777"><img src="data:image/png;base64,${(await shown.screenshot()).toString("base64")}" style="height:400px">`);
-  const frame = await picture.screenshot({ type: "jpeg", quality: 95 });
-  await writeFile(CAMERA, Buffer.concat(Array.from({ length: 5 }, () => frame)));
-  await picture.close();
 }
 async function newPhone(browser: Browser, email: string, words: string) {
   const page = await signedInElsewhere(browser, email);

@@ -1,9 +1,12 @@
 import { listingState, suggestActivities } from "@herpages/catalog";
 import { addDays, civilDateOf, occurrences, type QuietHours } from "@herpages/domain";
 import { kindOf, plantsOf } from "@herpages/plant";
+import { getRecovery } from "@herpages/vault-archive";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NEW_WORDS_SINCE } from "@/account/account";
 import { copy, dayAndMonth, deadlineText } from "@/copy";
 import { chapterLabel, suggestedChapter } from "@/features/personas";
 import { NO_QUIET_HOURS } from "@/features/quiet-hours";
@@ -12,8 +15,8 @@ import { ActivityRow } from "@/features/activity-row";
 import { useActivities } from "@/online/activities";
 import { useListings } from "@/online/listings";
 import { useTheme } from "@/theme/theme";
-import { Button, Card, CheckRow, Group, Loading, RowLink, Screen, Txt } from "@/ui/kit";
-import { Plant } from "@/ui/plant";
+import { Between, Button, Card, CheckRow, Glass, Group, Loading, RowLink, Screen, Txt, UNDER_POT, useFocusRing } from "@/ui/kit";
+import { Flower, Plant, useStanding } from "@/ui/plant";
 import { PageEntry } from "@/ui/page-sheet";
 import { useStore, useVault, useVaultData } from "@/vault/vault-provider";
 
@@ -23,6 +26,7 @@ export default function Today() {
   const { run } = useStore();
   const { simpleNavigation, scale } = useTheme();
   const { width, height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
   const { profile, age, preferences, setPreferences, persona } = useVault();
   const [now] = useState(() => new Date());
   const today = civilDateOf(now);
@@ -31,10 +35,12 @@ export default function Today() {
   const { activities } = useActivities();
 
   const data = useVaultData(async (store) => {
+    const wordsSince = await store.getSetting<string>(NEW_WORDS_SINCE);
     const quiet = (await store.getSetting<QuietHours>("quiet_hours")) ?? NO_QUIET_HOURS;
     const routines = (await store.listRoutines(yesterday)).filter((r) => r.enabled);
     const saved = new Set((await store.listSavedOpportunities()).map((s) => s.opportunityId));
     return {
+      needsNewWords: wordsSince !== null && ((await getRecovery(store))?.provedAt ?? "") <= wordsSince,
       draft: await store.findDraft(null),
       goal: (await store.listGoals()).find((g) => g.status === "active") ?? null,
       // Yesterday is included because quiet hours can move a late routine into this morning.
@@ -56,22 +62,20 @@ export default function Today() {
       <Txt variant="hersGreeting">{t.hello(profile.name)}</Txt>
     </>
   );
-  if (!data || !activities) return <Screen tab head={words}><Loading /></Screen>;
+  // Her plant takes what the greeting above it and the glass below it leave, so that she can write without scrolling.
+  const room = { width: Math.min(480, width - 32), height: Math.round(Math.max(200, Math.min(480, height - top - bottom - 345 - (scale - 1) * 360))) };
+  const grown = data?.grown ?? [];
+  const plant = plantsOf(kindOf(preferences.matters), grown.map((one) => ({ ...one, title: growthName(one) }))).at(-1)!;
+  const stand = useStanding(plant.kind, plant.leaves.length, room.width, room.height);
+  if (!data || !activities) return <Screen tab head={words} plant={<View style={{ height: room.height }} />} stand={stand}><Loading /></Screen>;
   const latest = data.latest[0];
   const suggested = suggestActivities(activities, { interests: data.interests, age }, data.choices)[0];
-  const { grown } = data, flowers = flowersIn(grown), newest = grown.at(-1);
-  const plant = plantsOf(kindOf(preferences.matters), grown.map((one) => ({ ...one, title: growthName(one) }))).at(-1)!;
-  const label = copy.plant.label(grown.length, flowers);
-  const head = (
-    <>
-      {words}
-      <View style={{ alignItems: "center" }}>
-        <Plant kind={plant.kind} leaves={plant.leaves} numbered named={grown.length} onChoose={(leaf) => router.push(`/plant?leaf=${leaf}`)} label={label} width={Math.min(480, width - 32)} height={Math.max(210, Math.min(350, height * (scale > 1 ? 0.28 : 0.37)))} />
-      </View>
-      {newest ? (
-        <RowLink label={copy.plant.count(grown.length, flowers)} detail={copy.plant.newest(grown.length, growthName(newest))} onPress={() => router.push("/plant")} />
-      ) : <Txt style={{ textAlign: "center" }}>{copy.plant.none}</Txt>}
-    </>
+  const flowers = flowersIn(grown);
+  const hers = (
+    <Plant
+      kind={plant.kind} leaves={plant.leaves} dew="pass" label={copy.plant.label(grown.length, flowers)} empty={copy.plant.none}
+      onOpen={(leaf) => router.push(`/plant?leaf=${leaf}`)} width={room.width} height={room.height}
+    />
   );
 
   const closing = (listings ?? []).filter((l) => data.saved.has(l.id) && listingState(l, now) === "closing_soon");
@@ -85,11 +89,24 @@ export default function Today() {
   const step = data.goal?.steps.find((s) => !s.doneAt);
 
   return (
-    <Screen tab rooted head={head}>
-      <Card style={{ gap: 16 }}>
+    <Screen tab head={words} plant={hers} stand={stand}>
+      {/* The glass stands on the table in front of the pot. */}
+      <Glass rises style={{ marginTop: -(UNDER_POT + stand + 6) }}>
         <Txt variant="hersAsk" level={2}>{data.draft ? t.draft : t.prompt}</Txt>
-        <Button icon="pen" label={data.draft ? t.draftAction : t.write} onPress={() => router.push("/page/new")} />
-      </Card>
+        {/* Where the two do not fit side by side, the button comes first: writing must never need scrolling. */}
+        <View style={{ flexDirection: "row", flexWrap: "wrap-reverse", alignItems: "center", justifyContent: "space-between", columnGap: 12, rowGap: 8 }}>
+          {grown.length > 0 ? <Count leaves={grown.length} flowers={flowers} onPress={() => router.push("/plant")} /> : <View />}
+          <Button icon="pen" label={data.draft ? t.draftAction : t.write} onPress={() => router.push("/page/new")} style={{ flexGrow: grown.length > 0 ? 0 : 1 }} />
+        </View>
+      </Glass>
+
+      {data.needsNewWords ? (
+        <Card>
+          <Txt variant="heading">{copy.family.takeOver.newWords}</Txt>
+          <Txt>{copy.family.takeOver.newWordsBody}</Txt>
+          <Button kind="secondary" label={copy.family.takeOver.newWordsAction} onPress={() => router.push("/encrypted-copy")} style={{ alignSelf: "flex-start" }} />
+        </Card>
+      ) : null}
 
       {offer ? (
         <Card>
@@ -148,7 +165,7 @@ export default function Today() {
 
       <Group title={t.activity}>
         {suggested ? (
-          <ActivityRow activity={suggested.activity} reason={suggested.reason} onPress={() => router.push(`/activity/${suggested.activity.id}`)} />
+          <ActivityRow activity={suggested.activity} shared={suggested.shared} onPress={() => router.push(`/activity/${suggested.activity.id}`)} />
         ) : <Txt tone="mutedText" style={{ paddingVertical: 12 }}>{t.activityNone}</Txt>}
       </Group>
 
@@ -171,5 +188,24 @@ export default function Today() {
         </Group>
       ) : null}
     </Screen>
+  );
+}
+
+/** How many leaves she has, large on the glass. It opens her whole plant, where every leaf is named. */
+function Count({ leaves, flowers, onPress }: { leaves: number; flowers: number; onPress: () => void }) {
+  const { ring, handlers } = useFocusRing();
+  return (
+    <Pressable role="link" aria-label={copy.plant.opens(leaves, flowers)} onPress={onPress} {...handlers} style={({ pressed }) => [{ flexDirection: "row", alignItems: "baseline", gap: 7, minHeight: 48, paddingRight: 6, borderRadius: 12, opacity: pressed ? 0.7 : 1 }, ring]}>
+      <Txt variant="score" plain>{leaves}</Txt>
+      <Between />
+      <Txt variant="onGlass">{copy.plant.leavesWord(leaves)}</Txt>
+      {flowers > 0 ? (
+        <>
+          <Between />
+          <View style={{ marginLeft: 5, marginBottom: -3 }}><Flower size={24} /></View>
+          <Txt variant="onGlass">{flowers}</Txt>
+        </>
+      ) : null}
+    </Pressable>
   );
 }

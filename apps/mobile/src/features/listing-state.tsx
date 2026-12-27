@@ -1,4 +1,4 @@
-import type { ListingState } from "@herpages/catalog";
+import type { ListingState, Match } from "@herpages/catalog";
 import { View } from "react-native";
 import { copy } from "@/copy";
 import { useTheme } from "@/theme/theme";
@@ -23,3 +23,7 @@ export function StateLabel({ state }: { state: ListingState }) {
     </View>
   );
 }
+
+/** Why a listing is shown, naming only what she chose or wrote herself. */
+export const whyShown = ({ shared, ageFit }: Match): string[] =>
+  [...shared.map((id) => copy.discover.youChose(copy.interests.names[id])), ...(ageFit === "fits" ? [copy.discover.ageFits] : [])];

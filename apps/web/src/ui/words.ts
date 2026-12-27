@@ -36,7 +36,7 @@ export function moment(iso: string, timeZone = "Asia/Kolkata", withTime = true):
 export const day = (iso: string) => moment(iso, "Asia/Kolkata", false);
 
 export const deadline = (l: Pick<Listing, "deadline" | "timezone">) =>
-  l.deadline ? `${moment(l.deadline, l.timezone)} (${l.timezone.split("/").at(-1)!.replaceAll("_", " ")} time)` : "No deadline stated";
+  l.deadline ? `${moment(l.deadline, l.timezone)} (${l.timezone === "Asia/Kolkata" ? "India" : l.timezone.split("/").at(-1)!.replaceAll("_", " ")} time)` : "No deadline stated";
 /** The day or the month of a deadline, on its own, to stand beside a listing. */
 export const inCorner = (l: Pick<Listing, "deadline" | "timezone">, part: "day" | "month") =>
   l.deadline ? new Intl.DateTimeFormat("en-IN", { timeZone: l.timezone, ...(part === "day" ? { day: "numeric" } : { month: "short" }) }).format(new Date(l.deadline)) : "";

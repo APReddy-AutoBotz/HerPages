@@ -34,7 +34,8 @@ apps/mobile/            The phone app (React Native + Expo): private Pages, goal
 apps/web/               Website: public opportunities, organization workspace, editors, moderators, operations
 services/api/           Fastify API
 services/worker/        Background jobs: deletion, expiry, notifications, check-ins
-supabase/               Service database migrations, backup and restore scripts, set-up notes
+supabase/               Service database migrations, backup and restore scripts, set-up steps
+services/project/       Commands that set up, check and try out a Supabase project
 packages/vault-*        The encrypted store on the phone, the encrypted copy, cloud backup
 packages/policy, domain, catalog, contracts, design-tokens, plant, service-db, assistance
 ```

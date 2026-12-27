@@ -52,5 +52,7 @@ cam = bpy.data.objects.new("camera", bpy.data.cameras.new("camera")); s.collecti
 cam.data.type = "ORTHO"; cam.data.ortho_scale = GAP * COUNT; cam.location = (GAP * (COUNT - 1) / 2, -10, 0); cam.rotation_euler = (math.pi / 2, 0, 0)
 s.render.resolution_x = SIZE * COUNT; s.render.resolution_y = SIZE
 w = bpy.data.worlds.new("sky"); s.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.95, .96, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .8
-sun = bpy.data.lights.new("sun", "SUN"); sun.energy = 3; sun.angle = .3; o = bpy.data.objects.new("sun", sun); o.rotation_euler = Vector((1.6, 2, -2.2)).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(o)
+# The sun stands where it stands for every plant and for the room: to the right, 52 degrees round and 30 degrees high.
+az, el = math.radians(52), math.radians(30); sunward = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+sun = bpy.data.lights.new("sun", "SUN"); sun.energy = 3; sun.angle = .3; sun.color = (1, .93, .84); o = bpy.data.objects.new("sun", sun); o.rotation_euler = sunward.to_track_quat("Z", "Y").to_euler(); s.collection.objects.link(o)
 s.render.filepath = OUT; bpy.ops.render.render(write_still=True)

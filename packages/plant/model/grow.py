@@ -2,7 +2,12 @@
 
 Run with Blender's own Python module: python grow.py MODELS OUT KIND [height] [samples] [stages,...]
 MODELS holds Poly Haven's scans as MODELS/<name>/<name>.gltf. Writes OUT/KIND/s-<n>.png, the plant with its
-first n leaves, and OUT/KIND/m-<n>.png, only the part that is new. layers.py turns those into what is shipped.
+first n leaves, OUT/KIND/m-<n>.png, only the part that is new, and OUT/KIND/w-<n>.png, the wall and the table
+behind it with its shadow on them. layers.py turns those into what is shipped. A stage of -1 photographs nothing
+and only writes OUT/KIND/plant.json.
+
+The plant stands on a table in front of a wall, in the sun that room.py lets through the window: from the right,
+52 degrees round and 30 degrees high. So a plant and the light of the room it is shown in belong together.
 """
 import bpy  # first: it brings bmesh and mathutils
 import bmesh, json, math, os, sys
@@ -17,9 +22,9 @@ SHAPE = .86  # width of a picture to its height
 
 # pot: (scan, height it is scaled to); body: (scan, words in the names of its meshes, scale, sideways, depth, turn)
 KINDS = {
-    "heart": dict(own="potted_plant_02", leaves="leaves", units=20, turn=25, stalks=True, black=True, swap=True),
+    "heart": dict(own="potted_plant_02", leaves="leaves", units=20, turn=25, stalks=True, black=True, swap=True, smaller=.8),
     "shrub": dict(own="potted_plant_01", leaves="leaves", stem="stem", units=24, black=True),
-    "zebra": dict(own="potted_plant_04", leaves="_04_plant", units=17, bright=1.05, core=True),
+    "zebra": dict(own="potted_plant_04", leaves="_04_plant", units=17, bright=1.05, core=True, smaller=.84),
     "money": dict(pot=("potted_plant_02", ("_pot", "_dirt")), pot_size=.27, grown=.42, body=[("pachira_aquatica_01", "k_a", 0, 0, 0), ("pachira_aquatica_01", "s_a", 0, 0, 0)], leaves="leaves", stem="bark", units=13),
     "periwinkle": dict(pot=("potted_plant_01", ("_pot", "_pebbles")), pot_size=.34, grown=.52, body=[("periwinkle_plant", f"_{n}_", x, y, t) for n, x, y, t in (("01", 0, 0, 0), ("02", -.05, -.03, 70), ("03", .05, -.05, 150), ("04", 0, -.08, 220))], leaves="periwinkle", units=22, twigs=True, greener=True, bare=True, black=True),
     "anthurium": dict(pot=("potted_plant_04", ("_pot", "_dirt", "_ground")), pot_size=.52, grown=.66, body=[("anthurium_botany_01", "_01_a", 0, 0, 0), ("anthurium_botany_01", "_01_c", 0, 0, 65)], leaves="anthurium", units=15),
@@ -76,7 +81,7 @@ for m in bpy.data.materials:
         # Light passes through a leaf, which is most of what makes it look alive.
         n, l = m.node_tree.nodes, m.node_tree.links; src = b.inputs["Base Color"].links[0].from_socket if b.inputs["Base Color"].links else None
         if src:
-            hsv = n.new("ShaderNodeHueSaturation"); hsv.inputs["Value"].default_value = K.get("bright", 1.22); hsv.inputs["Saturation"].default_value = 1.12
+            hsv = n.new("ShaderNodeHueSaturation"); hsv.inputs["Value"].default_value = K.get("bright", 1.0); hsv.inputs["Saturation"].default_value = 1.18
             l.new(src, hsv.inputs["Color"]); l.new(hsv.outputs[0], b.inputs["Base Color"])
             t = n.new("ShaderNodeBsdfTranslucent"); l.new(hsv.outputs[0], t.inputs[0]); mx = n.new("ShaderNodeMixShader"); mx.inputs[0].default_value = .3
             clear = n.new("ShaderNodeBsdfTransparent"); cut = n.new("ShaderNodeMixShader"); out = n["Material Output"] if "Material Output" in n else next(x for x in n if x.type == "OUTPUT_MATERIAL")
@@ -145,6 +150,9 @@ while len(units) > K["units"]:
     v["parts"] += u["parts"]; v["pts"] += u["pts"]; units = rest
 print("UNITS", KIND, len(pieces), "->", len(units))
 
+if K.get("smaller"):  # the scan's own pot is heavy for a plant of this height
+    a, b = span(pot); rim = Matrix.Translation(((a.x + b.x) / 2, (a.y + b.y) / 2, b.z))
+    for o in pot: o.data.transform(rim @ Matrix.Scale(K["smaller"], 4) @ rim.inverted())
 lo, hi = span(pot + leafy + stems); top = hi.z
 centre = span(pot); axis = Vector(((centre[0].x + centre[1].x) / 2, (centre[0].y + centre[1].y) / 2, 0))
 view = Matrix.Rotation(math.radians(K.get("turn", 0)), 4, "Z") @ Matrix.Translation(-axis)
@@ -169,16 +177,43 @@ for o in leafy: bpy.data.objects.remove(o)
 everything = pot + stems + [o for made in leaves for o in made]
 lo, hi = span(everything); tall = hi.z - lo.z; tilt = math.radians(9)
 s.render.engine = "CYCLES"; s.cycles.samples = SAMPLES; s.cycles.use_denoising = True; s.cycles.seed = 1; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = .05; s.cycles.adaptive_min_samples = 8; s.cycles.max_bounces = 5; s.cycles.transparent_max_bounces = 12; s.render.film_transparent = True; s.render.use_persistent_data = True
-s.render.resolution_y = H; s.render.resolution_x = round(H * SHAPE); s.render.image_settings.color_mode = "RGBA"; s.view_settings.view_transform = "Standard"
+s.render.resolution_y = H; s.render.resolution_x = round(H * SHAPE); s.render.image_settings.color_mode = "RGBA"; 
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); s.collection.objects.link(cam); s.camera = cam; cam.data.type = "ORTHO"
 wide = max(abs(lo.x), abs(hi.x)) * 2; frame = max(tall * 1.1, wide * 1.04 / SHAPE); cam.data.ortho_scale = frame if SHAPE < 1 else frame * SHAPE
 mid = Vector((0, 0, lo.z - frame * .045 + frame / 2)); cam.location = mid + Vector((0, -math.cos(tilt), math.sin(tilt))) * 8 * tall; cam.rotation_euler = (math.pi / 2 - tilt, 0, 0); cam.data.clip_end = 100 * tall
-world = bpy.data.worlds.new("w"); s.world = world; world.use_nodes = True; world.node_tree.nodes["Background"].inputs[0].default_value = (.93, .96, 1, 1); world.node_tree.nodes["Background"].inputs[1].default_value = .8
+world = bpy.data.worlds.new("w"); s.world = world; world.use_nodes = True; world.node_tree.nodes["Background"].inputs[1].default_value = 0
+s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"
+# The sun comes from the right through a window, as it does on every wall of the app (see room.py).
+unit = tall / .56; az, el = math.radians(52), math.radians(30); sunward = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+sun = bpy.data.lights.new("sun", "SUN"); sun.energy = K.get("sun", 7.6); sun.angle = math.radians(1.2); sun.color = (1, .89, .74); sun = bpy.data.objects.new("sun", sun); sun.rotation_euler = sunward.to_track_quat("Z", "Y").to_euler(); s.collection.objects.link(sun)
+softs = []
 def lamp(at, power, size, colour):
-    l = bpy.data.lights.new("l", "AREA"); l.energy = power * tall * tall; l.size = size * tall; l.color = colour; o = bpy.data.objects.new("l", l); s.collection.objects.link(o)
-    o.location = mid + Vector(at) * tall; o.rotation_euler = (mid - o.location).to_track_quat("-Z", "Y").to_euler()
-lamp((-1.9, -2.2, 2.5), 205, .8, (1, .95, .86)); lamp((2.4, -2.2, .7), 40, 2.5, (.9, .95, 1)); lamp((1.4, 2.2, 1.8), 110, 1.4, (1, .97, .88))
+    l = bpy.data.lights.new("l", "AREA"); l.energy = power * unit * unit; l.size = size * unit; l.color = colour; o = bpy.data.objects.new("l", l); s.collection.objects.link(o); softs.append(o)
+    o.location = mid + Vector(at) * unit; o.rotation_euler = (mid - o.location).to_track_quat("-Z", "Y").to_euler()
+lamp((.5, -2.4, 2.6), 78, 3.2, (.9, .95, 1)); lamp((-2.4, -1.9, .4), 30, 2.6, (.92, .95, 1)); lamp((.3, -3, -.1), 13, 3, (1, .96, .92))
+# On the table the plant leaves only a soft shade. The hard shadow of the sun is a picture of its own, because it takes the colour of the wall.
 bpy.ops.mesh.primitive_plane_add(size=40 * tall, location=(0, 0, lo.z)); ground = bpy.context.object; ground.is_shadow_catcher = True
+own = bpy.data.collections.new("own"); s.collection.children.link(own)
+for o in everything: own.objects.link(o)
+sun.light_linking.receiver_collection = own
+
+plain = bpy.data.materials.new("plain"); plain.use_nodes = True; plain.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.8, .8, .8, 1); plain.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1; plain.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
+deep = max(.17 * unit, max(max(abs(v.co.x), abs(v.co.y)) for o in pot for v in o.data.vertices) + .05 * unit); far = 20 * tall
+me = bpy.data.meshes.new("room"); me.from_pydata([(-far, -far, lo.z), (far, -far, lo.z), (far, deep, lo.z), (-far, deep, lo.z), (-far, deep, far), (far, deep, far)], [], [(0, 1, 2, 3), (3, 2, 5, 4)]); me.materials.append(plain); room = bpy.data.objects.new("room", me); s.collection.objects.link(room); own.objects.link(room); room.hide_render = True
+WIDER = 1.6  # the picture of the shadow ends at the same right edge and is wider, because the shadow falls to the left
+
+def shadow(path):
+    """Where the plant keeps the sun off the wall and the table."""
+    room.hide_render = False; ground.hide_render = True
+    for o in everything: o.visible_camera = False; o.is_holdout = False
+    for o in softs: o.hide_render = True
+    old = (cam.location.copy(), cam.data.ortho_scale, s.render.resolution_x, s.render.resolution_y, s.cycles.samples, s.cycles.max_bounces, s.view_settings.view_transform, s.render.film_transparent)
+    high = frame; across = frame * SHAPE; cam.location = cam.location - Vector((across * (WIDER - 1) / 2, 0, 0)); s.render.resolution_y = 300; s.render.resolution_x = round(300 * SHAPE * WIDER); cam.data.ortho_scale = max(high, across * WIDER)
+    s.cycles.samples = 24; s.cycles.max_bounces = 0; s.cycles.use_denoising = True; s.view_settings.view_transform = "Raw"; s.render.film_transparent = False; s.render.filepath = path; bpy.ops.render.render(write_still=True)
+    cam.location, cam.data.ortho_scale, s.render.resolution_x, s.render.resolution_y, s.cycles.samples, s.cycles.max_bounces, s.view_settings.view_transform, s.render.film_transparent = old
+    room.hide_render = True; ground.hide_render = False
+    for o in everything: o.visible_camera = True
+    for o in softs: o.hide_render = False
 
 def show(n, only_new):
     height = max([v.co.z for made in leaves[:n] for o in made for v in o.data.vertices], default=-1e9)
@@ -196,8 +231,11 @@ def show(n, only_new):
             g = o.vertex_groups.get("up") or o.vertex_groups.new(name="up"); g.remove(range(len(o.data.vertices))); g.add([v.index for v in o.data.vertices if v.co.z < reach], 1, "REPLACE")
             m = o.modifiers.new("cut", "MASK"); m.vertex_group = "up"
 where = f"{OUT}/{KIND}"; os.makedirs(where, exist_ok=True)
-json.dump(dict(leaves=len(leaves)), open(f"{where}/plant.json", "w"))
+# How far down the photograph the wall meets the table, as a part of its height.
+line = .5 - (deep * math.sin(tilt) + (lo.z - mid.z) * math.cos(tilt)) / frame
+json.dump(dict(leaves=len(leaves), line=round(line, 4)), open(f"{where}/plant.json", "w"))
 for n in range(len(leaves) + 1):
     if ONLY and n not in ONLY: continue
     show(n, False); s.cycles.samples = SAMPLES; s.cycles.use_denoising = True; s.render.filepath = f"{where}/s-{n:02d}.png"; bpy.ops.render.render(write_still=True)
+    shadow(f"{where}/w-{n:02d}.png")
     if n: show(n, True); s.cycles.samples = 16; s.cycles.use_denoising = False; s.render.filepath = f"{where}/m-{n:02d}.png"; bpy.ops.render.render(write_still=True)

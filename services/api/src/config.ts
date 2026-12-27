@@ -11,12 +11,15 @@ export const StorageFields = {
 };
 type StorageEnvironment = { [name in keyof typeof StorageFields]?: string | undefined };
 
+/** Hosting panels and Docker take one line only, so line breaks may be written as \\n. */
+export const CertificateText = z.string().transform((text) => text.replaceAll("\\n", "\n")).optional();
+
 const Environment = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   API_HOST: z.string().min(1).default("127.0.0.1"),
   SUPABASE_URL: z.url().optional(),
   DATABASE_URL: z.string().startsWith("postgres").optional(),
-  DATABASE_CA: z.string().optional(),
+  DATABASE_CA: CertificateText,
   // "1:<base64 of 32 bytes>,2:<...>"; the highest number is used for new values.
   FIELD_KEYS: z.string().optional(),
   ...StorageFields,

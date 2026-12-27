@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+/.herpages/
 *.pem
 *.p12
 *.p8

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { CapabilityName } from "@herpages/contracts";
 import { evaluateCapability, subjectFromAttestation, type AssuranceLevel } from "@herpages/policy";
-import type { Guard } from "../http.js";
+import { type Guard, PER_ADDRESS } from "../http.js";
 
 const POLICY_VERSION = "draft-1";
 const ADULT_AGE = { IN: 18 } as const;
@@ -10,7 +10,7 @@ export function accountRoutes(app: FastifyInstance, guard: Guard) {
   // Repeating this is harmless: the same sign-in always opens the same account.
   app.post("/v1/me", async (request, reply) => {
     guard.requireFlag("real_personal_vault");
-    await guard.limit("open", guard.visitor(request), 20);
+    await guard.limit("open", guard.visitor(request), PER_ADDRESS.openings);
     const signIn = await guard.verified(request);
     await guard.services.db.asPublic((q) => q.one("select hp.open_account($1)", [signIn.authUserId]));
     return reply.status(204).send();

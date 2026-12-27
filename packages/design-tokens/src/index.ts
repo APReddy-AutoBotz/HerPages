@@ -56,24 +56,55 @@ export const stages = {
   evergreen: { accent1: "#285F52", accent2: "#B29BC7", warm: "#C09A63", surface: "#FAF8F1" },
 } as const;
 
-/**
- * What a chapter changes: the sky at the top of a screen, which melts into the page, the
- * colour of what can be pressed. Its pot and flowers are in packages/plant. Words on a sky are always
- * in the ordinary text colour. `plain` is for someone who has not chosen a chapter.
- */
-export const skies = {
-  plain: { sky: "#E8E3FE", action: "#5443B4", nightSky: "#3A3060", nightAction: "#CFC4FF" },
-  first_pages: { sky: "#FFE6D5", action: "#6A4FB3", nightSky: "#4B3563", nightAction: "#FFCFAE" },
-  wonder: { sky: "#FFEBC2", action: "#4B4DC4", nightSky: "#4B3814", nightAction: "#FFD58A" },
-  bloom: { sky: "#C9F1E7", action: "#0F6B5C", nightSky: "#19463F", nightAction: "#8FE0CF" },
-  aura: { sky: "#FBDDE6", action: "#97385A", nightSky: "#5E2F42", nightAction: "#F6B9CB" },
-  horizon: { sky: "#FFE0DA", action: "#5546CF", nightSky: "#64302D", nightAction: "#C6BEFF" },
-  rise: { sky: "#DEE3FF", action: "#4340BD", nightSky: "#2F2F73", nightAction: "#BFC4FF" },
-  momentum: { sky: "#CDECE9", action: "#1D6E6C", nightSky: "#1A4345", nightAction: "#95D8D4" },
-  rooted: { sky: "#F3E5F0", action: "#6B3A5E", nightSky: "#4F2F47", nightAction: "#E8BBD8" },
-  flourish: { sky: "#D2E9F5", action: "#1E5A7D", nightSky: "#1D4660", nightAction: "#A8D4ED" },
-  evergreen: { sky: "#D9ECDC", action: "#285F52", nightSky: "#20433D", nightAction: "#AADABD" },
+/** What the room is made of besides its wall. */
+export const room = {
+  /** Words and anything to press on a wall or on glass. */
+  onWall: "#FAF8FC",
+  /** How much of the wall's own colour a pane of glass has. The rest is what lies behind it, blurred. */
+  glass: 0.62,
+  /** The glass of the tab bar is light, so that pages can pass under it in any colour. */
+  barGlass: 0.82,
+  /** The table the plant stands on is the wall with a little less light. */
+  table: 0.9,
+  /** What is pressed on a wall or on glass is set into it: this much black by day, this much white by night. */
+  setIn: { day: 0.18, night: 0.1 },
+  /** At night a wall keeps this much of its colour and the rest is `night`. The moon on it keeps this much of the day's light. */
+  night: "#0D0B14",
+  nightWall: 0.42,
+  nightLight: 0.3,
 } as const;
+
+/**
+ * Her room. Every chapter paints its wall in a deep colour of its own, and the sun falls on it through a window.
+ * `wall` carries pearl words, and on paper it is the colour of what can be pressed. `light` is the same wall where
+ * the sun reaches it, so no word ever stands on it alone. At night the wall is nearly dark, the window lets in the
+ * moon, and what can be pressed is light (`nightAction`). `plain` is for someone who has not chosen a chapter.
+ */
+const paint = (wall: string, light: string, nightAction: string) => {
+  const nightWall = mix(wall, room.night, room.nightWall);
+  return { wall, light, nightWall, nightLight: mix(light, nightWall, room.nightLight), nightAction };
+};
+export const rooms = {
+  plain: paint("#5B3F8F", "#A283E6", "#CFC4FF"),
+  first_pages: paint("#9C5536", "#EBA57E", "#FFCFAE"),
+  wonder: paint("#935E0A", "#EDB84A", "#FFD58A"),
+  bloom: paint("#1A7848", "#6CCB8E", "#8FE0CF"),
+  aura: paint("#B0355A", "#F79AB0", "#F6B9CB"),
+  horizon: paint("#B73E27", "#F78E6F", "#FFC3B5"),
+  rise: paint("#4245B8", "#959CF5", "#BFC4FF"),
+  momentum: paint("#0F716B", "#4CC4B6", "#95D8D4"),
+  rooted: paint("#74325F", "#C375A8", "#E8BBD8"),
+  flourish: paint("#1D5C88", "#63ABDC", "#A8D4ED"),
+  evergreen: paint("#4F6B2E", "#A5C37A", "#C3DDA0"),
+} as const;
+
+export type RoomId = keyof typeof rooms;
+
+/** One chapter's room by day or by night: its wall, the same wall in the light, and the colour of what can be pressed on paper. */
+export function roomOf(id: RoomId | null, dark: boolean) {
+  const { wall, light, nightWall, nightLight, nightAction } = rooms[id ?? "plain"];
+  return dark ? { wall: nightWall, light: nightLight, action: nightAction } : { wall, light, action: wall };
+}
 
 /** `part` of the first colour, the rest of the second. */
 export function mix(one: string, other: string, part: number): string {

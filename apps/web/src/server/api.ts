@@ -51,11 +51,13 @@ export async function callApi<T>(path: string, { method = "GET", body, token, ke
   return answer as T;
 }
 
+/** The host in front of this server adds the last address; anything before it could be made up. */
+export const visitorAddress = async () => (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim();
+
 /** So that one busy visitor does not use up the limit of all the others. */
 async function visitorHeaders(): Promise<Record<string, string>> {
   const key = websiteKey();
-  // The host in front of this server adds the last address; anything before it could be made up.
-  const address = (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  const address = await visitorAddress();
   return key && address ? { "x-website-key": key, "x-visitor": address } : {};
 }
 

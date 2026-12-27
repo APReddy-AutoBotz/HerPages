@@ -1,5 +1,5 @@
 import type { Activity } from "./activities.js";
-import { interestLabel } from "./interests.js";
+import { interestLabel, type InterestId } from "./interests.js";
 import type { Listing } from "./opportunities.js";
 
 /** Listings not rechecked within this window stop being actionable. */
@@ -48,8 +48,8 @@ export interface Match {
   listing: Listing;
   state: ListingState;
   ageFit: AgeFit;
-  /** Plain sentences naming only what the person chose. */
-  reasons: string[];
+  /** Which of the interests she chose it shares, to say why it is shown. */
+  shared: InterestId[];
 }
 
 function matches(listing: Listing, filters: Filters): boolean {
@@ -69,10 +69,8 @@ export function browseListings(listings: readonly Listing[], prefs: Preferences,
     .map((listing) => {
       const state = listingState(listing, now);
       const fit = ageFit(listing, prefs.age);
-      const shared = listing.interests.filter((id) => prefs.interests.includes(id));
-      const reasons = shared.map((id) => `You chose ${interestLabel(id)}`);
-      if (fit === "fits") reasons.push("Your age is within the published range");
-      return { listing, state, ageFit: fit, reasons };
+      const shared = (listing.interests as InterestId[]).filter((id) => prefs.interests.includes(id));
+      return { listing, state, ageFit: fit, shared };
     })
     .sort((a, b) => rank(a, prefs) - rank(b, prefs) || deadlineOf(a) - deadlineOf(b) || a.listing.title.localeCompare(b.listing.title));
 }
@@ -94,7 +92,8 @@ export function suggestListings(listings: readonly Listing[], prefs: Preferences
 
 export interface ActivitySuggestion {
   activity: Activity;
-  reason: string | null;
+  /** The interest she chose that it is about. */
+  shared: InterestId | null;
 }
 
 /** Without an age, only activities open to adults with no upper limit are offered. */
@@ -106,11 +105,8 @@ export function suggestActivities(
   return activities
     .filter((a) => (prefs.age === null ? a.maxAge === null : prefs.age >= a.minAge && (a.maxAge === null || prefs.age <= a.maxAge)))
     .filter((a) => !chosen.has(a.id))
-    .map((activity) => {
-      const shared = activity.interests.find((id) => prefs.interests.includes(id));
-      return { activity, reason: shared ? `You chose ${interestLabel(shared)}` : null };
-    })
-    .sort((a, b) => Number(b.reason !== null) - Number(a.reason !== null));
+    .map((activity) => ({ activity, shared: activity.interests.find((id) => prefs.interests.includes(id)) ?? null }))
+    .sort((a, b) => Number(b.shared !== null) - Number(a.shared !== null));
 }
 
 export type Handoff =
