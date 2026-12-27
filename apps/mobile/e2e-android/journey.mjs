@@ -55,6 +55,10 @@ async function step(title, work) {
  */
 const CLOSED = "Your Pages are closed", OPEN = "Open my Pages";
 const NO_PHONE_LOCK = /^This phone has no screen lock, so anyone .*/;
+// For the picture of the app in the phone's list of open apps. A smaller copy of the screen she left is like that
+// screen by nearly 1, and a picture with nothing of it by about 0. One flat colour is uneven by 0, and a screen with
+// words by 20 and more.
+const SAME_SCREEN = 0.5, FLAT = 6;
 
 async function reopen() {
   stop();
@@ -99,6 +103,9 @@ function inspect(moment, secrets) {
  * list without opening the app. She goes to the home screen with something of hers on the screen, and then somebody
  * opens that list. This says what the list shows of it: where the picture of HerPages is, how much it is the screen
  * she left, and how uneven its middle is, which is nothing for one flat colour.
+ *
+ * It returns what is wrong, one sentence for each thing, and nothing when the picture of HerPages is there, is one
+ * flat colour and is not the screen she left. A list that cannot be read is wrong too: it says nothing about her Page.
  */
 async function inTheListOfOpenApps(name) {
   const hers = pixelsOfPng(shot(`${name}-as-she-left-it`));
@@ -106,18 +113,41 @@ async function inTheListOfOpenApps(name) {
   await sleep(2500);
   shell("input keyevent KEYCODE_APP_SWITCH");
   await sleep(4000);
-  const nodes = screen(), list = pixelsOfPng(shot(`${name}-in-the-list`));
+  // The launcher's own name for the picture of an app is "snapshot". The app that was left last is in the middle of
+  // the list, and its neighbours reach in from the sides: the one with the most of it on the screen is hers.
+  const onTheScreen = ({ bounds: [left, top, right, bottom] }) => [Math.max(0, left), Math.max(0, top), Math.min(hers.width, right), Math.min(hers.height, bottom)];
+  const area = (node) => { const [left, top, right, bottom] = onTheScreen(node); return Math.max(0, right - left) * Math.max(0, bottom - top); };
+  const pictureOfAnApp = (nodes) => nodes.filter((node) => /[:/]snapshot$/.test(node.id)).sort((a, b) => area(b) - area(a))[0];
+  const told = (nodes) => JSON.stringify(nodes.map((node) => `${node.id.split("/").pop()}|${node.type.split(".").pop()}|${node.text || node.label}|${node.bounds.join(",")}`));
+  // The first times the list is opened, the launcher lays a hint of its own over it, and while the hint is there it
+  // tells a reader of the screen about the hint alone. It takes the hint away by itself after some seconds.
+  let nodes = screen(), waited = 0;
+  const first = told(nodes);
+  for (; !pictureOfAnApp(nodes) && waited < 30; waited += 3) {
+    await sleep(3000);
+    nodes = screen();
+  }
+  const list = pixelsOfPng(shot(`${name}-in-the-list`));
+  // What the phone itself has kept of its open apps, where it lets that be listed.
+  let kept = "";
+  try { kept = shell("ls -la /data/system_ce/0/snapshots/ 2>&1; dumpsys activity recents 2>&1 | grep -E 'Recent #|realActivity=' | head -12").trim(); } catch (error) { kept = `could not be listed: ${String(error.message).slice(0, 200)}`; }
   shell("input keyevent KEYCODE_HOME");
-  const area = ({ bounds: [left, top, right, bottom] }) => (right - left) * (bottom - top);
-  const named = (node) => [node.text, node.label].some((said) => /HerPages/.test(said));
-  // The launcher's own name for the picture of an app is "snapshot". Without one, the largest thing it calls HerPages.
-  const card = nodes.filter((node) => /[:/]snapshot$/.test(node.id)).sort((a, b) => area(b) - area(a))[0] ?? nodes.filter(named).sort((a, b) => area(b) - area(a))[0];
-  console.log(`In the list of open apps the launcher shows: ${JSON.stringify(nodes.map((node) => `${node.id.split("/").pop()}|${node.type.split(".").pop()}|${node.text || node.label}|${node.bounds.join(",")}`))}`);
-  if (!card) return { card: null };
-  const same = sameScreen(list, card.bounds, hers), uneven = unevenness(light(list, middleOf(card.bounds)));
-  console.log(`The picture of HerPages in the list of open apps is at ${card.bounds.join(",")} of a screen ${list.width} by ${list.height}. It is the screen she left by ${same.toFixed(2)} (1 is that screen, about 0 has nothing of it), and its middle is uneven by ${uneven.toFixed(1)} (0 is one flat colour; the screen she left has ${unevenness(light(hers, middleOf([0, 0, hers.width, hers.height]))).toFixed(1)}).`);
   show(`${name}-as-she-left-it`, `${name}-in-the-list`);
-  return { card: card.bounds, same, uneven };
+  if (waited > 0) console.log(`In the list of open apps the launcher at first showed: ${first}`);
+  console.log(`In the list of open apps the launcher shows${waited > 0 ? `, ${waited} s later` : ""}: ${told(nodes)}`);
+  console.log(`What the phone has kept of its open apps:\n${kept}`);
+  const found = pictureOfAnApp(nodes), wrong = [];
+  if (!found) return ["The launcher names no picture of an app in its list of open apps, so nothing can be said about what the list shows of her Page"];
+  const card = { bounds: onTheScreen(found) }, [left, top, right, bottom] = card.bounds;
+  // The launcher puts the app's sign and name beside its picture.
+  const named = nodes.filter((node) => [node.text, node.label].some((said) => /HerPages/.test(said)));
+  if (named.length === 0) wrong.push("The launcher's list of open apps does not name HerPages, so the picture that was looked at may be of another app");
+  const same = sameScreen(list, card.bounds, hers), uneven = unevenness(light(list, middleOf(card.bounds)));
+  console.log(`The picture of HerPages in the list of open apps is at ${card.bounds.join(",")} of a screen ${list.width} by ${list.height}${named.length ? `, and the launcher names HerPages at ${named.map((node) => node.bounds.join(",")).join(" and ")}` : ""}. It is the screen she left by ${same.toFixed(2)} (1 is that screen, about 0 has nothing of it), and its middle is uneven by ${uneven.toFixed(1)} (0 is one flat colour; the screen she left is uneven by ${unevenness(light(hers, middleOf([0, 0, hers.width, hers.height]))).toFixed(1)}).`);
+  if (right - left < list.width / 4 || bottom - top < list.height / 4) wrong.push(`The picture of an app in the list of open apps is only ${right - left} by ${bottom - top}, too small to say what it shows`);
+  if (!(same < SAME_SCREEN)) wrong.push(`The picture of HerPages in the list of open apps is the screen she left (by ${same.toFixed(2)}, and ${SAME_SCREEN} or more counts as that screen)`);
+  if (!(uneven < FLAT)) wrong.push(`The picture of HerPages in the list of open apps is not one flat colour (uneven by ${uneven.toFixed(1)}, and ${FLAT} or more is not flat): something is drawn on it`);
+  return wrong;
 }
 
 /** Three minutes from now by the phone's own clock, with its weekday. */
@@ -198,12 +228,14 @@ try {
     await tap("Back");
   });
 
-  // Only looked at and said for now: nothing here can fail the run.
+  // Only looked at and said for now: nothing here can fail the run. Once the app hides her Page from that list,
+  // every sentence below fails it.
   try {
     await tap("My Pages");
     await tap("Night train");
     await see(new RegExp(CANARY));
-    await inTheListOfOpenApps("page");
+    const wrong = await inTheListOfOpenApps("page");
+    console.log(wrong.length ? `What the check of the list of open apps finds, which will fail the run once the app hides her Page there:\n${wrong.map((sentence) => `  ${sentence}`).join("\n")}` : "The check of the list of open apps finds nothing wrong.");
   } catch (error) {
     console.log(`The look at the list of open apps did not work: ${error?.stack ?? error}`);
   }

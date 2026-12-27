@@ -16,6 +16,9 @@ const OUT = resolve(process.env.EVIDENCE_DIR ?? "ios-evidence");
 const PHONE = process.env.SIMULATOR ?? "booted";
 const EMAIL = `asha-iphone-${Date.now()}@example.com`;
 const CANARY = "canary77aa";
+// For the pictures the phone keeps of the app for its list of open apps. A picture of the screen she left is like that
+// screen by nearly 1, and a picture with nothing of it by about 0. Back in the app, the screen has to be the one she left.
+const SAME_SCREEN = 0.5, BACK_AS_IT_WAS = 0.9;
 mkdirSync(OUT, { recursive: true });
 
 /** Every picture a flow was asked to take, and those already in the log. */
@@ -839,46 +842,64 @@ function plainAndSmall(picture, as) {
 /**
  * A phone keeps a picture of every open app for its list of open apps, and whoever holds the phone can turn to that
  * list without opening the app. An iPhone writes that picture into the app's own folder when the app leaves the
- * screen. This finds what the phone kept, newest first, and says of each picture how much it is the screen she left
- * and which words the Mac can read in it.
+ * screen. In this sitting she left for the home screen with her Page open, and `hers` is the picture of the screen
+ * she left. This finds every picture the phone has kept since the sitting began and says of each how much it is the
+ * screen she left and which words the Mac can read in it.
+ *
+ * It returns what is wrong, one sentence for each thing, and nothing when the phone kept at least one picture, none
+ * of them is the screen she left, and the Mac reads none of `herWords` in any. A picture that cannot be opened or
+ * read is wrong too: it says nothing about her Page.
  */
-function whatThePhoneKept(hers, began) {
-  const folder = simctl("get_app_container", PHONE, APP, "data").trim(), phone = folder.split("/Containers/")[0];
+function whatThePhoneKept(hers, began, herWords) {
+  const folder = simctl("get_app_container", PHONE, APP, "data").trim(), phone = folder.split("/Containers/")[0], wrong = [];
   const under = (directory) => { try { return [...filesIn(directory)]; } catch { return []; } };
   const all = [...under(join(folder, "Library")), ...under(join(phone, "Library/Caches/Snapshots")), ...under(join(phone, "Library/SplashBoard"))];
-  const kept = all.filter((path) => /\.(ktx|atx|png|jpe?g|heic|tiff?)$/i.test(path)).map((path) => ({ path, ...statSync(path) })).sort((a, b) => b.mtimeMs - a.mtimeMs);
-  console.log(`What the phone kept as pictures, newest first (${kept.length} of ${all.length} files; the sitting in which she left for the home screen, with her Page on the screen, began ${Math.round((Date.now() - began) / 1000)} s ago):\n${kept.slice(0, 30).map(({ path, size, mtimeMs }) => `  ${Math.round((Date.now() - mtimeMs) / 1000)} s ago, ${size} bytes: ${path.replace(phone, "")}`).join("\n")}`);
-  const left = light(plainAndSmall(hers, "left"), undefined, 6, 10);
-  console.log(`In the picture of the screen she left the Mac reads: ${JSON.stringify(wordsIn(hers))}`);
-  kept.slice(0, 6).forEach(({ path }, i) => {
-    const name = `kept-${i + 1}`;
-    let opened = path;
+  const files = all.filter((path) => /\.(ktx|atx|png|jpe?g|heic|tiff?)$/i.test(path)).map((path) => ({ path, ...statSync(path) })).sort((a, b) => b.mtimeMs - a.mtimeMs);
+  console.log(`What the phone kept as pictures, newest first (${files.length} of ${all.length} files; the sitting in which she left for the home screen, with her Page on the screen, began ${Math.round((Date.now() - began) / 1000)} s ago):\n${files.slice(0, 30).map(({ path, size, mtimeMs }) => `  ${Math.round((Date.now() - mtimeMs) / 1000)} s ago, ${size} bytes: ${path.replace(phone, "")}`).join("\n")}`);
+  const said = (error) => String(error.stderr || error.message).trim().slice(0, 300);
+  // The Mac's reader has to find her words where they are, or finding none in a kept picture says nothing.
+  const has = (lines, word) => lines.some((line) => line.toLowerCase().includes(word.toLowerCase()));
+  let left = null;
+  try {
+    left = light(plainAndSmall(hers, "left"), undefined, 6, 10);
+    const read = wordsIn(hers);
+    console.log(`In the picture of the screen she left the Mac reads: ${JSON.stringify(read)}`);
+    const missed = herWords.filter((word) => !has(read, word));
+    if (missed.length) wrong.push(`The Mac does not read ${missed.map((word) => `"${word}"`).join(" and ")} in the picture of the screen she left, so it cannot say that a kept picture is without her words`);
+  } catch (error) {
+    wrong.push(`The picture of the screen she left could not be looked at, so the kept pictures cannot be compared with it: ${said(error)}`);
+  }
+  // What the phone had kept before this sitting is not of her Page. In the runs so far the newest of it was the picture the app starts with.
+  const sinceSheLeft = files.filter(({ mtimeMs }) => mtimeMs >= began), before = files.find(({ mtimeMs }) => mtimeMs < began);
+  if (sinceSheLeft.length === 0) wrong.push(`The phone kept no picture of the app in the sitting in which she left it with her Page open (${files.length} older ones), so nothing can be said about what its list of open apps shows`);
+  const plain = (path, name) => {
+    const png = join(OUT, `${name}.png`);
+    run("sips", "-s", "format", "png", path, "--out", png);
+    return png;
+  };
+  let earlier = null;
+  try { if (before) earlier = light(plainAndSmall(plain(before.path, "kept-before"), "kept-before"), undefined, 6, 10); } catch (error) { console.log(`The newest picture from before this sitting could not be opened: ${said(error)}`); }
+  sinceSheLeft.slice(0, 8).forEach(({ path }, i) => {
+    const name = `kept-${i + 1}`, where = path.replace(phone, "");
     try {
-      run("sips", "-s", "format", "png", path, "--out", join(OUT, `${name}.png`));
-      opened = join(OUT, `${name}.png`);
-    } catch (error) {
-      console.log(`${name}: sips cannot turn it into a PNG: ${String(error.stderr || error.message).trim().slice(0, 300)}`);
-      try {
-        execFileSync("qlmanage", ["-t", "-s", "1400", "-o", OUT, path], { encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"] });
-        const made = join(OUT, `${basename(path)}.png`);
-        if (existsSync(made)) opened = made;
-        console.log(`${name}: Quick Look ${existsSync(made) ? "made a picture of it" : "made nothing of it"}`);
-      } catch (again) {
-        console.log(`${name}: Quick Look cannot show it either: ${String(again.stderr || again.message).trim().slice(0, 300)}`);
-      }
-    }
-    let same = "not known", words = "not known";
-    try { same = alike(light(plainAndSmall(opened, name), undefined, 6, 10), left).toFixed(2); } catch (error) { same = `not known (${String(error.stderr || error.message).trim().slice(0, 200)})`; }
-    try { words = JSON.stringify(wordsIn(opened)); } catch (error) { words = `not known (${String(error.stderr || error.message).trim().slice(0, 300)})`; }
-    console.log(`${name} (${path.replace(phone, "")}): it is the screen she left by ${same} (1 is that screen, about 0 has nothing of it). The Mac reads in it: ${words}`);
-    try {
+      const opened = plain(path, name), cells = light(plainAndSmall(opened, name), undefined, 6, 10), read = wordsIn(opened);
+      const same = left ? alike(cells, left) : null, hersInIt = herWords.filter((word) => has(read, word));
+      console.log(`${name} (${where}): ${same === null ? "it could not be compared with the screen she left" : `it is the screen she left by ${same.toFixed(2)} (1 is that screen, about 0 has nothing of it)`}${earlier ? `, and the newest picture the phone had kept before this sitting by ${alike(cells, earlier).toFixed(2)}` : ""}. The Mac reads in it: ${JSON.stringify(read)}`);
+      if (same !== null && !(same < SAME_SCREEN)) wrong.push(`A picture the phone kept of the app for its list of open apps is the screen she left (${name}, by ${same.toFixed(2)}, and ${SAME_SCREEN} or more counts as that screen)`);
+      if (hersInIt.length) wrong.push(`In a picture the phone kept of the app for its list of open apps the Mac reads ${hersInIt.map((word) => `"${word}"`).join(" and ")} (${name})`);
       const small = join(OUT, `${name}.jpg`);
       run("sips", "-Z", "700", "-s", "format", "jpeg", "-s", "formatOptions", "45", opened, "--out", small);
       console.log(`PICTURE ${name} ${readFileSync(small).toString("base64")}`);
     } catch (error) {
-      console.log(`${name}: no small copy for this log: ${String(error.stderr || error.message).trim().slice(0, 200)}`);
+      wrong.push(`A picture the phone kept of the app for its list of open apps could not be looked at (${name}, ${where}), so nothing can be said about it: ${said(error)}`);
     }
   });
+  if (sinceSheLeft.length > 8) wrong.push(`The phone kept ${sinceSheLeft.length} pictures in this sitting, and only the newest 8 were looked at`);
+  return wrong;
+}
+/** How much two pictures of the phone's screen show the same screen: 1 for the same, about 0 for nothing in common. */
+function sameScreens(one, other) {
+  return alike(light(plainAndSmall(join(OUT, `${one}.png`), one), undefined, 6, 10), light(plainAndSmall(join(OUT, `${other}.png`), other), undefined, 6, 10));
 }
 const results = [];
 /** Something that is wrong but does not stop her. It fails the run at the end, so that one run says everything it found. */
@@ -915,12 +936,22 @@ try {
       see("Hello, Asha", 60), goOnATab("Write a Page"), write("Title", "Night train"), writeAndPull(/Write here.*/, `Shared an orange ${CANARY}`), go("Save Page"),
       see(new RegExp(`.*${CANARY}.*`)), picture("page"),
       // With her Page on the screen she leaves for the home screen and comes back. The phone keeps a picture of the app as she leaves.
-      { pressKey: "Home" }, waits(4), { launchApp: { appId: APP, stopApp: false, permissions: {} } }, see(new RegExp(`.*${CANARY}.*`)),
+      { pressKey: "Home" }, waits(4), { launchApp: { appId: APP, stopApp: false, permissions: {} } }, see(new RegExp(`.*${CANARY}.*`)), picture("page-again"),
       tap("Back"), see(/^1 leaf.*/), picture("today"),
     ]);
-    for (const name of ["welcome", "telugu", "telugu-help", "page", "today"]) show(name);
-    // Only looked at and said for now: nothing here can fail the run.
-    try { whatThePhoneKept(join(OUT, "page.png"), began); } catch (error) { console.log(`The look at what the phone kept did not work: ${error?.stack ?? error}`); }
+    for (const name of ["welcome", "telugu", "telugu-help", "page", "page-again", "today"]) show(name);
+    // Only looked at and said for now: nothing here can fail the run. Once the app hides her Page from the list of
+    // open apps, every sentence below fails it.
+    try {
+      const wrong = whatThePhoneKept(join(OUT, "page.png"), began, ["Night train", CANARY]);
+      // Whatever hides her Page as she leaves has to be gone when she is back.
+      const again = sameScreens("page", "page-again");
+      console.log(`Back from the home screen, the screen is the Page she left by ${again.toFixed(2)}.`);
+      if (!(again >= BACK_AS_IT_WAS)) wrong.push(`Back from the home screen, the screen is not the Page she left (by ${again.toFixed(2)}, and less than ${BACK_AS_IT_WAS} is another screen)`);
+      console.log(wrong.length ? `What the check of the pictures the phone kept finds, which will fail the run once the app hides her Page there:\n${wrong.map((sentence) => `  ${sentence}`).join("\n")}` : "The check of the pictures the phone kept finds nothing wrong.");
+    } catch (error) {
+      console.log(`The look at what the phone kept did not work: ${error?.stack ?? error}`);
+    }
     // The notebook is open and her Page is in it. None of it may be readable in the app's files.
     nothingReadable([CANARY, "Night train"]);
   });
@@ -1006,13 +1037,6 @@ try {
     ]);
     for (const name of ["restored", "asked"]) show(name);
   });
-  // Only looked at for now: whether a slow pull up from the lower edge opens the list of open apps in this simulator.
-  try {
-    sitting("open-apps-look", [see("Start my own Pages", 90), { pressKey: "Home" }, waits(3), { swipe: { start: "50%,99%", end: "50%,50%", duration: 1500 } }, waits(3), picture("open-apps-look")], { againWhenFailed: false });
-    show("open-apps-look");
-  } catch (error) {
-    console.log(`The look at the list of open apps did not work: ${String(error?.message ?? error).slice(0, 1500)}`);
-  }
   if (findings.length) throw findings[0];
 } catch (error) {
   console.error(`FAIL after ${results.length} steps\n${error?.stack ?? error}`);
