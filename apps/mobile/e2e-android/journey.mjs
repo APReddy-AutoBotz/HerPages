@@ -6,6 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { te } from "../src/copy/te.ts";
+import { light, middleOf, pixelsOfPng, sameScreen, unevenness } from "../e2e/pictures.mjs";
 import { adb, APP, gone, launch, OUT, screen, see, shell, shot, show, sleep, stop, tap, type, useHardwareKeyboard } from "./driver.mjs";
 
 const apk = process.argv[2];
@@ -93,6 +94,32 @@ function inspect(moment, secrets) {
   assert.deepEqual(found, [], "Readable private text on disk");
 }
 
+/**
+ * A phone keeps a picture of every open app for its list of open apps, and whoever holds the phone can turn to that
+ * list without opening the app. She goes to the home screen with something of hers on the screen, and then somebody
+ * opens that list. This says what the list shows of it: where the picture of HerPages is, how much it is the screen
+ * she left, and how uneven its middle is, which is nothing for one flat colour.
+ */
+async function inTheListOfOpenApps(name) {
+  const hers = pixelsOfPng(shot(`${name}-as-she-left-it`));
+  shell("input keyevent KEYCODE_HOME");
+  await sleep(2500);
+  shell("input keyevent KEYCODE_APP_SWITCH");
+  await sleep(4000);
+  const nodes = screen(), list = pixelsOfPng(shot(`${name}-in-the-list`));
+  shell("input keyevent KEYCODE_HOME");
+  const area = ({ bounds: [left, top, right, bottom] }) => (right - left) * (bottom - top);
+  const named = (node) => [node.text, node.label].some((said) => /HerPages/.test(said));
+  // The launcher's own name for the picture of an app is "snapshot". Without one, the largest thing it calls HerPages.
+  const card = nodes.filter((node) => /[:/]snapshot$/.test(node.id)).sort((a, b) => area(b) - area(a))[0] ?? nodes.filter(named).sort((a, b) => area(b) - area(a))[0];
+  console.log(`In the list of open apps the launcher shows: ${JSON.stringify(nodes.map((node) => `${node.id.split("/").pop()}|${node.type.split(".").pop()}|${node.text || node.label}|${node.bounds.join(",")}`))}`);
+  if (!card) return { card: null };
+  const same = sameScreen(list, card.bounds, hers), uneven = unevenness(light(list, middleOf(card.bounds)));
+  console.log(`The picture of HerPages in the list of open apps is at ${card.bounds.join(",")} of a screen ${list.width} by ${list.height}. It is the screen she left by ${same.toFixed(2)} (1 is that screen, about 0 has nothing of it), and its middle is uneven by ${uneven.toFixed(1)} (0 is one flat colour; the screen she left has ${unevenness(light(hers, middleOf([0, 0, hers.width, hers.height]))).toFixed(1)}).`);
+  show(`${name}-as-she-left-it`, `${name}-in-the-list`);
+  return { card: card.bounds, same, uneven };
+}
+
 /** Three minutes from now by the phone's own clock, with its weekday. */
 function soon() {
   const [day, time] = shell("date -d @$(($(date +%s) + 180)) '+%a %H:%M'").trim().split(" ");
@@ -170,6 +197,18 @@ try {
     shot("photo");
     await tap("Back");
   });
+
+  // Only looked at and said for now: nothing here can fail the run.
+  try {
+    await tap("My Pages");
+    await tap("Night train");
+    await see(new RegExp(CANARY));
+    await inTheListOfOpenApps("page");
+  } catch (error) {
+    console.log(`The look at the list of open apps did not work: ${error?.stack ?? error}`);
+  }
+  await reopen();
+  await see(`Hello, ${NAME}`, { timeout: 40_000 });
 
   await step("reminds her without saying of what, also while locked", async () => {
     await tap("You");

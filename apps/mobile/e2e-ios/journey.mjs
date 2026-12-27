@@ -7,6 +7,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { alike, light, pixelsOfBmp } from "../e2e/pictures.mjs";
 import { te } from "../src/copy/te.ts";
 
 const APP = "com.herpages.app";
@@ -419,6 +420,8 @@ const CANCEL_ON_THE_PHONES_SHEET = "Cancel";
 const SAYS_STILL_LOCKED = "Still locked.*";
 /** Out to the home screen and back into the app, which is left as it is. Maestro is kept from answering questions of the phone on the way. */
 const AWAY_AND_BACK = [{ pressKey: "Home" }, { launchApp: { appId: APP, stopApp: false, permissions: {} } }];
+/** Nothing is pressed for so many seconds. Maestro has no word for waiting, so it looks for something that never comes. */
+const waits = (seconds) => waitsFor("Nothing on the phone has this name", seconds);
 /** How Maestro ended a step of a sitting, by the line it printed about it: COMPLETED, WARNED, SKIPPED, FAILED, or nothing. */
 const howItEnded = (did, about) => did.split("\n").map((line) => line.trim()).find((line) => line.includes(about) && /(COMPLETED|WARNED|SKIPPED|FAILED)$/.test(line))?.match(/\w+$/)?.[0] ?? "no line about it";
 /** The first time, the phone asks whether the app may use the face at all. */
@@ -817,6 +820,66 @@ function nothingReadable(secrets) {
   }
   assert.deepEqual(found, [], "Readable on disk");
 }
+/** The Mac's own reader of the words in a picture, built once from read-words.swift. */
+let reader;
+function wordsIn(picture) {
+  if (!reader) {
+    const built = join(OUT, "read-words");
+    run("xcrun", "swiftc", "-O", resolve("e2e-ios/read-words.swift"), "-o", built);
+    reader = built;
+  }
+  return run(reader, picture).split("\n").map((line) => line.trim()).filter(Boolean);
+}
+/** A picture as the Mac can make it small and plain: 74 across and 160 down, which is the shape of the phone's screen. */
+function plainAndSmall(picture, as) {
+  const small = join(OUT, `${as}.bmp`);
+  run("sips", "-s", "format", "bmp", "-z", "160", "74", picture, "--out", small);
+  return pixelsOfBmp(readFileSync(small));
+}
+/**
+ * A phone keeps a picture of every open app for its list of open apps, and whoever holds the phone can turn to that
+ * list without opening the app. An iPhone writes that picture into the app's own folder when the app leaves the
+ * screen. This finds what the phone kept, newest first, and says of each picture how much it is the screen she left
+ * and which words the Mac can read in it.
+ */
+function whatThePhoneKept(hers, began) {
+  const folder = simctl("get_app_container", PHONE, APP, "data").trim(), phone = folder.split("/Containers/")[0];
+  const under = (directory) => { try { return [...filesIn(directory)]; } catch { return []; } };
+  const all = [...under(join(folder, "Library")), ...under(join(phone, "Library/Caches/Snapshots")), ...under(join(phone, "Library/SplashBoard"))];
+  const kept = all.filter((path) => /\.(ktx|atx|png|jpe?g|heic|tiff?)$/i.test(path)).map((path) => ({ path, ...statSync(path) })).sort((a, b) => b.mtimeMs - a.mtimeMs);
+  console.log(`What the phone kept as pictures, newest first (${kept.length} of ${all.length} files; the sitting in which she left for the home screen, with her Page on the screen, began ${Math.round((Date.now() - began) / 1000)} s ago):\n${kept.slice(0, 30).map(({ path, size, mtimeMs }) => `  ${Math.round((Date.now() - mtimeMs) / 1000)} s ago, ${size} bytes: ${path.replace(phone, "")}`).join("\n")}`);
+  const left = light(plainAndSmall(hers, "left"), undefined, 6, 10);
+  console.log(`In the picture of the screen she left the Mac reads: ${JSON.stringify(wordsIn(hers))}`);
+  kept.slice(0, 6).forEach(({ path }, i) => {
+    const name = `kept-${i + 1}`;
+    let opened = path;
+    try {
+      run("sips", "-s", "format", "png", path, "--out", join(OUT, `${name}.png`));
+      opened = join(OUT, `${name}.png`);
+    } catch (error) {
+      console.log(`${name}: sips cannot turn it into a PNG: ${String(error.stderr || error.message).trim().slice(0, 300)}`);
+      try {
+        execFileSync("qlmanage", ["-t", "-s", "1400", "-o", OUT, path], { encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"] });
+        const made = join(OUT, `${basename(path)}.png`);
+        if (existsSync(made)) opened = made;
+        console.log(`${name}: Quick Look ${existsSync(made) ? "made a picture of it" : "made nothing of it"}`);
+      } catch (again) {
+        console.log(`${name}: Quick Look cannot show it either: ${String(again.stderr || again.message).trim().slice(0, 300)}`);
+      }
+    }
+    let same = "not known", words = "not known";
+    try { same = alike(light(plainAndSmall(opened, name), undefined, 6, 10), left).toFixed(2); } catch (error) { same = `not known (${String(error.stderr || error.message).trim().slice(0, 200)})`; }
+    try { words = JSON.stringify(wordsIn(opened)); } catch (error) { words = `not known (${String(error.stderr || error.message).trim().slice(0, 300)})`; }
+    console.log(`${name} (${path.replace(phone, "")}): it is the screen she left by ${same} (1 is that screen, about 0 has nothing of it). The Mac reads in it: ${words}`);
+    try {
+      const small = join(OUT, `${name}.jpg`);
+      run("sips", "-Z", "700", "-s", "format", "jpeg", "-s", "formatOptions", "45", opened, "--out", small);
+      console.log(`PICTURE ${name} ${readFileSync(small).toString("base64")}`);
+    } catch (error) {
+      console.log(`${name}: no small copy for this log: ${String(error.stderr || error.message).trim().slice(0, 200)}`);
+    }
+  });
+}
 const results = [];
 /** Something that is wrong but does not stop her. It fails the run at the end, so that one run says everything it found. */
 const findings = [];
@@ -841,6 +904,7 @@ try {
   });
 
   await step("shows the welcome, Telugu and the help numbers, then sets up and writes a Page", () => {
+    const began = Date.now();
     sitting("first-evening", [
       see("Start my own Pages", 90), picture("welcome"),
       go(/తెలుగులో చూడండి.*/), see(te.welcome.title), picture("telugu"),
@@ -849,9 +913,14 @@ try {
       go("Start my own Pages"), see("Your Pages are kept in an encrypted store on this phone. HerPages has no copy."), go("Continue"),
       write("What should we call you?", "Asha"), go("I'm 18 or older"), go("Continue"), see("What matters most to you now?"), go("Continue"), go("Create my Pages"),
       see("Hello, Asha", 60), goOnATab("Write a Page"), write("Title", "Night train"), writeAndPull(/Write here.*/, `Shared an orange ${CANARY}`), go("Save Page"),
-      see(new RegExp(`.*${CANARY}.*`)), picture("page"), tap("Back"), see(/^1 leaf.*/), picture("today"),
+      see(new RegExp(`.*${CANARY}.*`)), picture("page"),
+      // With her Page on the screen she leaves for the home screen and comes back. The phone keeps a picture of the app as she leaves.
+      { pressKey: "Home" }, waits(4), { launchApp: { appId: APP, stopApp: false, permissions: {} } }, see(new RegExp(`.*${CANARY}.*`)),
+      tap("Back"), see(/^1 leaf.*/), picture("today"),
     ]);
     for (const name of ["welcome", "telugu", "telugu-help", "page", "today"]) show(name);
+    // Only looked at and said for now: nothing here can fail the run.
+    try { whatThePhoneKept(join(OUT, "page.png"), began); } catch (error) { console.log(`The look at what the phone kept did not work: ${error?.stack ?? error}`); }
     // The notebook is open and her Page is in it. None of it may be readable in the app's files.
     nothingReadable([CANARY, "Night train"]);
   });
@@ -937,6 +1006,13 @@ try {
     ]);
     for (const name of ["restored", "asked"]) show(name);
   });
+  // Only looked at for now: whether a slow pull up from the lower edge opens the list of open apps in this simulator.
+  try {
+    sitting("open-apps-look", [see("Start my own Pages", 90), { pressKey: "Home" }, waits(3), { swipe: { start: "50%,99%", end: "50%,50%", duration: 1500 } }, waits(3), picture("open-apps-look")], { againWhenFailed: false });
+    show("open-apps-look");
+  } catch (error) {
+    console.log(`The look at the list of open apps did not work: ${String(error?.message ?? error).slice(0, 1500)}`);
+  }
   if (findings.length) throw findings[0];
 } catch (error) {
   console.error(`FAIL after ${results.length} steps\n${error?.stack ?? error}`);
