@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { cpus, homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { te } from "../src/copy/te.ts";
 
@@ -103,15 +103,16 @@ function momentOf(time, near) {
  * What the Mac is busy with. A press that takes the simulator ten seconds to make and a sheet that takes seventeen
  * seconds to come up are a computer that is doing something else, and the phone's notes do not say what. So for as
  * long as the journey lasts the Mac writes down every three seconds how loaded it is (over the last minute, five
- * minutes and quarter of an hour) and its six busiest programs, each with its share of one processor as the Mac
- * averages it over the last minute. The simulator's programs are programs of the Mac and are among them.
+ * minutes and quarter of an hour), its six busiest programs, each with its share of one processor as the Mac
+ * averages it over the last minute, and that share for all programs together. The simulator's programs are programs
+ * of the Mac and are among them.
  */
 const MAC = join(OUT, "mac.log");
 function watchTheMac() {
   writeFileSync(MAC, "");
   const note = [
     `printf '%s load %s |' "$(date +%H:%M:%S)" "$(sysctl -n vm.loadavg)"`,
-    `ps -A -r -o %cpu= -o ucomm= | head -6 | awk '{ share = $1; $1 = ""; sub(/^ +/, ""); printf " %s %s%%,", $0, share }'`,
+    `ps -A -r -o %cpu= -o ucomm= | awk '{ all += $1 } NR <= 6 { share = $1; $1 = ""; sub(/^ +/, ""); printf " %s %s%%,", $0, share } END { if (NR) printf " all programs together %d%%", all }'`,
     "echo",
   ].join("; ");
   const watching = spawn("sh", ["-c", `while :; do { ${note}; } >> "${MAC}" 2> /dev/null; /bin/sleep 3; done`], { stdio: "ignore", detached: true });
@@ -132,7 +133,73 @@ function theMacAt(moment) {
   const apart = (line) => Math.abs(momentOf(line.slice(0, 8), moment) - moment);
   return near.sort((a, b) => apart(a) - apart(b))[0];
 }
-const HOW_THE_MAC_IS_NOTED = "its load over the last minute, five minutes and quarter of an hour, then its busiest programs with their share of one processor";
+/** The Mac's notes over a stretch of time, thinned to so many lines at even distances. */
+function theMacThrough(from, to, most) {
+  const noted = whatTheMacWasBusyWith(from, to);
+  return noted.length <= most ? noted : Array.from({ length: most }, (_, i) => noted[Math.round((i * (noted.length - 1)) / (most - 1))]);
+}
+const HOW_THE_MAC_IS_NOTED = "its load over the last minute, five minutes and quarter of an hour, then its busiest programs with their share of one processor, and that of all programs together";
+/**
+ * A computer that has only just been switched on is busy with itself, and GitHub switches one on for every run. In
+ * the run of f0e0631 the Mac's load over the last minute was 400, with three processors, when the first sitting
+ * began, and by its longer averages it had been since before the journey started. On such a Mac the simulator needs
+ * ten seconds for a press instead of under one, the sheet for her face comes after the phone has given up waiting
+ * for it, and reading the screen takes longer than a flow waits. Nobody uses a phone while it is still starting.
+ *
+ * So before the app is put on the phone and before every sitting the journey waits until the Mac has time to spare:
+ * at least half of its processors' time free in each of three seconds running, by the Mac's own count. It waits a
+ * quarter of an hour at most the first time and two minutes at most each time after, twenty minutes in all, says how
+ * long it waited and goes on either way: a Mac that never comes to rest is still tested, and the sittings say what
+ * it did. (The three limits can be set from outside, in seconds, so that the stand-in for a Mac can try them without
+ * waiting for them.)
+ */
+const SPARE = 50, PROCESSORS = cpus().length;
+const [WAIT_AT_FIRST_S, WAIT_LATER_S, WAIT_IN_ALL_S] = (process.env.WAITS_FOR_THE_MAC ?? "900,120,1200").split(",").map(Number);
+let waitedForTheMac = 0, askedTheMacBefore = false;
+/**
+ * How much of its processors' time the Mac had free in each of three seconds, with its load and its memory as it
+ * says them. Null if the Mac took longer than a minute and a half to answer, which is an answer too.
+ */
+function timeToSpare() {
+  let said;
+  try {
+    // Four counts, a second apart. The first is an average since the Mac was switched on and says nothing about now.
+    said = execFileSync("top", ["-l", "4", "-n", "0", "-s", "1"], { encoding: "utf8", timeout: 90_000, stdio: ["ignore", "pipe", "pipe"] });
+  } catch (error) {
+    if (error?.code === "ETIMEDOUT") return null;
+    throw new Error(String(error?.stderr || error?.message || error).trim().slice(0, 200));
+  }
+  const free = [...said.matchAll(/^CPU usage:.*?(\d+(?:\.\d+)?)% idle/gm)].map(([, share]) => Number(share)).slice(1);
+  if (free.length < 3) throw new Error(`it gave ${free.length} counts of its free time where three were asked for`);
+  const last = (label) => said.split("\n").filter((line) => line.startsWith(label)).at(-1)?.trim().replace(/\.$/, "").slice(0, 120);
+  return { free, about: [last("Load Avg:"), last("PhysMem:")].filter(Boolean).join("; ") };
+}
+function untilTheMacHasTimeToSpare(before) {
+  const began = Date.now(), most = Math.max(0, Math.min(askedTheMacBefore ? WAIT_LATER_S : WAIT_AT_FIRST_S, WAIT_IN_ALL_S - waitedForTheMac));
+  askedTheMacBefore = true;
+  const said = (count) => (count ? `${count.free.map((share) => Math.round(share)).join(", ")} % of its processors' time free in three seconds running (${count.about})` : "no answer within a minute and a half");
+  const enough = (count) => count !== null && count.free.every((share) => share >= SPARE);
+  let first, last, asked = 0;
+  try {
+    do {
+      last = timeToSpare();
+      if (asked++ === 0) first = last;
+    } while (!enough(last) && (Date.now() - began) / 1000 < most);
+  } catch (error) {
+    // Without the Mac's own count there is nothing to wait for, and the sittings say what the Mac did.
+    console.log(`Before ${before} the Mac could not be asked how busy it is, so the journey did not wait: ${String(error?.message ?? error).slice(0, 240)}`);
+    return;
+  }
+  if (asked === 1 && enough(last)) {
+    console.log(`Before ${before} the Mac had time to spare: ${said(last)}.`);
+    return;
+  }
+  const seconds = Math.round((Date.now() - began) / 1000);
+  waitedForTheMac += seconds;
+  console.log(enough(last)
+    ? `Before ${before} the Mac was busy with itself, and the journey waited ${seconds} s until at least half of the time of its ${PROCESSORS} processors was free in three seconds running. At first: ${said(first)}. At last: ${said(last)}.`
+    : `Before ${before} the Mac was busy with itself and still was after ${seconds} s${most === 0 ? `; the ${Math.round(WAIT_IN_ALL_S / 60)} minutes that the journey waits in all are used up` : ""}. At first: ${said(first)}. At last: ${said(last)}. The journey goes on all the same.`);
+}
 const clock = (seconds) => new Date((((seconds % DAY) + DAY) % DAY) * 1000).toISOString().slice(11, 19);
 /** From three seconds before she pressed "Unlock" to so many seconds after. Both are seconds of the day, and a day can end in between. */
 const aroundTheQuestion = (at, asked, after) => asked !== null && at !== null && ((at - asked + DAY) % DAY <= after || (asked - at + DAY) % DAY <= 3);
@@ -312,7 +379,7 @@ function herPresses(name, since) {
 function howThePhoneTookHerTouches(name, since, failed) {
   let presses = [];
   try { presses = herPresses(name, since); } catch { /* Maestro's notes could not be read */ }
-  const mac = theMacAtHerFirstPress(presses, failed);
+  const mac = theMacAtHerFirstPress(presses, failed, since);
   try {
     const asked = Date.now(), minutes = Math.ceil((asked - since) / 60_000) + 1;
     const said = execFileSync("xcrun", ["simctl", "spawn", PHONE, "log", "show", "--last", `${minutes}m`, "--info", "--debug", "--style", "compact", "--predicate", TOUCH_NOTES.join(" OR ")],
@@ -355,8 +422,12 @@ function howLongThePressesTook(took) {
   return `The simulator needed ${s(first)} s to make her first press${rest.length ? `, and between ${s(Math.min(...rest))} and ${s(Math.max(...rest))} s for each of the ${rest.length} after it` : ""} (the helper's own notes).`;
 }
 /** The Mac around her first press: one line after a good sitting, a minute of them after one that failed. */
-function theMacAtHerFirstPress(presses, failed) {
-  if (!presses[0]) return [];
+function theMacAtHerFirstPress(presses, failed, since) {
+  if (!presses[0]) {
+    // A sitting can fail before anything is pressed: then the Mac's notes through all of it, thinned.
+    const through = failed ? theMacThrough(since, Date.now(), 16) : [];
+    return through.length ? [`What the Mac was busy with through this sitting, in which nothing was pressed (${HOW_THE_MAC_IS_NOTED}):`, ...through] : [];
+  }
   const { at } = presses[0];
   const noted = failed ? whatTheMacWasBusyWith(at - 15_000, at + 45_000) : [theMacAt(at)].filter(Boolean);
   if (!noted.length) return ["The Mac noted nothing about itself around her first press."];
@@ -417,6 +488,7 @@ function sitting(name, steps) {
   const commands = [{ launchApp: { appId: APP, clearState: false, stopApp: true } }, ...steps].flat();
   writeFileSync(file, `appId: ${APP}\n---\n${commands.map((command) => `- ${JSON.stringify(command)}`).join("\n")}\n`);
   for (;;) {
+    untilTheMacHasTimeToSpare(`the sitting ${name}`);
     const began = Date.now();
     console.log(`The Mac as the sitting ${name} begins: ${theMacAt(began) ?? "it has noted nothing about itself"}`);
     try {
@@ -425,7 +497,9 @@ function sitting(name, steps) {
       return;
     } catch (error) {
       const touches = howThePhoneTookHerTouches(name, began, true);
-      const told = `${String(error.stdout).split("\n").slice(-80).join("\n")}\n${error.stderr}\n${whereTheFingerWent(name)}\n${touches.said}`;
+      // Maestro says in its last lines why a flow failed. When it says nothing, how it ended is all there is.
+      const ended = error.signal ? `Maestro was ended from outside (${error.signal}).` : `Maestro ended by itself, with ${error.status}.`;
+      const told = `${String(error.stdout).split("\n").slice(-80).join("\n")}\n${error.stderr}\n${ended}\n${whereTheFingerWent(name)}\n${touches.said}`;
       if (touches.firstPressNeverArrived && !hasBegunAgain(name)) {
         const seen = `cancelled-${name}`;
         simctl("io", PHONE, "screenshot", join(OUT, `${seen}.png`));
@@ -621,19 +695,21 @@ function later(check) {
   try { check(); } catch (error) { findings.push(error); console.error(`FOUND ${error?.stack ?? error}`); }
 }
 async function step(title, work) {
-  const started = Date.now(), before = findings.length, sofar = begunAgain.length;
+  const started = Date.now(), before = findings.length, sofar = begunAgain.length, waitedBefore = waitedForTheMac;
   await work();
-  const found = findings.length > before, again = begunAgain.slice(sofar);
-  results.push({ title, seconds: Math.round((Date.now() - started) / 1000), ...(found ? { found: true } : {}), ...Object.fromEntries(again.map(({ key }) => [key, true])) });
-  console.log(`${found ? "DONE, WITH A FINDING:" : "PASS"} ${title}${again.length ? ` (begun again once: ${again.map(({ why }) => why).join("; ")})` : ""}`);
+  const found = findings.length > before, again = begunAgain.slice(sofar), waited = waitedForTheMac - waitedBefore;
+  results.push({ title, seconds: Math.round((Date.now() - started) / 1000), ...(waited ? { secondsWaitedForTheMac: waited } : {}), ...(found ? { found: true } : {}), ...Object.fromEntries(again.map(({ key }) => [key, true])) });
+  console.log(`${found ? "DONE, WITH A FINDING:" : "PASS"} ${title}${again.length ? ` (begun again once: ${again.map(({ why }) => why).join("; ")})` : ""}${waited ? ` (after waiting ${waited} s for the Mac to have time to spare)` : ""}`);
 }
 
-const leaveTheMac = watchTheMac();
+const leaveTheMac = watchTheMac(), journeyBegan = Date.now();
 try {
-  simctl("install", PHONE, app);
-  enrolFace();
-
-  await step("opens from the home screen and stays open", staysOpen);
+  await step("opens from the home screen and stays open", () => {
+    untilTheMacHasTimeToSpare("the app is put on the phone");
+    simctl("install", PHONE, app);
+    enrolFace();
+    staysOpen();
+  });
 
   await step("shows the welcome, Telugu and the help numbers, then sets up and writes a Page", () => {
     sitting("first-evening", [
@@ -707,6 +783,10 @@ try {
   for (const name of pictures) if (!shown.has(name)) try { show(name); } catch { /* not taken */ }
   process.exitCode = 1;
 } finally {
+  // Whoever reads the run may not be able to open its files: the Mac's notes from beginning to end, thinned.
+  const through = theMacThrough(journeyBegan - 1000, Date.now(), 40);
+  console.log(through.length ? `The Mac through the journey, ${through.length} of its notes at even distances (${HOW_THE_MAC_IS_NOTED}):\n${through.join("\n")}` : "The Mac noted nothing about itself in this journey.");
+  if (waitedForTheMac) console.log(`In all the journey waited ${waitedForTheMac} s for the Mac to have time to spare.`);
   leaveTheMac();
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
 }
