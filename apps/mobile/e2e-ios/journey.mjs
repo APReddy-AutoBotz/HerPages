@@ -4,7 +4,7 @@
 // Usage: node e2e-ios/journey.mjs path/to/HerPages.app
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { te } from "../src/copy/te.ts";
@@ -161,22 +161,119 @@ function picture(name) {
 }
 
 /**
+ * A press in the simulator is not a finger on glass. For every press Maestro's helper has the phone make a touch
+ * screen that exists for that one press, and the phone's own input system has to know the new screen before the touch
+ * arrives. On a busy computer the touch can arrive first. Then the phone ends it as cancelled: the app is told that a
+ * finger came and went away without pressing, which is no press, and the helper still reports the press as made.
+ * Maestro's issue 3686 describes it, mostly for the first press after the helper has started. The phone writes all of
+ * it down, so its notes are read after every sitting, also a good one, and what they say is said here.
+ */
+const TOUCH_NOTES = [
+  'eventMessage CONTAINS "unknown senderID"', 'eventMessage CONTAINS "digitizer did disappear"', 'eventMessage CONTAINS "canceling paths"',
+  'eventMessage CONTAINS "ignoring digitizer event"', 'eventMessage CONTAINS "previous touch down"',
+  'eventMessage CONTAINS "transport:Recap"', 'eventMessage CONTAINS "HIDVS"',
+  '(process == "testmanagerd" AND eventMessage CONTAINS "Synthesizing event")',
+  '(process CONTAINS "maestro-driver" AND eventMessage CONTAINS[c] "tapping")',
+];
+/** The moment a line of the phone's notes was written. The phone keeps the Mac's clock. */
+const when = (line) => new Date(`${line.slice(0, 10)}T${line.slice(11, 23)}`).getTime();
+/** Maestro notes the time of day only: the moment with that time that is nearest to another moment. */
+function momentOf(time, near) {
+  const [hours, minutes, seconds] = time.split(":").map(Number);
+  const moment = new Date(near);
+  moment.setHours(hours, minutes, Math.floor(seconds), Math.round((seconds % 1) * 1000));
+  const at = moment.getTime(), half = (DAY * 1000) / 2;
+  return at - near > half ? at - DAY * 1000 : near - at > half ? at + DAY * 1000 : at;
+}
+/** Where and when Maestro pressed in a sitting, by its own notes: it writes one such line for every press. */
+function herPresses(name, since) {
+  let notes;
+  try { notes = [...filesIn(join(OUT, `maestro-${name}`))].find((path) => basename(path) === "maestro.log"); } catch { /* Maestro did not get as far as keeping notes */ }
+  if (!notes) return [];
+  return readFileSync(notes, "utf8").split("\n").map((line) => line.match(/^(\d\d:\d\d:\d\d\.\d+) \[\s*\w+\] \S+: Try tapping at \((\d+), (\d+)\)/)).filter(Boolean)
+    .map(([, time, x, y]) => ({ at: momentOf(time, since), time, where: `(${x}, ${y})` }));
+}
+let kindsShown = false;
+/**
+ * What the phone's input system wrote about the touches of a sitting, and whether her first press never reached the
+ * app as a press. That is said only when Maestro pressed exactly once in the sitting and the phone itself wrote, from
+ * that press on, that it cancelled a touch that was down or left out a part of one. A touch from a touch screen it
+ * did not know is counted and shown, and is not taken for proof by itself.
+ */
+function howThePhoneTookHerTouches(name, since) {
+  try {
+    const presses = herPresses(name, since);
+    const asked = Date.now(), minutes = Math.ceil((asked - since) / 60_000) + 1;
+    const said = execFileSync("xcrun", ["simctl", "spawn", PHONE, "log", "show", "--last", `${minutes}m`, "--info", "--debug", "--style", "compact", "--predicate", TOUCH_NOTES.join(" OR ")],
+      { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] });
+    const lines = said.split("\n").filter((line) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}/.test(line) && when(line) >= since - 2000);
+    writeFileSync(join(OUT, `touches-${name}.log`), `${lines.join("\n")}\n`);
+    const unknown = lines.filter((line) => line.includes("unknown senderID"));
+    const cancelled = lines.filter((line) => /digitizer did disappear|canceling paths/.test(line));
+    const odd = lines.filter((line) => /ignoring digitizer event|previous touch down/.test(line));
+    const pressBefore = (line) => presses.filter(({ at }) => at <= when(line) + 1000).at(-1);
+    const told = [...new Set([...unknown, ...cancelled, ...odd])].sort((a, b) => when(a) - when(b));
+    const proof = presses.length === 1 ? [...cancelled.filter((line) => line.includes("pathIndex")), ...odd].filter((line) => when(line) >= presses[0].at - 1000) : [];
+    const kinds = kindsShown || !lines.length ? [] : [
+      "What these notes look like, the first two of each kind:",
+      ...[/maestro-driver/, /Synthesizing event/, /transport:Recap|HIDVS/].flatMap((kind) => lines.filter((line) => kind.test(line)).slice(0, 2)).map((line) => line.slice(0, 320)),
+    ];
+    kindsShown ||= lines.length > 0;
+    return {
+      firstPressNeverArrived: proof.length > 0,
+      said: [
+        `How the phone took her touches: Maestro pressed ${presses.length === 1 ? "once" : `${presses.length} times`} in this sitting. In the phone's own notes (${lines.length} lines, read in ${Math.round((Date.now() - asked) / 1000)} s and kept in touches-${name}.log), lines about a touch from a touch screen it did not know: ${unknown.length}; about cancelling a touch: ${cancelled.length}; about a touch it could not place: ${odd.length}.`,
+        ...told.slice(0, 40).map((line) => { const press = pressBefore(line); return `${line.slice(0, 320)}${press ? `  (Maestro's press before it: ${press.time} at ${press.where})` : "  (before Maestro's first press)"}`; }),
+        ...(told.length > 40 ? [`(${told.length - 40} more such lines)`] : []), ...kinds,
+      ].join("\n"),
+    };
+  } catch (error) {
+    return { firstPressNeverArrived: false, said: `The phone's notes about her touches could not be read: ${String(error?.stderr || error?.stack || error).trim().slice(0, 400)}` };
+  }
+}
+/** The sittings that were begun a second time, and why. Said with the result, so that no run looks smoother than it was. */
+const begunAgain = [];
+
+/**
  * One sitting with the phone, as a single flow. Maestro starts its helper on the phone once for a flow, which takes
  * a minute or more on a shared computer. When every small part was a flow of its own, the app stood untouched for
  * that long between two parts, and the next part did not always find what the last one had left: once the open
  * notebook was locked again, and three times the first touch of a part was not delivered. So a sitting starts the
  * app afresh, does everything a person would do before putting the phone down, and depends on nothing an earlier
  * sitting left on the screen. JSON is YAML too, so no library writes it.
+ *
+ * No press is ever made a second time because the first one did nothing: an app that ignores a press must fail here.
+ * One thing only begins a sitting again, once: the phone's own notes say that it cancelled her first press before the
+ * app got it. Nothing has been pressed in the app then, so beginning again is the same sitting. A cancelled press
+ * later in a sitting fails it, with the phone's notes, because the app is no longer as it was.
  */
 function sitting(name, steps) {
   const file = join(OUT, `${name}.yaml`);
   const commands = [{ launchApp: { appId: APP, clearState: false, stopApp: true } }, ...steps].flat();
   writeFileSync(file, `appId: ${APP}\n---\n${commands.map((command) => `- ${JSON.stringify(command)}`).join("\n")}\n`);
-  try {
-    execFileSync("maestro", ["--udid", PHONE, "test", "--debug-output", join(OUT, `maestro-${name}`), "--test-output-dir", join(OUT, `maestro-${name}`), "--flatten-debug-output", file], { cwd: OUT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
-  } catch (error) {
-    simctl("io", PHONE, "screenshot", join(OUT, `failed-${name}.png`));
-    throw new Error(`${name}\n${String(error.stdout).split("\n").slice(-80).join("\n")}\n${error.stderr}\n${whereTheFingerWent(name)}\n${whatTheAppSaid()}\n${whatIsOnTheScreen()}`);
+  for (let again = false; ; again = true) {
+    const began = Date.now();
+    try {
+      execFileSync("maestro", ["--udid", PHONE, "test", "--debug-output", join(OUT, `maestro-${name}`), "--test-output-dir", join(OUT, `maestro-${name}`), "--flatten-debug-output", file], { cwd: OUT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+      console.log(howThePhoneTookHerTouches(name, began).said);
+      return;
+    } catch (error) {
+      const touches = howThePhoneTookHerTouches(name, began);
+      const told = `${String(error.stdout).split("\n").slice(-80).join("\n")}\n${error.stderr}\n${whereTheFingerWent(name)}\n${touches.said}`;
+      if (touches.firstPressNeverArrived && !again) {
+        const seen = `cancelled-${name}`;
+        simctl("io", PHONE, "screenshot", join(OUT, `${seen}.png`));
+        console.log(`BEGUN AGAIN ${name}: the phone cancelled her first press before the app got it, so nothing in the app was pressed and the sitting begins once more.\n${told}`);
+        try { show(seen); } catch { /* the picture is only for whoever reads this */ }
+        begunAgain.push(name);
+        // What Maestro and the phone noted about the sitting that did not count stays, under another name.
+        renameSync(join(OUT, `maestro-${name}`), join(OUT, `maestro-${name}-cancelled`));
+        try { renameSync(join(OUT, `touches-${name}.log`), join(OUT, `maestro-${name}-cancelled`, "touches.log")); } catch { /* the phone's notes could not be read */ }
+        continue;
+      }
+      simctl("io", PHONE, "screenshot", join(OUT, `failed-${name}.png`));
+      throw new Error(`${name}\n${told}\n${whatTheAppSaid()}\n${whatIsOnTheScreen()}`);
+    }
   }
 }
 /**
@@ -247,11 +344,11 @@ function staysOpen() {
 function whereTheFingerWent(name) {
   const notes = [...filesIn(join(OUT, `maestro-${name}`))].find((path) => basename(path) === "maestro.log");
   if (!notes) return "Maestro kept no notes.";
-  const all = readFileSync(notes, "utf8").split("\n");
-  const lines = all.filter((line) => /tap|swipe|scroll|settle|not found/i.test(line));
+  const all = readFileSync(notes, "utf8").split("\n").filter((line) => !line.includes(" metadata CommandMetadata("));
+  const lines = all.filter((line) => /tap|swipe|scroll|settle|animation|not found|request failed|unreachable/i.test(line));
   // When nothing was pressed at all, the reason is in what Maestro wrote about opening the app.
   const reasons = lines.length ? [] : all.filter((line) => /launch|unable|exception|error|fail|timed? ?out/i.test(line));
-  return ["Maestro's notes:", ...[...lines.slice(-40), ...reasons.slice(-30)].map((line) => line.slice(0, 280))].join("\n");
+  return ["Maestro's notes:", ...[...lines.slice(-60), ...reasons.slice(-30)].map((line) => line.slice(0, 280))].join("\n");
 }
 /** Every label a finger could find now, with its place. */
 function whatIsOnTheScreen() {
@@ -274,7 +371,8 @@ function show(name) {
   shown.add(name);
   const taken = join(OUT, `${name}.png`);
   if (!statSync(taken, { throwIfNoEntry: false })) {
-    const kept = [...filesIn(OUT)].find((path) => basename(path) === `${name}.png`);
+    // A sitting that began again took its first pictures twice: the newer one is of the sitting that counted.
+    const kept = [...filesIn(OUT)].filter((path) => basename(path) === `${name}.png`).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
     assert.ok(kept, `The picture ${name} was not kept`);
     copyFileSync(kept, taken);
   }
@@ -317,11 +415,11 @@ function later(check) {
   try { check(); } catch (error) { findings.push(error); console.error(`FOUND ${error?.stack ?? error}`); }
 }
 async function step(title, work) {
-  const started = Date.now(), before = findings.length;
+  const started = Date.now(), before = findings.length, again = begunAgain.length;
   await work();
-  const found = findings.length > before;
-  results.push({ title, seconds: Math.round((Date.now() - started) / 1000), ...(found ? { found: true } : {}) });
-  console.log(`${found ? "DONE, WITH A FINDING:" : "PASS"} ${title}`);
+  const found = findings.length > before, cancelled = begunAgain.length > again;
+  results.push({ title, seconds: Math.round((Date.now() - started) / 1000), ...(found ? { found: true } : {}), ...(cancelled ? { begunAgainAfterTheSimulatorCancelledTheFirstPress: true } : {}) });
+  console.log(`${found ? "DONE, WITH A FINDING:" : "PASS"} ${title}${cancelled ? " (begun again once: the simulator cancelled her first press before the app got it)" : ""}`);
 }
 
 try {
