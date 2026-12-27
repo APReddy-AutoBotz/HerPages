@@ -6,10 +6,10 @@
 
 | Part | State | Runs where today |
 |---|---|---|
-| Phone app, private Pages | Built and tested | Android 14 emulator (installable test file from [the Android workflow](../../.github/workflows/android.yml)); a labelled demo in any browser |
+| Phone app, private Pages | Built and tested | Android 14 emulator (installable test file from [the Android workflow](../../.github/workflows/android.yml)); Apple's iPhone simulator; a labelled demo in any browser |
 | Website | Built and tested | On a developer's computer, with a throwaway database |
 | API, worker, service database | Built and tested | The same |
-| Sign-in and backup on the phone | Built and tested, hidden until the app is given a service address | A browser, against the real API on a developer's computer |
+| Sign-in and backup on the phone | Built and tested, hidden until the app is given a service address | The Android emulator, the iPhone simulator and a browser, each against the real API and a throwaway database on the same computer |
 | Applications, circles, mentoring, check-ins, AI helper and the published list on the phone | Built and tested, hidden in the same way. **Check-ins have no reminders and no push messages** | The same |
 | A daughter's Pages and the handover at 18 | Built and tested with made-up people, hidden in the same way. Nobody can be confirmed as a guardian yet | The same |
 | Plans and paid seats | Service and phone screens, hidden in the same way. Nothing can be bought | The same |
@@ -57,14 +57,15 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 |---|---|
 | Unit and database tests | 556: policy 20, domain 23, phone app 82, design 10, plant 17, contracts 7, catalog 14, AI helper 48, vault 66 (native 33, core 17, copy 12, backup 4), database 161, API 73, worker 18, project set-up 17, documents validator separately |
 | Browser journeys | 28 on the phone demo, 21 on the phone app with the real API and PostgreSQL, 18 on the website with the real API and PostgreSQL |
-| Android | Twelve steps on an Android 14 emulator, offline, reminders included, on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598), which keeps the installable file for 30 days) |
+| Android | On an Android 14 emulator: fourteen steps offline, reminders included, and eight with the real API and PostgreSQL, on ec33396 ([run 52023202056](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/52023202056), which keeps the installable file for 30 days) |
+| iPhone | In Apple's simulator (iPhone 17, iOS 26.5), with the real API and PostgreSQL: the app opened from the home screen, then three sittings, the last one opening her backup on a new iPhone with the written words and deleting everything. After the first two, every file of the app was read for her words and her sign-in. On ec33396 ([run 52023202081](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/52023202081)), in the job's second attempt; the first stopped at the simulator's pretended Face ID, see stage 16 in [STATUS.md](STATUS.md) |
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
 | Many people at once | 26 questions, 40 requests at once, 20,000 invented people: 95 of 100 answers within 0.6 seconds on one computer |
 | Known holes in libraries | None without a decision, [checked every week](../04-trust/DEPENDENCIES.md) |
 | Setting up a project | An empty database and a stand-in for Supabase, twice in a row; three server images started on them |
 | Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |
 
-**Not run:** any physical phone; any iPhone; a screen reader with a person; a hosted database; real storage, push, payment or AI providers; load tests on hosted servers; an outside security test; an incident exercise.
+**Not run:** any physical phone; any real iPhone (the simulator has no Secure Enclave, no camera, and its Face ID is pretended by the test); a screen reader with a person; a hosted database; real storage, push, payment or AI providers; load tests on hosted servers; an outside security test; an incident exercise.
 
 ## Undoing a release
 

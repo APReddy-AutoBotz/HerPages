@@ -32,7 +32,7 @@ Implemented: onboarding with an under-18 refusal, a guardian explanation without
 
 Limits that must stay visible:
 
-- The phone build has run on an emulator only (stage 4 below), not on a physical phone, and never on an iPhone.
+- The phone build has run on an Android emulator (stage 4 below) and in Apple's iPhone simulator (stage 16), not on a physical phone of either kind.
 - Listings are invented. No activity has been reviewed by a person yet (the desk for it came with stage 14). Help numbers were read on government pages on 2026-12-25, but nobody has placed a test call.
 - Telugu exists as an unchecked draft since stage 15; a person has to review it (FR-060).
 - Reminders for routines were added in stage 9.
@@ -54,7 +54,7 @@ setting up; writing a Page and finding it by a word; adding a photo; keeping a d
 
 A twelfth step, the reminder of stage 9, was added later. All twelve passed on f5f4e47 ([run 51801083598](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/51801083598)). In the run before it the device log did hold typed text. Android's own screen-reading tool, which the test uses to find words, had written it. The check now sets aside that tool's lines only, prints how many there were, and fails on a line from anything else: five came from the tool and none from the app.
 
-Limits that must stay visible: this was an emulator, so nothing is known about hardware key storage, fingerprint prompts, speed or battery on a real phone. Text was entered as from a plugged-in keyboard, so whether the on-screen keyboard leaves room for the buttons was not checked. The file is signed with a public test key and must never go to a store. Nothing has run on an iPhone.
+Limits that must stay visible: this was an emulator, so nothing is known about hardware key storage, fingerprint prompts, speed or battery on a real phone. Text was entered as from a plugged-in keyboard, so whether the on-screen keyboard leaves room for the buttons was not checked. The file is signed with a public test key and must never go to a store. An iPhone simulator came with stage 16.
 
 ## Stage 5, 2026-12-25
 
@@ -235,6 +235,29 @@ Tested in a browser against the real API and PostgreSQL, with a made-up guardian
 
 Tested against an empty PostgreSQL that asks for passwords and a stand-in that answers like Supabase: setup twice, every fault the check knows, staff, trying out, and the three images. NOT RUN: a real Supabase project, Windows, a real phone on a cable.
 
+## Stage 16, 2026-12-26
+
+**Requirements:** FR-008 to FR-014. **Tasks:** HP-003, HP-008.
+
+- **The connected app on Android.** GitHub builds the app a second time with the address of a service on the same computer. A script uses it on an Android 14 emulator against the real API and a throwaway PostgreSQL, with a stand-in for her email, the age check and the storage of the backup. Eight steps: signing in with a code from an email; turning on the backup with recovery words; no readable sign-in in any file of the app; the camera asking first and opening; the backup opened on a new phone with the written words; the published list; a daughter's Pages in an encrypted notebook of their own; deleting the account and keeping the Pages. With the fourteen offline steps that makes twenty-two, and all passed on ec33396 ([run 52023202056](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/52023202056), which keeps the installable file for 30 days).
+- **The first runs on an iPhone.** GitHub builds the app for Apple's simulator (an iPhone 17 with iOS 26.5) and a tool presses what a finger would press. The app is opened once from the home screen and has to stay open. Then come three sittings: the welcome, Telugu and the help numbers, setting up and writing a Page; the next day, locked, opened for her face, signing in and turning on an encrypted backup; the backup opened on a new iPhone with the written words, then everything deleted. After the first two sittings every file the app left on the phone is read for what she typed, her recovery words and her sign-in. All of it passed on ec33396 ([run 52023202081](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/52023202081)), when the job was run a second time. The first time on that commit the second sitting stopped at the phone's own question for her face; see the known problem below.
+
+What the iPhone runs found in the app, all repaired:
+
+- The help numbers were cut off, and the keyboard did not go away after writing.
+- The keyboard covered the button below a field.
+- Pressing the name of a field did not put the cursor in it.
+- A slow answer to the phone's own question for her face locked the notebook in the moment it opened (`apps/mobile/src/vault/away.ts`).
+- The phone's web cache kept a readable copy of her sign-in. It is described under the security round below.
+
+The test itself had to learn four things about the simulator and its tool: the tool's helper starts anew for every flow and takes a minute or more, so a sitting is one flow; the phone's own face question is answered by the simulator's enrolled face; the first opening of a freshly installed app seems to take longer than the tool waits (not proven), so the app is opened by hand first; and a row lying under the glass tab bar counts as visible to the tool, whose press then goes to the bar, so on the five main screens the page is pulled up first, as the Android test already did.
+
+**Known problem.** The simulator's Face ID is pretended from outside: a program shows the phone a matching face once a second. Of the four runs that came as far as the locked notebook, it opened in three. Once the app said that it was still locked, as it does when the phone's own check fails or is cancelled, and nothing that run kept says why. That a busy computer showed the face too late is a guess, not a finding. The test does not record enough to tell yet. The next change makes it note when the face was shown and what the phone wrote about the question, on every run.
+
+Limits that must stay visible: a simulator is not an iPhone. It has no Secure Enclave and no camera, and its Face ID is pretended by the test. Nothing is known about speed, battery or what Apple's review says. There is no Apple developer account yet, so the app has never been on a real iPhone. The Android part ran on an emulator, with the limits of stage 4.
+
+NOT RUN: a real iPhone, a real Android phone with a service, a camera reading a code on a phone.
+
 ## Stage 15, 2026-12-26
 
 **Requirement:** FR-060, NFR-12. **Task:** HP-024. **Decision:** ADR-027.
@@ -309,7 +332,7 @@ The owner looked at the clean look again and found it basic, sent two sets of gl
 - A link that leaves the website is only a link when its address is a public `https` site. The database already guaranteed that; the website now checks it too.
 - Two references that are emptied when a saved state of a backup or a notice goes had no index, so erasing would have become slower with every person (`20261226000600_cleaning_up_after_a_parent.sql`). A test now refuses such a reference without one.
 - The encryption of single fields states the length of its check value instead of relying on the default. A weekly check could run twice at once. A test left a database server running after every run.
-- An iPhone kept a copy of what the app fetched in a readable file of the app's own, its web cache, and her sign-in was in it. Whoever could read the files of her unlocked phone could have used her account until that sign-in ran out; her Pages were never in it, they stay encrypted. The iPhone run's reading of the app's files found it. The app now keeps nothing it fetches (`apps/mobile/plugins/nothing-kept-from-the-network.js`), whatever a service answers. The Android app's files were read in the same way and held nothing.
+- An iPhone kept a copy of what the app fetched in a readable file of the app's own, its web cache, and her sign-in was in it. Whoever could read the files of her unlocked phone could have used her account until that sign-in ran out; her Pages were never in it, they stay encrypted. The iPhone run's reading of the app's files found it. The app now keeps nothing it fetches (`apps/mobile/plugins/nothing-kept-from-the-network.js`), whatever a service answers. The Android app's files were read in the same way and held nothing. The iPhone run on ec33396 read the app's files again after signing in and turning on the backup, and her sign-in was in none of them.
 - A form sent to the workspace from a page of another website was refused, but only by the framework and as a failure of its own, and no test sent one. The website now refuses it itself, and a test sends the form for a new organization with a valid sign-in from three other places.
 
 **Looked at and left as it is**
