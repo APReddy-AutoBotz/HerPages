@@ -344,14 +344,14 @@ try {
       shot("phone-lock");
       // Somebody who does not know her code tries one. The phone's question takes the four digits, does not accept
       // them, and stays: its field is as empty as before. What the phone says about it stands for three seconds
-      // only, so that is read if it can be, and the field is what counts.
+      // only, so that is read if it can be, and the field is what counts. No picture is taken of it: Android puts
+      // its own question on a window that cannot be photographed, and the picture above comes out black.
       const empty = (await untilTheCodeField(() => true, "The phone did not ask for her code")).text;
       shell("input text 0000");
       const typed = await untilTheCodeField((field) => field.text !== empty, "Four digits were typed and the phone's question did not take them");
       assert.equal([...typed.text].length, 4, `After four digits the field of the phone's question holds "${typed.text}"`);
       shell("input keyevent 66");
       await sleep(600);
-      shot("wrong-code");
       const said = screen().find((node) => /wrong|incorrect/i.test(`${node.text} ${node.label}`));
       await untilTheCodeField((field) => field.text === empty, "The phone's question did not come back empty after a wrong code");
       console.log(said ? `After a wrong code the phone said "${said.text || said.label}".` : "What the phone said after a wrong code was not on the screen when it was read.");
@@ -418,7 +418,7 @@ try {
   process.exitCode = 1;
 } finally {
   // How it looks on this phone, for whoever reads the run.
-  show("welcome", "today", "page", "plant", "locked", "opening-1", "grown", "my-pages", "telugu", "phone-lock", "wrong-code");
+  show("welcome", "today", "page", "plant", "locked", "opening-1", "grown", "my-pages", "telugu");
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
   try {
     writeFileSync(`${OUT}/logcat.txt`, execFileSync("adb", ["logcat", "-d", "-t", "3000"], { maxBuffer: 64 * 1024 * 1024 }));
