@@ -1,8 +1,11 @@
 // Drives a real Android build through adb, the way a finger would: find a
 // label on screen, scroll to it if needed, tap it. No test code is in the app.
-import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { pixelsOfPng } from "../e2e/pictures.mjs";
 
@@ -146,6 +149,43 @@ export function show(...names) {
       console.log(`The picture ${name} could not be made smaller: ${error}`);
     }
   }
+}
+
+/**
+ * Films the screen from now on, a quarter as wide and as high. A screenshot takes the emulator a third of a second
+ * and more, so what is on the screen for a shorter time is seen by a film only. `stop` ends the film and gives its
+ * pictures, oldest first, each with the moment at which it reached this computer (film.mjs says why another program
+ * notes that), and whatever the filming said in words.
+ */
+export async function film() {
+  const folder = mkdtempSync(join(tmpdir(), "herpages-film-")), file = join(folder, "film.frames");
+  const taking = spawn(process.execPath, [fileURLToPath(new URL("./film.mjs", import.meta.url)), file], { stdio: ["ignore", "inherit", "pipe"] });
+  let said = "";
+  taking.stderr.on("data", (chunk) => (said += chunk));
+  const over = new Promise((resolve) => taking.once("close", resolve));
+  // The phone sends its first picture as soon as it films, also when nothing on the screen moves.
+  for (const until = Date.now() + 20_000; Date.now() < until && taking.exitCode === null && !(existsSync(file) && statSync(file).size > 0); ) await sleep(200);
+  return {
+    async stop() {
+      try { shell("pkill -INT screenrecord"); } catch { /* It had ended by itself, and `said` holds why. */ }
+      if ((await Promise.race([over, sleep(10_000).then(() => "still going")])) === "still going") {
+        taking.kill();
+        await over;
+        // A film that nobody reads must not go on: the phone waits for its reader with every picture.
+        try { shell("pkill -KILL screenrecord"); } catch { /* None is left. */ }
+      }
+      const bytes = existsSync(file) ? readFileSync(file) : Buffer.alloc(0), pictures = [];
+      // Each picture as film.mjs kept it: the moment as eight bytes, the phone's five numbers, then the picture.
+      for (let at = 0; at + 28 <= bytes.length; ) {
+        const follows = bytes.readUInt32LE(at + 8), width = bytes.readUInt32LE(at + 12), height = bytes.readUInt32LE(at + 16);
+        if (at + 12 + follows > bytes.length) break;
+        pictures.push({ at: bytes.readDoubleLE(at), width, height, channels: 3, pixels: bytes.subarray(at + 28, at + 12 + follows) });
+        at += 12 + follows;
+      }
+      rmSync(folder, { recursive: true, force: true });
+      return { pictures, said: said.trim() };
+    },
+  };
 }
 
 export async function launch() {
