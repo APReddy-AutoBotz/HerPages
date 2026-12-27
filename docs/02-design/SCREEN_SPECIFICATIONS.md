@@ -5,7 +5,7 @@ Design components once; render role, stage and connectivity differences explicit
 | ID / screen | Main content and action | Data boundary | Essential alternate states |
 |---|---|---|---|
 | UI-01 Welcome | Brand, personal/guardian/demo choice; storage explanation | No personal data required | Offline, unsupported device, large text |
-| UI-02 Vault setup | Device lock, key creation, local-only warning | Device secrets only | Secure storage unavailable; no screen lock on the phone; canceled biometrics; interrupted init |
+| UI-02 Vault setup | Device lock, key creation, local-only warning | Device secrets only | Secure storage unavailable; no screen lock on the phone; canceled biometrics; the phone cannot say who is holding it (stays locked); interrupted init |
 | UI-03 Recovery setup | Method explanation, save recovery material, proof-of-possession check | Device only; no screenshot/log upload | Lost method; incomplete confirmation; accessibility alternative |
 | UI-04 Today | Chosen goal, one suggested activity, recent Page, saved deadline | Local personal state + cached public catalog | No goal; no interest; offline; no suitable activity |
 | UI-05 My Pages | Timeline, local search, filter, add Page | Encrypted local vault | Empty; locked; corrupt record isolated; low storage |
