@@ -4,7 +4,7 @@
 // Usage: node e2e-ios/journey.mjs path/to/HerPages.app
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { te } from "../src/copy/te.ts";
@@ -52,20 +52,35 @@ const write = (label, text) => [...go(label), { inputText: text }, { pressKey: "
 const PULL = { swipe: { start: "50%,40%", end: "50%,25%", duration: 500 } };
 /**
  * The phone itself asks who is holding it before the app may open the notebook. The simulator has a face of its own
- * for that: it is enrolled once. She looks at the phone while she uses it, so whenever it asks, it sees her face
- * within a second, the way Simulator's own menu shows it one. The rest of the time nobody is asking and nothing happens.
+ * for that: it is enrolled once. She looks at the phone while she uses it, so one program inside the phone shows her
+ * face twice a second for as long as a sitting lasts, and whenever the phone asks, it sees her within half a second.
+ * The rest of the time nobody is asking and nothing happens. (A program started on the Mac for every showing took
+ * between three and forty seconds to start on a busy computer: the phone waited, and the showings piled up.)
  */
 const notify = (...args) => simctl("spawn", PHONE, "notifyutil", ...args);
 const enrolFace = () => { notify("-s", "com.apple.BiometricKit.enrollmentChanged", "1"); notify("-p", "com.apple.BiometricKit.enrollmentChanged"); };
-const SEEN = join(OUT, "face.log");
+const HER_FACE = "com.apple.BiometricKit_Sim.pearl.match";
+const SEEN = join(OUT, "face.log"), NOT_SHOWN = join(OUT, "face-errors.log");
 function lookAtThePhone() {
   writeFileSync(SEEN, "");
-  // Every showing is a small program of its own that notes when it began, when it ended and how, so that one that is
-  // slow, on a busy computer, does not keep the next one waiting.
-  const show = `(began=$(date +%s); xcrun simctl spawn "${PHONE}" notifyutil -p com.apple.BiometricKit_Sim.pearl.match; ended=$?; echo "$began $(date +%s) $ended" >> "${SEEN}") &`;
-  const looking = spawn("sh", ["-c", `while :; do ${show} sleep 1; done`], { stdio: "ignore" });
-  return () => looking.kill();
+  writeFileSync(NOT_SHOWN, "");
+  // A quarter of an hour of showings, half a second apart: longer than a sitting. Should the program end earlier, it is
+  // begun again, and should it not start at all, her face is shown once by a program of its own, as it was before.
+  const showings = Array.from({ length: 1800 }, () => `-p ${HER_FACE}`).join(" ");
+  const show = [
+    `echo "began $(date +%s)" >> "${SEEN}"`,
+    `xcrun simctl spawn "${PHONE}" notifyutil -z 500 ${showings} 2>> "${NOT_SHOWN}"; ended=$?`,
+    `echo "ended $(date +%s) $ended" >> "${SEEN}"`,
+    `if [ "$ended" != 0 ]; then xcrun simctl spawn "${PHONE}" notifyutil -p ${HER_FACE} 2>> "${NOT_SHOWN}"; echo "once $(date +%s) $?" >> "${SEEN}"; fi`,
+  ].join("; ");
+  const looking = spawn("sh", ["-c", `while :; do ${show}; /bin/sleep 1; done`], { stdio: "ignore", detached: true });
+  return () => {
+    try { process.kill(-looking.pid); } catch { /* it has ended by itself */ }
+    // The program inside the phone belongs to the phone and outlives the one that started it.
+    try { execFileSync("pkill", ["-f", `notifyutil -z 500 -p ${HER_FACE}`], { stdio: "ignore" }); } catch { /* nothing of it is left */ }
+  };
 }
+const times = (count) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`);
 const DAY = 86_400;
 const clock = (seconds) => new Date((((seconds % DAY) + DAY) % DAY) * 1000).toISOString().slice(11, 19);
 /** From three seconds before she pressed "Unlock" to thirty seconds after. Both are seconds of the day, and a day can end in between. */
@@ -76,20 +91,20 @@ function whenSheWasAsked(name) {
   const at = notes && readFileSync(notes, "utf8").split("\n").find((line) => line.includes('Tap on "Unlock" RUNNING'))?.match(/^(\d\d):(\d\d):(\d\d)/);
   return at ? Number(at[1]) * 3600 + Number(at[2]) * 60 + Number(at[3]) : null;
 }
-/** How often the phone was shown her face and how long each showing took, so that a face not recognised can be told from a face not shown. */
-function howHerFaceWasShown(asked) {
-  const shown = readFileSync(SEEN, "utf8").split("\n").map((line) => line.trim().split(" ").map(Number))
-    .filter((line) => line.length === 3 && line.every(Number.isFinite)).sort((a, b) => a[1] - b[1]);
-  if (!shown.length) return "Her face was never shown to the phone.";
+/** Whether the program that shows her face ran for the whole sitting. */
+function howHerFaceWasShown() {
+  const noted = readFileSync(SEEN, "utf8").split("\n").map((line) => line.trim().split(" ")).filter(([, at]) => Number.isFinite(Number(at)));
+  const began = noted.filter(([what]) => what === "began"), ended = noted.filter(([what]) => what === "ended"), single = noted.filter(([what]) => what === "once");
+  if (!began.length) return "The program that shows her face to the phone was never started.";
   // The Mac counts seconds from 1970; the phone's notes and Maestro's give the time of day.
   const zone = new Date().getTimezoneOffset() * 60;
-  const waits = shown.slice(1).map(([, ended], i) => ({ from: shown[i][1], to: ended })).filter(({ from, to }) => to - from > 2);
-  const refused = shown.filter(([, , status]) => status !== 0).length;
-  const near = shown.filter(([, ended]) => aroundTheQuestion((((ended - zone) % DAY) + DAY) % DAY, asked));
+  const early = ended.map(([, at, how], i) => `after ${Number(at) - Number(began[i]?.[1] ?? at)} s (it ended with ${how})`);
+  const said = existsSync(NOT_SHOWN) ? readFileSync(NOT_SHOWN, "utf8").trim().split("\n").filter(Boolean) : [];
   return [
-    `Her face was shown to the phone ${shown.length} times between ${clock(shown[0][1] - zone)} and ${clock(shown.at(-1)[1] - zone)}; the slowest showing took ${Math.max(...shown.map(([began, ended]) => ended - began))} s${refused ? `, and ${refused} were refused` : ""}.`,
-    waits.length ? `More than two seconds without one: ${waits.slice(0, 12).map(({ from, to }) => `${clock(from - zone)} to ${clock(to - zone)}`).join(", ")}.` : "Never more than two seconds without one.",
-    asked === null ? "Maestro's notes do not say when she pressed Unlock." : `She pressed Unlock at ${clock(asked)}. Around that her face was shown at: ${near.slice(0, 40).map(([began, ended]) => `${clock(ended - zone)}${ended - began > 1 ? ` (took ${ended - began} s)` : ""}`).join(", ") || "never"}${near.length > 40 ? ` and ${near.length - 40} more times` : ""}.`,
+    `The program that shows her face from inside the phone twice a second was started ${times(began.length)}, first at ${clock(Number(began[0][1]) - zone)}. `
+      + (early.length ? `It ended before the sitting did: ${early.slice(0, 8).join(", ")}${early.length > 8 ? ` and ${times(early.length - 8)} more` : ""}.` : "It ran until the sitting was over."),
+    ...(single.length ? [`After it had ended with an error, her face was shown ${times(single.length)} by a program of its own, as before; ${single.filter(([, , how]) => how !== "0").length} of these failed.`] : []),
+    ...(said.length ? ["What the programs said:", ...said.slice(-6).map((line) => line.slice(0, 300))] : []),
   ].join("\n");
 }
 /** What the phone itself wrote about asking who is holding it, about the sheet it shows for that, and about the app being covered. */
@@ -100,6 +115,13 @@ const FACE_NOTES = [
   '(process == "HerPages" AND subsystem == "com.apple.UIKit" AND category == "AppLifecycle")',
   '(process == "HerPages" AND (messageType == error OR messageType == fault) AND NOT (eventMessage CONTAINS "aptic"))',
 ];
+/** A line of the phone's notes begins with the moment it was written. The phone keeps the Mac's clock. */
+const DATED = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}/;
+const when = (line) => new Date(`${line.slice(0, 10)}T${line.slice(11, 23)}`).getTime();
+/** The phone also notes the question that is put to its notes, with the very words that are looked for. */
+const OWN_QUESTION = /^\S+ \S+ \w+\s+log\[/;
+/** The steps of an answer: the app asks, the phone's sheet comes up, the phone looks, sees her or not, and the app is told. */
+const STEPS_OF_AN_ANSWER = /Interactive\] evaluatePolicy:|showing UI:|Did show UI|showUI result|glyph did appear|will start matching|simulateMatching|has matched by|has failed|evaluatePolicy on LAContext|UI dismissed with error|finishing with error/;
 /** A long list of notes made short: what is said over and over is said once, with how often and until when. */
 function inShort(lines, most) {
   const kindOf = (line) => line.slice(23).replace(/\[\d+:[0-9a-f]+\]/i, "").replace(/0x[0-9a-f]+|\d+/gi, "#");
@@ -116,8 +138,12 @@ function inShort(lines, most) {
     ...[...kinds.values()].filter(({ times }) => times > 20).map(({ times, first, last }) => `(${times} times, until ${last}) ${first.slice(0, 280)}`),
   ];
 }
-/** The phone's own notes about asking who is holding it: in full around the moment she pressed "Unlock", in short for the rest. */
-function whatThePhoneSaidAboutHerFace(since, asked) {
+/**
+ * The phone's own notes about asking who is holding it. After a good sitting, the steps of the answer and how long the
+ * phone looked before it saw her. After one that failed, everything from three seconds before she pressed "Unlock" to
+ * thirty seconds after, and the rest in short.
+ */
+function whatThePhoneSaidAboutHerFace(since, asked, inFull) {
   const minutes = Math.ceil((Date.now() - since) / 60_000) + 1;
   const read = (predicate) => execFileSync("xcrun", ["simctl", "spawn", PHONE, "log", "show", "--last", `${minutes}m`, "--info", "--style", "compact", "--predicate", predicate],
     { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] });
@@ -129,22 +155,29 @@ function whatThePhoneSaidAboutHerFace(since, asked) {
     narrowed = `(The wider question was refused: ${String(error.stderr || error).trim().slice(0, 300)})\n`;
     try { said = read(FACE_NOTES.slice(0, 3).join(" OR ")); } catch (again) { return `${narrowed}The phone's notes about asking for her face could not be read: ${String(again.stderr || again).trim().slice(0, 300)}`; }
   }
-  const lines = said.split("\n").filter((line) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/.test(line));
+  const lines = said.split("\n").filter((line) => DATED.test(line) && when(line) >= since - 2000 && !OWN_QUESTION.test(line));
   writeFileSync(join(OUT, "face-phone.log"), `${lines.join("\n")}\n`);
   const secondsOf = (line) => Number(line.slice(11, 13)) * 3600 + Number(line.slice(14, 16)) * 60 + Number(line.slice(17, 19));
   const near = lines.filter((line) => aroundTheQuestion(secondsOf(line), asked)), rest = lines.filter((line) => !aroundTheQuestion(secondsOf(line), asked));
+  const looked = near.find((line) => line.includes("will start matching"));
+  const saw = looked && near.find((line) => /has matched by|simulateMatching/.test(line) && when(line) >= when(looked));
+  const told = near.find((line) => line.includes("evaluatePolicy on LAContext") && when(line) >= when(looked ?? line));
   return [
     `${narrowed}The phone's notes about asking for her face (${lines.length} lines, all of them in face-phone.log).`,
-    "From three seconds before she pressed Unlock to thirty seconds after:", ...(near.length ? near.slice(0, 400).map((line) => line.slice(0, 320)) : ["Nothing."]),
-    ...(near.length > 400 ? [`(${near.length - 400} more lines)`] : []),
-    "The rest of the sitting, in short:", ...(rest.length ? inShort(rest, 120) : ["Nothing."]),
+    asked === null ? "Maestro's notes do not say when she pressed Unlock." : `She pressed Unlock at ${clock(asked)}.`,
+    looked ? `The phone began to look for her face at ${looked.slice(11, 23)} and ${saw ? `saw it ${((when(saw) - when(looked)) / 1000).toFixed(1)} s later` : "did not see it in the thirty seconds after she pressed"}.` : "The notes do not say that the phone began to look for her face.",
+    told ? `The app was told at ${told.slice(11, 23)}.` : "The notes do not say that the app was told.",
+    ...(inFull ? [
+      "From three seconds before she pressed Unlock to thirty seconds after:", ...(near.length ? near.slice(0, 400).map((line) => line.slice(0, 320)) : ["Nothing."]),
+      ...(near.length > 400 ? [`(${near.length - 400} more lines)`] : []),
+      "The rest of the sitting, in short:", ...(rest.length ? inShort(rest, 120) : ["Nothing."]),
+    ] : ["The steps of the answer:", ...near.filter((line) => STEPS_OF_AN_ANSWER.test(line)).slice(0, 40).map((line) => line.slice(0, 260))]),
   ].join("\n");
 }
 /** Everything this test can say about the phone's question for her face in a sitting. Said after every run, also a good one. */
-function aboutHerFace(name, since) {
+function aboutHerFace(name, since, inFull) {
   try {
-    const asked = whenSheWasAsked(name);
-    return `${howHerFaceWasShown(asked)}\n${whatThePhoneSaidAboutHerFace(since, asked)}`;
+    return `${howHerFaceWasShown()}\n${whatThePhoneSaidAboutHerFace(since, whenSheWasAsked(name), inFull)}`;
   } catch (error) {
     return `What happened around her face could not be put together: ${String(error?.stack ?? error).slice(0, 600)}`;
   }
@@ -173,10 +206,8 @@ const TOUCH_NOTES = [
   'eventMessage CONTAINS "ignoring digitizer event"', 'eventMessage CONTAINS "previous touch down"',
   'eventMessage CONTAINS "transport:Recap"', 'eventMessage CONTAINS "HIDVS"',
   '(process == "testmanagerd" AND eventMessage CONTAINS "Synthesizing event")',
-  '(process CONTAINS "maestro-driver" AND eventMessage CONTAINS[c] "tapping")',
+  '(process CONTAINS "maestro-driver" AND (eventMessage BEGINSWITH "Tapping" OR eventMessage CONTAINS "Error tapping"))',
 ];
-/** The moment a line of the phone's notes was written. The phone keeps the Mac's clock. */
-const when = (line) => new Date(`${line.slice(0, 10)}T${line.slice(11, 23)}`).getTime();
 /** Maestro notes the time of day only: the moment with that time that is nearest to another moment. */
 function momentOf(time, near) {
   const [hours, minutes, seconds] = time.split(":").map(Number);
@@ -193,38 +224,39 @@ function herPresses(name, since) {
   return readFileSync(notes, "utf8").split("\n").map((line) => line.match(/^(\d\d:\d\d:\d\d\.\d+) \[\s*\w+\] \S+: Try tapping at \((\d+), (\d+)\)/)).filter(Boolean)
     .map(([, time, x, y]) => ({ at: momentOf(time, since), time, where: `(${x}, ${y})` }));
 }
-let kindsShown = false;
 /**
  * What the phone's input system wrote about the touches of a sitting, and whether her first press never reached the
- * app as a press. That is said only when Maestro pressed exactly once in the sitting and the phone itself wrote, from
- * that press on, that it cancelled a touch that was down or left out a part of one. A touch from a touch screen it
- * did not know is counted and shown, and is not taken for proof by itself.
+ * app as a press. After every press, pull and typed word the phone takes the touch screen of that touch away again
+ * and notes it; with no finger on it, that is all (93 of 93 such notes in the first run that was read). The first
+ * press counts as never arrived only when Maestro pressed exactly once in the sitting and the phone itself wrote, from
+ * that press on, that the touch screen went while a finger was down, that it cancelled what was down, or that it left
+ * out a part of a touch. A touch from a touch screen it did not know is counted and shown, and is no proof by itself.
  */
-function howThePhoneTookHerTouches(name, since) {
+function howThePhoneTookHerTouches(name, since, failed) {
   try {
     const presses = herPresses(name, since);
     const asked = Date.now(), minutes = Math.ceil((asked - since) / 60_000) + 1;
     const said = execFileSync("xcrun", ["simctl", "spawn", PHONE, "log", "show", "--last", `${minutes}m`, "--info", "--debug", "--style", "compact", "--predicate", TOUCH_NOTES.join(" OR ")],
       { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] });
-    const lines = said.split("\n").filter((line) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}/.test(line) && when(line) >= since - 2000);
+    const lines = said.split("\n").filter((line) => DATED.test(line) && when(line) >= since - 2000 && !OWN_QUESTION.test(line));
     writeFileSync(join(OUT, `touches-${name}.log`), `${lines.join("\n")}\n`);
+    const away = lines.filter((line) => line.includes("digitizer did disappear"));
+    const down = away.filter((line) => !/contacts: (contacts: )?\[\]/.test(line));
+    const paths = lines.filter((line) => line.includes("canceling paths"));
     const unknown = lines.filter((line) => line.includes("unknown senderID"));
-    const cancelled = lines.filter((line) => /digitizer did disappear|canceling paths/.test(line));
     const odd = lines.filter((line) => /ignoring digitizer event|previous touch down/.test(line));
     const pressBefore = (line) => presses.filter(({ at }) => at <= when(line) + 1000).at(-1);
-    const told = [...new Set([...unknown, ...cancelled, ...odd])].sort((a, b) => when(a) - when(b));
-    const proof = presses.length === 1 ? [...cancelled.filter((line) => line.includes("pathIndex")), ...odd].filter((line) => when(line) >= presses[0].at - 1000) : [];
-    const kinds = kindsShown || !lines.length ? [] : [
-      "What these notes look like, the first two of each kind:",
-      ...[/maestro-driver/, /Synthesizing event/, /transport:Recap|HIDVS/].flatMap((kind) => lines.filter((line) => kind.test(line)).slice(0, 2)).map((line) => line.slice(0, 320)),
-    ];
-    kindsShown ||= lines.length > 0;
+    const told = [...new Set([...down, ...paths, ...unknown, ...odd])].sort((a, b) => when(a) - when(b));
+    const proof = presses.length === 1 ? [...down, ...paths, ...odd].filter((line) => when(line) >= presses[0].at - 1000) : [];
+    // After a sitting that failed, the order of things around her first press: that is where a touch gets lost.
+    const first = failed && presses[0] ? lines.filter((line) => when(line) >= presses[0].at - 2000 && when(line) <= presses[0].at + 20_000) : [];
     return {
       firstPressNeverArrived: proof.length > 0,
       said: [
-        `How the phone took her touches: Maestro pressed ${presses.length === 1 ? "once" : `${presses.length} times`} in this sitting. In the phone's own notes (${lines.length} lines, read in ${Math.round((Date.now() - asked) / 1000)} s and kept in touches-${name}.log), lines about a touch from a touch screen it did not know: ${unknown.length}; about cancelling a touch: ${cancelled.length}; about a touch it could not place: ${odd.length}.`,
+        `How the phone took her touches: Maestro pressed ${times(presses.length)} in this sitting. By the phone's own notes (${lines.length} lines, read in ${Math.round((Date.now() - asked) / 1000)} s and kept in touches-${name}.log) it made a touch screen for one touch and took it away again ${times(away.length)}, as it does for every press, pull and typed word. Taken away while a finger was still down: ${down.length}. Lines about cancelling what was down: ${paths.length}; about a touch from a touch screen it did not know: ${unknown.length}; about a touch it could not place: ${odd.length}.`,
         ...told.slice(0, 40).map((line) => { const press = pressBefore(line); return `${line.slice(0, 320)}${press ? `  (Maestro's press before it: ${press.time} at ${press.where})` : "  (before Maestro's first press)"}`; }),
-        ...(told.length > 40 ? [`(${told.length - 40} more such lines)`] : []), ...kinds,
+        ...(told.length > 40 ? [`(${told.length - 40} more such lines)`] : []),
+        ...(first.length ? [`What the phone noted from two seconds before her first press (${presses[0].time} at ${presses[0].where}) to twenty seconds after:`, ...first.slice(0, 80).map((line) => line.slice(0, 260))] : []),
       ].join("\n"),
     };
   } catch (error) {
@@ -258,7 +290,7 @@ function sitting(name, steps) {
       console.log(howThePhoneTookHerTouches(name, began).said);
       return;
     } catch (error) {
-      const touches = howThePhoneTookHerTouches(name, began);
+      const touches = howThePhoneTookHerTouches(name, began, true);
       const told = `${String(error.stdout).split("\n").slice(-80).join("\n")}\n${error.stderr}\n${whereTheFingerWent(name)}\n${touches.said}`;
       if (touches.firstPressNeverArrived && !again) {
         const seen = `cancelled-${name}`;
@@ -447,6 +479,7 @@ try {
   let words = "";
   await step("is locked the next day, opens for her face, signs in and turns on an encrypted backup", async () => {
     const lookAway = lookAtThePhone(), began = Date.now();
+    let failed = true;
     try {
       sitting("next-day", [
         see("Your Pages are locked", 60), picture("locked"), tap("Unlock"), picture("after-unlock"), { waitForAnimationToEnd: { timeout: 3000 } }, ALLOW,
@@ -470,10 +503,11 @@ try {
         ...Array.from({ length: 24 }, (_, i) => ({ runFlow: { when: { visible: `Word ${i + 1}` }, commands: [tap(`Word ${i + 1}`), { inputText: `\${output.words[${i}]}` }, { pressKey: "Enter" }] } })),
         go("Check words"), see(/Your recovery words were checked.*/), tap("Back"), go("Agree and turn on backup"), see("Backup saved.", 60), picture("backup"),
       ]);
+      failed = false;
     } finally {
       lookAway();
       // The pretended face is the one part of this test that the phone does not do by itself.
-      console.log(aboutHerFace("next-day", began));
+      console.log(aboutHerFace("next-day", began, failed));
     }
     for (const name of ["locked", "after-unlock", "backup"]) show(name);
     words = (await (await ask("/kept")).text()).trim();
