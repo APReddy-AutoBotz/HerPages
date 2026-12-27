@@ -71,6 +71,17 @@ describe("what the plugin writes into the apps' own start-up code", () => {
     expect(written).toContain("if (cover.backgroundColor?.cgColor.alpha ?? 0) < 1 { cover.backgroundColor = .systemBackground }");
     expect(written.indexOf("coversOfHerPages")).toBeLessThan(written.indexOf("// Linking API"));
   });
+  it("asks the iPhone for a moment more as the app leaves the screen, and always gives that moment back", () => {
+    const written = plugin.forTheIphone(APP_DELEGATE);
+    const asked = written.indexOf("application.beginBackgroundTask("), handsOn = written.indexOf("super.applicationDidEnterBackground(application)");
+    expect(asked).toBeGreaterThan(written.indexOf("func applicationDidEnterBackground"));
+    expect(handsOn).toBeGreaterThan(asked);
+    // Given back after two seconds, or earlier if the iPhone says that the time is up. Never asked for twice at once.
+    expect(written).toContain("expirationHandler: { [weak self] in self?.theAppsOwnCoverHadItsTime() }");
+    expect(written).toContain("DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.theAppsOwnCoverHadItsTime() }");
+    expect(written).toMatch(/if timeForTheAppsOwnCover == \.invalid \{\n\s+timeForTheAppsOwnCover = application\.beginBackgroundTask/);
+    expect(written).toMatch(/func theAppsOwnCoverHadItsTime\(\) \{\n\s+if timeForTheAppsOwnCover != \.invalid \{ UIApplication\.shared\.endBackgroundTask\(timeForTheAppsOwnCover\) \}\n\s+timeForTheAppsOwnCover = \.invalid\n/);
+  });
   it("asks Android 13 and later to keep no picture, and makes the window one that cannot be photographed before that", () => {
     const written = plugin.forAndroid(MAIN_ACTIVITY);
     expect(written).toMatch(/super\.onCreate\(null\)\n[^\n]*\n\s+if \(Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.TIRAMISU\) \{\n\s+setRecentsScreenshotEnabled\(false\)\n\s+\} else \{\n\s+window\.addFlags\(android\.view\.WindowManager\.LayoutParams\.FLAG_SECURE\)\n\s+\}/);

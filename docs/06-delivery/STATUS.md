@@ -359,7 +359,7 @@ The owner looked at the clean look again and found it basic, sent two sets of gl
 - "Privacy and storage" has a new line, "How they open", on every phone: with the phone's own screen lock (face, fingerprint or code) and no password of HerPages, or with one press by anyone.
 - On a phone with a screen lock the words are as they were.
 - The app looks again whenever it comes to the front, because she changes this in the phone's settings and not in the app.
-- It still opens. Refusing to keep a notebook on a phone without a screen lock would shut out the women whose phone has none. That is a decision for the owner, listed below.
+- It still opens. Refusing to keep a notebook on a phone without a screen lock would shut out the women whose phone has none. That was a decision for the owner. **Decided by the owner on 27 December 2026: it stays so.** A phone without a screen lock may keep her Pages, and the app says plainly that anyone holding the phone can open them (D-08).
 
 **Corrected the same day: a phone that cannot answer.** Since the notebook was built, the app had decided whether to ask for the phone's check by one question to the phone: what is set up on you? An iPhone answers "nothing" to that question also when it could not answer it at all. In that case the notebook would have opened without a check. No run showed it. It was found by reading the source of the library that puts both questions to the phone, while the refused face of stage 16 was being explained, which is the same kind of event: the phone's own service failing to answer.
 
@@ -457,7 +457,7 @@ NOT RUN: a real phone of either kind. On the simulator the face is pretended; th
 - `pnpm typecheck`, `pnpm test` and `python3 scripts/validate_docs.py`: pass. The app has 97 unit tests in 7 files.
 - Both journeys on GitHub with the repair in the apps: "What both phones kept after the repair" above.
 - NOT RUN anywhere: a real phone of either kind. Android 12 or older: the emulator has Android 14, so the branch for older phones has been written and read and nothing else. Leaving the app with a dialog open: the cover lies over the whole window, which holds the dialog, but no run has shown it. The iPhone's list of open apps as a person sees it: a slow pull up from the lower edge does not open it in this simulator, so the files that the phone keeps for the list were looked at in its place. Going back into the app by its card in the Android list: the journey stops the app and starts it again.
-- Not examined: whether her last screen can be seen for a moment when she comes back after more than a minute, before the lock screen is drawn.
+- Not examined then: whether her last screen can be seen for a moment when she comes back after more than a minute, before the lock screen is drawn. It was examined afterwards, and it could: "Her last screen when the app is opened later" below.
 
 ## A photo that did not open on Android, 2026-12-27
 
@@ -481,6 +481,50 @@ NOT RUN: a real phone of either kind. On the simulator the face is pretended; th
 - The three browser journeys that add a photo: pass. In a browser the pattern was drawn at 380 by 253 (6 by 4) and a tall photo at 380 by 844 (720 by 1600).
 - On the Android emulator, with the app built anew ([run 52106962815](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/52106962815), the third push of pull request 25): after she added the pattern from the gallery, the Page drew it at 42,803,1038,1467 of a screen 1080 by 2400. That is 996 by 664, the photo's own shape, and it was the photo she chose by 1.00. After the restore on a clean install from the file and the words alone it stood at the same place and was that photo by 1.00 again. Both pictures of the screen were looked at: the pattern is on the Page, whole, and the Page does not say that a photo cannot be opened.
 - NOT RUN anywhere: a photo on an iPhone, in the simulator or on a real one; a real Android phone; a real photograph from a phone's camera, which is larger than the pattern and is made smaller before it is kept.
+
+## Her last screen when the app is opened later, 2026-12-27
+
+**Screens:** every screen with something of hers on it. **Threat:** TH-03. **Decision:** ADR-033. **Tasks:** HP-005, HP-010.
+
+**What was wrong.** Her notebook closes when the app comes back to the screen after more than a minute away. The app learns that it is back only after the phone has drawn it, and the phone draws what was there when she left. So whoever picks up the unlocked phone later and opens HerPages had the screen she left in front of them for a moment, before the closed notebook took its place. The section on the list of open apps named this as not examined. It was a thought from reading the code, and no run had looked.
+
+**What the screen showed before the repair.** The Android journey filmed the screen with nothing changed in the app (the first push of pull request 27, [run 52116940569](https://github.com/APReddy-AutoBotz/HerPages/actions/runs/52116940569)). The emulator hands over every picture it puts on the screen, a quarter as wide and as high (270 by 600), and the journey compares each one with a screenshot of the screen she left.
+
+- *The film sees her Page when it is there.* She goes to the home screen with "Night train" open and comes straight back. The last of the film's 79 pictures is the screen she left by 1.00, on a scale where 1 is that screen and about 0 has nothing of it. From the moment the app was asked for there are nine pictures of the home screen and then 41 of her Page.
+- *Opened by its icon 66 seconds after she left:* 51 pictures from the moment the app was asked for. Nine are the home screen (0.11 s to 0.71 s). **Three are the screen she left, by 1.00** (0.74 s to 0.76 s). One is an empty screen (0.81 s), and 38 are the closed notebook (from 1.07 s on). The first of the three is in the log: her title, her sentence with the made-up word and her photo, as in a screenshot. So her Page stood on the screen for about 0.07 s on this emulator. That is too short to read a sentence. It can be long enough to know a photo again, and a recording of the screen keeps every picture of it.
+
+**The repair** (ADR-033).
+
+- *A cover.* From the moment she puts the app away with her own notebook open, one plain colour lies over all of its screens, and over a question that is open on them. It is the colour the phone itself shows while it brings the app to the screen. What the phone draws when the app comes back is then the cover. If she was away for less than a minute, the cover goes and her screen is as she left it. The cover does not come for the sample notebooks. It does not come either while she is away at something the app itself asked the phone for: the photo picker, a place for her encrypted copy, the phone's question whether the app may use the camera or remind her.
+- *Her screens go before the notebook closes.* If she was away for longer, the app takes every screen of hers away at once and shows the bare wall of the room. Then it closes the notebook, and then it shows the closed notebook. Until now her screens stayed in place while the notebook was being closed. Locking by hand goes the same way.
+- *Closing cannot stop halfway.* If one part of closing fails, the other parts are still closed and the app still ends at the closed notebook. Before, a failure there would have left her screens standing.
+- *A question on the screen goes at once.* The phone draws a question such as "Delete this Page?" in a window of its own, and the phone used to fade that window in and out. A phone goes on fading a window after its contents were taken away, with what the window showed last, and a question can hold her words or her photo. The window now comes and goes at once. The app fades the question inside it, in over 180 ms and out over 120 ms, and not at all with reduced motion.
+- *iPhone.* The app asks the phone for up to two seconds more as it leaves the screen, so that the cover is drawn before the phone stops the app. The cover for the list of open apps (ADR-031) stays as it is and lies above this one.
+
+**The check.** The Android journey now fails when a film shows the screen she left. With "Night train" open she puts the app away, 66 seconds pass, and the app comes back to the screen. That is done four times, each a different road through the phone:
+
+- by its icon on the home screen;
+- from the list of open apps, by pressing the app's picture there;
+- after the screen was dark: she lets the screen go dark with the app on it, somebody wakes the phone, and the phone's own first screen is pushed away (this emulator asks for nothing there);
+- by its icon, when she had left with the question "Delete this Page?" open.
+
+Every picture of the film from the moment the app is asked for is compared with a screenshot of the screen she left and with one of the closed notebook. None may be the screen she left: 0.5 or more counts as that screen, if it is also more like it than like the closed notebook. The step fails too when the film has no picture from that moment on, when it begins with the closed notebook, because then it began too late to say what was there before, and when it does not end with the closed notebook (0.9 or more). Before the first of the four, the film is tried on what it has to see. She comes straight back, and her Page has to be in the last picture by 0.9 or more. That also says that the cover goes when she herself comes back. For every stretch of a film the log says what was on the screen, with a picture of its beginning, and a screen of one plain colour is named by that colour.
+
+**What the screen shows after the repair.** This page was written before GitHub had built the apps with the repair. Pull request 27 is merged only when all four steps pass, and what the films showed is written here after that.
+
+**Tried.**
+
+- Fifteen new unit tests (112 in 10 files): when the cover comes (her own notebook open, the app away, and no sheet of the app's own asking); the order of closing, that her screens are hidden before anything closes, and that a part which fails stops neither the other parts nor the closed notebook; that the cover has the colour the phone shows while it brings the app to the screen, by day and by night, and is the last thing over all screens and in a question's window; that nothing of her screens is asked for while the notebook closes; that a question's window is opened in one place only and never faded by the phone; and what the plugin writes into the iPhone's start-up code for the two seconds, with the moment always given back.
+- The 49 browser journeys: pass. They lock by hand twice, and they open and close questions throughout.
+- The film check against a made-up phone, with the function as it stands in the journey, in twelve runs. For each of the three ways back it finds nothing wrong when the made-up phone shows a cover, the wall and the closed notebook, and it says that the screen she left is on the screen again when her Page is shown for 0.2 s after the cover. It fails with a sentence of its own when the phone has no first screen of its own to begin the film on, when the app never comes back to her Page for the first film, when the launcher names no picture of an app, when the film ends before the closed notebook, and when the filming gives words in place of pictures.
+- The plugin's new lines, written into the start-up code of the iPhone template that Expo 57 builds from: read. Not compiled: there is no Swift compiler here.
+- `pnpm typecheck`, `pnpm test` and `python3 scripts/validate_docs.py`: pass.
+- NOT RUN when this was written: the repair on any phone or emulator (see above).
+- NOT RUN anywhere: a film on an iPhone, in the simulator or on a real one. The iPhone journey leaves the app with her Page open and comes straight back, and it has to find her Page again, so it tries that the cover goes. It does not stay away for a minute. On an iPhone the part of the repair that is the app's own code is the same as on Android, and the two seconds asked of the phone have been written and read and nothing else.
+- NOT RUN anywhere: a real phone of either kind; Android 12 or older.
+- Not examined: a phone with its animations on. The emulator's are off for these films, which also puts the app in reduced motion. With them on, a phone draws the app small and growing as it opens, and the comparison would not know her Page in that.
+- Not covered by the repair: she is away for more than five minutes at something the app asked the phone for, such as the photo picker. No cover comes for that, so that the cover does not blink after every photo she picks, and when the app is back the notebook closes as it did before, with her screen drawn once. Whoever holds the phone then has had her photo picker in front of them all that time.
+- Not examined: what the phone's keyboard shows by itself, such as words it suggests from what she typed.
 
 ## Security round, 2026-12-26
 
@@ -582,7 +626,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Important unresolved decisions
 
-Native crypto/recovery profile approval; whether a phone without a screen lock may keep a notebook at all (today it may, and the app says plainly that anyone holding it can open the Pages); legal entity/trademark/license; guardian assurance/consent implementation; processor contracts/regions; private reporting/support contacts; trained moderation; store audience strategy; paid-market validation. See the decision register and release gates.
+Native crypto/recovery profile approval; legal entity/trademark/license; guardian assurance/consent implementation; processor contracts/regions; private reporting/support contacts; trained moderation; store audience strategy; paid-market validation. See the decision register and release gates.
 
 ## Interpretation
 

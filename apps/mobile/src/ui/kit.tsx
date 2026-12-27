@@ -11,6 +11,7 @@ import { StatusBar } from "expo-status-bar";
 import { copy, PREVIEW } from "@/copy";
 import { Ground, usePaper, useTheme } from "@/theme/theme";
 import { useVault } from "@/vault/vault-provider";
+import { Cover } from "./cover";
 import { FrostSource, Pane } from "./frost";
 import { Icon, type IconName } from "./icon";
 import { Room } from "./room";
@@ -692,27 +693,47 @@ interface DialogProps {
   children?: ReactNode;
 }
 
+/** How long a question takes to come and to go, in milliseconds. */
+const QUESTION_COMES = 180, QUESTION_GOES = 120;
+
 export function Dialog({ open, title, body, confirm, danger, confirmDisabled, busy, onConfirm, onClose, children }: DialogProps) {
   const { reduceMotion } = useTheme();
   const { colors } = usePaper();
+  // The question fades by itself, inside its window, and the window comes and goes at once. The phone's own fading
+  // of a window goes on after its contents were taken away, with what the window showed last. When the notebook
+  // closes behind an open question, that would be the question, and a question can hold her words or her photo.
+  const [there, setThere] = useState(open);
+  const [shown] = useState(() => new Animated.Value(0));
+  if (open && !there) setThere(true);
+  useEffect(() => {
+    if (!there) return;
+    const motion = Animated.timing(shown, { toValue: open ? 1 : 0, duration: reduceMotion ? 0 : open ? QUESTION_COMES : QUESTION_GOES, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" });
+    motion.start(({ finished }) => { if (finished && !open) setThere(false); });
+    return () => motion.stop();
+  }, [open, there, reduceMotion, shown]);
   const cancelButton = <Button label={copy.common.cancel} kind="secondary" onPress={onClose} />;
   return (
-    <Modal visible={open} transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={onClose} aria-label={title}>
-      <KeyboardAvoidingView behavior={ABOVE_KEYBOARD} style={styles.scrim}>
-        <View style={[styles.dialog, { backgroundColor: colors.surface }]}>
-          <Ground on="paper">
-          <ScrollView contentContainerStyle={{ gap: 16, padding: 5 }} keyboardShouldPersistTaps="handled">
-            <Txt variant="heading">{title}</Txt>
-            <Txt>{body}</Txt>
-            {children}
-            {/* Keyboard focus starts on the first button, so a harmful action never comes first. */}
-            {danger ? cancelButton : null}
-            <Button label={confirm} kind={danger ? "danger" : "primary"} disabled={confirmDisabled} busy={busy} onPress={onConfirm} />
-            {danger ? null : cancelButton}
-          </ScrollView>
-          </Ground>
-        </View>
-      </KeyboardAvoidingView>
+    <Modal visible={there} transparent animationType="none" onRequestClose={onClose} aria-label={title}>
+      {/* A question that is going takes no more presses. */}
+      <Animated.View pointerEvents={open ? "auto" : "none"} style={[styles.whole, { opacity: shown }]}>
+        <KeyboardAvoidingView behavior={ABOVE_KEYBOARD} style={styles.scrim}>
+          <View style={[styles.dialog, { backgroundColor: colors.surface }]}>
+            <Ground on="paper">
+            <ScrollView contentContainerStyle={{ gap: 16, padding: 5 }} keyboardShouldPersistTaps="handled">
+              <Txt variant="heading">{title}</Txt>
+              <Txt>{body}</Txt>
+              {children}
+              {/* Keyboard focus starts on the first button, so a harmful action never comes first. */}
+              {danger ? cancelButton : null}
+              <Button label={confirm} kind={danger ? "danger" : "primary"} disabled={confirmDisabled} busy={busy} onPress={onConfirm} />
+              {danger ? null : cancelButton}
+            </ScrollView>
+            </Ground>
+          </View>
+        </KeyboardAvoidingView>
+      </Animated.View>
+      {/* The phone draws a dialog in a window of its own, above the cover that lies over the screens. */}
+      <Cover />
     </Modal>
   );
 }
@@ -764,6 +785,7 @@ export const styles = StyleSheet.create({
   page: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 22, paddingBottom: 48 },
   column: { width: "100%", maxWidth: 640, alignSelf: "center", gap: 14 },
   footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12 },
+  whole: { flex: 1 },
   scrim: { flex: 1, backgroundColor: "rgba(23,20,31,0.66)", alignItems: "center", justifyContent: "center", padding: 20 },
   dialog: { width: "100%", maxWidth: 460, maxHeight: "90%", borderRadius: 28, padding: 21 },
 });

@@ -9,8 +9,9 @@ import { DEFAULT_PREFERENCES, ThemeProvider, type Preferences } from "@/theme/th
 import { fillWithSampleData, sampleClock, suggestedChapter, type Persona } from "@/features/personas";
 import type { VaultDatabase } from "@herpages/vault-port";
 import { childBackend, deviceBackend, MemoryPhotoFiles, openSampleDatabase } from "./backend";
-import { awayWatch } from "./away";
+import { awayWatch, coversOnLeaving } from "./away";
 import { borrowChild, type Child, closeChildren, deleteChild, deleteChildren, mayOpen } from "./children";
+import { closeNotebook } from "./close";
 import { deps, openNotebook, type OpenVault } from "./notebook";
 
 export { deps } from "./notebook";
@@ -25,7 +26,8 @@ export interface Profile {
   birthDate: CivilDate | null;
 }
 
-export type VaultStatus = "loading" | "new" | "locked" | "open" | "blocked";
+/** "closing": her screens are gone already, and what was open is being closed. */
+export type VaultStatus = "loading" | "new" | "locked" | "open" | "closing" | "blocked";
 export type BlockedReason = "key_missing" | "failed" | "newer";
 
 interface VaultState {
@@ -74,6 +76,12 @@ const Context = createContext<VaultState | null>(null);
 
 const StoreContext = createContext<{ open: OpenVault | null; changed: () => void }>({ open: null, changed: () => undefined });
 
+/**
+ * The cover over her screens while the app is put away. A context of its own: it changes each time she leaves and
+ * comes back, and only what draws the cover has to hear of that.
+ */
+const CoverContext = createContext<{ covered: boolean; touched: () => void }>({ covered: false, touched: () => undefined });
+
 const NO_PROFILE: Profile = { name: "", birthDate: null };
 
 /** The first things every notebook holds. */
@@ -93,6 +101,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [profile, setProfileState] = useState<Profile>(NO_PROFILE);
   const [preferences, setPreferencesState] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [opensForAnyone, setOpensForAnyone] = useState(false);
+  const [covered, setCovered] = useState(false);
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const storeRef = useRef<VaultStore | null>(null);
@@ -137,28 +146,45 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const lock = useCallback(async () => {
-    // The browser demo keeps its memory so "unlock" has something to return to.
-    await closeChildren();
-    if (deviceBackend.kind === "encrypted_device") await storeRef.current?.close();
-    await settle();
+    const hers = storeRef.current;
+    await closeNotebook(
+      () => {
+        setStatus((now) => (now === "open" ? "closing" : now));
+        setCovered(false);
+      },
+      // The browser demo keeps its memory so "unlock" has something to return to.
+      [closeChildren, async () => { if (deviceBackend.kind === "encrypted_device") await hers?.close(); }],
+      settle,
+    );
   }, [settle]);
+
+  const [away] = useState(awayWatch);
+  /** The app is on the screen again: she is back, or somebody else has her phone. */
+  const cameBack = useCallback(() => {
+    // Her own notebook only: the sample is not hers and has nothing to protect.
+    const hersIsOpen = storeRef.current !== null && !personaRef.current;
+    // Too long away: her screens go in this same moment, from under the cover, and then the notebook closes.
+    // A part of closing that failed is not said to anybody here: the notebook is closed all the same, and whoever
+    // holds the phone now is not told anything about it.
+    if (away.back(hersIsOpen, Date.now(), pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS)) lock().catch(() => undefined);
+    else setCovered(false);
+  }, [away, lock]);
 
   useEffect(() => {
     if (deviceBackend.kind !== "encrypted_device") return;
-    const away = awayWatch();
-    // Her own notebook only: the sample is not hers and has nothing to protect.
-    const hersIsOpen = () => storeRef.current !== null && !personaRef.current;
     const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") {
-        away.left(hersIsOpen(), Date.now());
+        const hersIsOpen = storeRef.current !== null && !personaRef.current;
+        away.left(hersIsOpen, Date.now());
+        if (coversOnLeaving(state, hersIsOpen, pickerOpen.current)) setCovered(true);
         return;
       }
       // She may have been in the phone's settings.
       void lookAtThePhoneLock();
-      if (away.back(hersIsOpen(), Date.now(), pickerOpen.current ? LOCK_AFTER_PICKER_MS : LOCK_AFTER_MS)) void lock();
+      cameBack();
     });
     return () => subscription.remove();
-  }, [lock, lookAtThePhoneLock]);
+  }, [away, cameBack, lookAtThePhoneLock]);
 
   const bringBack = useCallback(async <T,>(fill: (target: { db: VaultDatabase; photos: PhotoFiles }) => Promise<T>): Promise<T> => {
     let result: { of: T } | null = null;
@@ -275,15 +301,22 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [status, blocked, persona, child, profile, preferences, opensForAnyone, version, age, adopt, bringBack, lock, settle],
   );
   const storeValue = useMemo(() => ({ open, changed }), [open, changed]);
+  // A touch reaches the cover only if the app is on the screen. Should the phone ever not say so, the touch does.
+  const coverValue = useMemo(() => ({ covered, touched: cameBack }), [covered, cameBack]);
 
   return (
     <Context.Provider value={value}>
       <StoreContext.Provider value={storeValue}>
-        <ThemeProvider preferences={preferences}>{children}</ThemeProvider>
+        <CoverContext.Provider value={coverValue}>
+          <ThemeProvider preferences={preferences}>{children}</ThemeProvider>
+        </CoverContext.Provider>
       </StoreContext.Provider>
     </Context.Provider>
   );
 }
+
+/** Whether her screens are covered just now, and what a touch on the cover does. */
+export const useCover = () => useContext(CoverContext);
 
 export function useVault(): VaultState {
   const value = useContext(Context);

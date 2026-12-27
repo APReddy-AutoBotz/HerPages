@@ -81,9 +81,11 @@ function QuietHoursCard({ saved }: { saved: QuietHours }) {
 
 function RemindersCard({ on }: { on: boolean }) {
   const { run } = useStore();
+  const { withPicker } = useVault();
   const [refused, setRefused] = useState(false);
   const change = async (next: boolean) => {
-    const allowed = !next || (await phoneReminders.ask().catch(() => false));
+    // The phone asks her in a sheet of its own, and the app stands behind it.
+    const allowed = !next || (await withPicker(() => phoneReminders.ask()).catch(() => false));
     setRefused(!allowed);
     await run((s) => s.setSetting("reminders", next && allowed));
   };

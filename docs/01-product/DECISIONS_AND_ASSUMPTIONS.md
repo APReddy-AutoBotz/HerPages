@@ -13,6 +13,7 @@ This is the authority register. A statement in an earlier brainstorming conversa
 | D-05 | GitHub repository: APReddy-AutoBotz/HerPages. Documentation and work must be preserved there. |
 | D-06 | Bolt is a temporary build accelerator; Codex is the long-term continuation environment. |
 | D-07 | Public consumer product with girls'/women's features, opportunities and potentially organizational programs. |
+| D-08 | A phone without a screen lock may keep her Pages. The app says plainly, at set-up, on the closed notebook and under Privacy and storage, that anyone holding the phone can open them. Decided on 27 December 2026 against refusing such phones. |
 
 ## Architectural decisions proposed in this baseline
 

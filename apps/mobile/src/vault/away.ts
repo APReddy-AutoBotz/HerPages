@@ -20,3 +20,15 @@ export function awayWatch() {
     },
   };
 }
+
+/**
+ * Whether her screens have to be covered from the moment the app is put away.
+ *
+ * The phone draws the app again before it tells the app that it is back, and what it draws is whatever was there
+ * when she left. So the cover has to be there already. It is not needed while the app has only lost her attention,
+ * as under the phone's own notices, and not while the app itself has sent her to one of the phone's sheets, such as
+ * the one for choosing a photo: she is still here, and the app stands behind that sheet.
+ */
+export function coversOnLeaving(state: string, open: boolean, ownSheet: boolean): boolean {
+  return state === "background" && open && !ownSheet;
+}
