@@ -14,6 +14,7 @@ This is the authority register. A statement in an earlier brainstorming conversa
 | D-06 | Bolt is a temporary build accelerator; Codex is the long-term continuation environment. |
 | D-07 | Public consumer product with girls'/women's features, opportunities and potentially organizational programs. |
 | D-08 | A phone without a screen lock may keep her Pages. The app says plainly, at set-up, on the closed notebook and under Privacy and storage, that anyone holding the phone can open them. Decided on 27 December 2026 against refusing such phones. |
+| D-09 | The sign-in email with the code waits until real people come. The first Supabase project holds made-up people only, who get their code from `pnpm project:person`; Supabase's Free plan lets the email be changed only once an own email service is connected (SOURCES S37). Decided on 2 January 2027 against connecting an email service now and against the paid plan. An email service has to be chosen before anybody signs in by email. |
 
 ## Architectural decisions proposed in this baseline
 
