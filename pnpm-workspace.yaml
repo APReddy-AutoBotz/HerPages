@@ -4,6 +4,9 @@ packages:
   - "services/*"
 allowBuilds:
   esbuild: true
+# Shorter folder names under node_modules/.pnpm. With pnpm's own length, the Android build on Windows makes
+# file paths that its C++ tools cannot open (seen on 2027-01-02: 267 characters, under a folder of 16).
+virtualStoreDirMaxLength: 40
 # Known holes in what our tools and libraries are built on, closed within the version range each one asks for.
 # Remove a line when `pnpm audit` stays quiet without it.
 overrides:
