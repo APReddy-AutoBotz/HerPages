@@ -34,6 +34,7 @@
 - When the app comes back to the screen after more than a minute away, the screen she left is no longer drawn before her notebook closes. A film of the Android emulator's screen had shown her Page there for a moment. One plain colour now lies over her screens from the moment she puts the app away, and her screens are taken away before the notebook closes. Closing always ends at the closed notebook, also when a part of it fails. A question on the screen fades inside its window, and the window itself comes and goes at once. The Android test films the screen for four ways of coming back and fails on any picture of the screen she left.
 - Decided by the owner: a phone without a screen lock may keep her Pages, and the app goes on saying plainly that anyone holding the phone can open them.
 - Repaired `pnpm project:try`, which could not start with plain Node: it now reads the phone app's files as well as the services' (`services/project/typescript.mjs`). Found when the first Supabase project, for made-up people, was set up and tried on 2027-01-02.
+- On Windows, the folder with the project's keys (`.herpages`) is now kept to the account that runs the commands; before, it had the rights of its drive. `pnpm project:check` reports it. The document check and five tests now also run on Windows.
 
 ## 1.0 documentation baseline — 2026-09-16
 

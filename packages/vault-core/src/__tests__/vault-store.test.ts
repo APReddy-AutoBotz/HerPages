@@ -84,13 +84,25 @@ describe("VaultStore pages", () => {
 
 describe("TST-002: interruption", () => {
   let dir: string;
+  let opened: NodeSqliteDatabase[];
+  /** A notebook in a file. Windows does not delete a file that is still open, so each one is closed afterwards. */
+  const onDisk = (path = join(dir, "v.db")) => {
+    const db = new NodeSqliteDatabase(path);
+    opened.push(db);
+    return db;
+  };
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "vault-"));
+    opened = [];
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(async () => {
+    // One of them was closed by its test already, in the middle of a change.
+    for (const db of opened) await db.close().catch(() => undefined);
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   it("keeps the last committed revision when a write fails halfway", async () => {
-    const db = new NodeSqliteDatabase(join(dir, "v.db"));
+    const db = onDisk();
     const store = await VaultStore.open(db, deps);
     const created = await store.createPage(page({ tags: ["kept"] }));
 
@@ -106,7 +118,7 @@ describe("TST-002: interruption", () => {
 
   it("rolls back when the process dies mid-transaction and reopens cleanly", async () => {
     const path = join(dir, "v.db");
-    const first = new NodeSqliteDatabase(path);
+    const first = onDisk(path);
     const store = await VaultStore.open(first, deps);
     const created = await store.createPage(page());
     await store.saveDraft({ pageId: created.id, input: page({ body: "unfinished" }) });
@@ -114,7 +126,7 @@ describe("TST-002: interruption", () => {
     await first.execute("UPDATE pages SET body = 'torn'");
     await first.close();
 
-    const reopened = await VaultStore.open(new NodeSqliteDatabase(path), deps);
+    const reopened = await VaultStore.open(onDisk(path), deps);
     expect((await reopened.getPage(created.id))?.body).toBe("We made paper boats.");
     expect((await reopened.findDraft(created.id))?.input.body).toBe("unfinished");
   });
@@ -134,7 +146,7 @@ describe("TST-002: interruption", () => {
   });
 
   it("refuses a vault from a newer app instead of guessing", async () => {
-    const db = new NodeSqliteDatabase(join(dir, "v.db"));
+    const db = onDisk();
     await db.execute("PRAGMA user_version = 99");
     await expect(VaultStore.open(db, deps)).rejects.toBeInstanceOf(UnsupportedSchemaError);
   });

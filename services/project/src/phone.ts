@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { FOLDER, PleaseFix, readValues, ROOT } from "./settings.js";
 
 /** The Android tools, wherever Android Studio put them on this computer. */
-export function findAdb(env: Record<string, string | undefined> = process.env, there = existsSync): string {
-  const file = process.platform === "win32" ? "adb.exe" : "adb";
+export function findAdb(env: Record<string, string | undefined> = process.env, there = existsSync, platform: string = process.platform): string {
+  const file = platform === "win32" ? "adb.exe" : "adb";
   const homes = [env.ANDROID_HOME, env.ANDROID_SDK_ROOT, env.LOCALAPPDATA && join(env.LOCALAPPDATA, "Android/Sdk"), env.HOME && join(env.HOME, "Android/Sdk"), env.HOME && join(env.HOME, "Library/Android/sdk")];
   return homes.filter((home) => home !== undefined && home !== "").map((home) => join(home!, "platform-tools", file)).find((path) => there(path)) ?? file;
 }

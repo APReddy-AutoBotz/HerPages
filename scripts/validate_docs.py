@@ -98,7 +98,7 @@ def validate(root: Path) -> tuple[list[str], dict]:
     payloads = {}
     for path in json_files:
         try:
-            payloads[str(path.relative_to(root))] = json.loads(path.read_text(encoding="utf-8"))
+            payloads[path.relative_to(root).as_posix()] = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError) as exc:
             errors.append(f"JSON {path.relative_to(root)}: {exc}")
     for path in markdown:
@@ -126,7 +126,7 @@ def validate(root: Path) -> tuple[list[str], dict]:
         cases = payloads["docs/06-delivery/test-cases.json"]["cases"]
         req_map = unique_ids(requirements, "requirements", errors)
         test_map = unique_ids(cases, "tests", errors)
-        tasks = set(re.findall(r"HP-\d{3}", (root / "docs/06-delivery/BACKLOG.md").read_text()))
+        tasks = set(re.findall(r"HP-\d{3}", (root / "docs/06-delivery/BACKLOG.md").read_text(encoding="utf-8")))
         for req in requirements:
             for field in ("module", "phase", "priority", "statement", "acceptance", "test", "task"):
                 if not req.get(field):
@@ -188,10 +188,10 @@ def validate(root: Path) -> tuple[list[str], dict]:
                     if not operation.get("responses"):
                         errors.append(f"API operation without responses: {route}")
         unique_ids(operations, "OpenAPI operations", errors)
-        source_text = (root / "docs/07-reference/SOURCES.md").read_text()
+        source_text = (root / "docs/07-reference/SOURCES.md").read_text(encoding="utf-8")
         known_sources = set(re.findall(r"\| (S\d{2}) \|", source_text))
         for path in markdown:
-            for source in set(re.findall(r"\bS\d{2}\b", path.read_text())):
+            for source in set(re.findall(r"\bS\d{2}\b", path.read_text(encoding="utf-8"))):
                 if source not in known_sources:
                     errors.append(f"Unknown source {source} in {path.relative_to(root)}")
         stats.update(requirements=len(requirements), acceptance_cases=len(cases), tasks=len(tasks), stages=len(stages), contrast_pairs=len(tokens["contrastPairs"]), api_operations=len(operations), sources=len(known_sources))
