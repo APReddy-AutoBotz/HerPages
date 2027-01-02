@@ -9,6 +9,7 @@ import { s3Store } from "@herpages/api/object-store";
 import { ServiceDatabase } from "@herpages/service-db";
 import contract from "../../../contracts/feature-flags.json" with { type: "json" };
 import { asRole, openAsOwner } from "./database.js";
+import { goBetween, SIGN_IN_PORT, throughGoBetween } from "./go-between.js";
 import { FOLDER, ownerSettings, PleaseFix, readValues, ROOT, type OwnerSettings } from "./settings.js";
 
 const API = 3001;
@@ -43,7 +44,7 @@ async function publishTrialNotices(owner: OwnerSettings) {
  * for a project marked for made-up people, and it listens on this computer alone. The API that
  * gets hosted (services/api/src/main.ts) has no way to do the same.
  */
-export async function tryOut(say: (line: string) => void, folder = FOLDER, owner: OwnerSettings = ownerSettings(folder), { api: port = API, web = WEB } = {}) {
+export async function tryOut(say: (line: string) => void, folder = FOLDER, owner: OwnerSettings = ownerSettings(folder), { api: port = API, web = WEB, signIn = SIGN_IN_PORT } = {}) {
   if (!owner.madeUpOnly) {
     throw new PleaseFix("This switches on parts that wait for expert reviews, so it needs a project of its own. If this project will only ever hold made-up people, write MADE_UP_PEOPLE_ONLY='yes' in owner.env.");
   }
@@ -60,6 +61,7 @@ export async function tryOut(say: (line: string) => void, folder = FOLDER, owner
     flags: Object.fromEntries(Object.entries(contract.flags).map(([name, flag]) => [name, { ...flag, enabled: flag.gate.startsWith("G") }])),
   }, { logTo: false });
   await app.listen({ port, host: "127.0.0.1" });
+  const between = await goBetween(say, owner, signIn);
 
   const running: ChildProcess[] = [];
   const start = (name: string, args: string[], cwd: string, values: Record<string, string>) => {
@@ -73,16 +75,18 @@ export async function tryOut(say: (line: string) => void, folder = FOLDER, owner
   const built = existsSync(join(website, ".next/BUILD_ID"));
   if (built) {
     start("website", ["node_modules/next/dist/bin/next", "start", "-p", String(web), "-H", "127.0.0.1"], website,
-      { ...readValues("web.env", folder), API_URL: `http://127.0.0.1:${port}`, WEB_LOCAL_HTTP: "1" });
+      { ...readValues("web.env", folder), API_URL: `http://127.0.0.1:${port}`, SUPABASE_URL: throughGoBetween(signIn), WEB_LOCAL_HTTP: "1" });
     say(`Website: http://127.0.0.1:${web}`);
   } else {
     say("Website: not built yet. Run \"pnpm --filter @herpages/web build\" once and start this again.");
   }
   say(`API: http://127.0.0.1:${port}`);
+  say("Signing in: type any address ending in @example.com. No email is sent; the code appears in this window.");
   say("Everything that waits for a review is switched on here. Use made-up people only. Stop with Ctrl+C.");
   return {
     async stop() {
       for (const child of running) child.kill();
+      await between.stop();
       await app.close();
       await db.close();
     },

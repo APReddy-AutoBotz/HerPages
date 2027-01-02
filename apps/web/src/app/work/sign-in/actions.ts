@@ -20,7 +20,7 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
   }
   try {
     if (step !== "code") {
-      await askProvider("/otp", { body: { email, create_user: true } });
+      await askProvider("/otp", { body: { email, create_user: true }, refused: "A code could not be sent to that address. Check the address and try again." });
       return { step: "code", email };
     }
     const code = String(form.get("code") ?? "").replaceAll(" ", "");

@@ -39,7 +39,7 @@ export async function person(args: string[], say: (line: string) => void, folder
     say(`${email} can sign in${values.adult ? " and counts as an adult" : ""}${wanted.length > 0 ? `, with the role ${wanted.join(" and ")} for 90 days` : ""}.`);
     if (missing.length > 0) say("Staff pages also ask for an authenticator app at the first visit.");
     say(`A code to sign in with now, once, without waiting for an email: ${code}`);
-    return { id };
+    return { id, authId, code };
   } finally {
     await client.end();
     await db.close();

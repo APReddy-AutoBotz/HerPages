@@ -89,7 +89,7 @@ export interface FamilyOverview {
   children: ChildStanding[];
 }
 
-export type SignInProblemCode = "bad_code" | "too_many" | "offline";
+export type SignInProblemCode = "bad_code" | "not_sent" | "too_many" | "offline";
 export class SignInProblem extends Error {
   constructor(readonly code: SignInProblemCode) {
     super(code);
@@ -124,7 +124,12 @@ export class Account {
 
   // ------------------------------------------------------------ sign-in
   async askForCode(email: string): Promise<void> {
-    await this.#provider("/otp", { email, create_user: true });
+    try {
+      await this.#provider("/otp", { email, create_user: true });
+    } catch (error) {
+      // No code exists yet, so a refusal here is about the address, never about a code.
+      throw error instanceof SignInProblem && error.code === "bad_code" ? new SignInProblem("not_sent") : error;
+    }
   }
 
   async signIn(email: string, code: string): Promise<void> {

@@ -4,6 +4,7 @@ import { phone } from "./phone.js";
 import { PleaseFix } from "./settings.js";
 import { setUp } from "./setup.js";
 import { tryOut } from "./try.js";
+import { walk } from "./walk.js";
 
 const say = (line: string) => console.log(line);
 const MARKS = { ok: "OK      ", look: "LOOK    ", problem: "PROBLEM " };
@@ -27,6 +28,12 @@ const commands: Record<string, (args: string[]) => Promise<unknown>> = {
   },
   person: (args) => person(args, say),
   phone: async () => phone(say),
+  async walk() {
+    say("Going through every part of the service with made-up people. This takes a few minutes.\n");
+    if ((await walk(say)).faults > 0) process.exitCode = 1;
+    // The worker and the website are other programs; nothing is left to wait for.
+    setTimeout(() => process.exit(), 2000);
+  },
   async try() {
     const running = await tryOut(say);
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => void running.stop().then(() => process.exit(0)));
@@ -37,7 +44,7 @@ const [name = "", ...args] = process.argv.slice(2).filter((arg) => arg !== "--")
 // Only a name from the list above: "constructor" is a property of every object, and no command.
 const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
 try {
-  if (!command) throw new PleaseFix(`pnpm project:setup, pnpm project:check, pnpm project:try, pnpm project:phone, or ${HOW}`);
+  if (!command) throw new PleaseFix(`pnpm project:setup, pnpm project:check, pnpm project:try, pnpm project:walk, pnpm project:phone, or ${HOW}`);
   await command(args);
 } catch (error) {
   if (!(error instanceof PleaseFix)) throw error;
