@@ -35,6 +35,9 @@
 - Decided by the owner: a phone without a screen lock may keep her Pages, and the app goes on saying plainly that anyone holding the phone can open them.
 - Repaired `pnpm project:try`, which could not start with plain Node: it now reads the phone app's files as well as the services' (`services/project/typescript.mjs`). Found when the first Supabase project, for made-up people, was set up and tried on 2027-01-02.
 - On Windows, the folder with the project's keys (`.herpages`) is now kept to the account that runs the commands; before, it had the rights of its drive. `pnpm project:check` reports it. The document check and five tests now also run on Windows.
+- Added `pnpm project:walk`: every part of the service once against a project for made-up people, with the real API, worker and storage, and people who leave again.
+- When the sign-in service will not send a code to an address, the app and the website now say so ("A code could not be sent to that address"). Before, both said the code was wrong, at a moment when nobody had typed one. Found on 2027-01-02: Supabase's own email refuses a made-up address.
+- `pnpm project:try` now lets a made-up person sign in from the app and the website of a project for made-up people: a go-between on this computer hands out the code, no email is sent, and the project checks the code. `pnpm project:phone` builds the app to use it.
 
 ## 1.0 documentation baseline — 2026-09-16
 

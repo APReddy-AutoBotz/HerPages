@@ -54,7 +54,7 @@ function someone() {
     const path = url.slice(SIGN_IN.length);
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     seen.push(path);
-    if (path === "/otp") return Response.json({});
+    if (path === "/otp") return body.email.endsWith("@refused.example") ? Response.json({ error_code: "email_address_invalid" }, { status: 400 }) : Response.json({});
     if (path === "/verify") return body.token === "123456" ? Response.json(await tokens()) : Response.json({}, { status: 403 });
     if (path.startsWith("/token")) return refreshes.delete(body.refresh_token) ? Response.json(await tokens()) : Response.json({}, { status: 400 });
     return new Response(null, { status: 204 });
@@ -100,6 +100,8 @@ describe("an account on the phone", () => {
   it("signs in with a code, turns backup on and brings everything back on a new phone", async () => {
     const her = someone();
     const account = her.phone();
+    // An address the sign-in service will not send to: she is told so, not that a code is wrong.
+    expect(await refusal(account.askForCode("asha@refused.example"))).toBe("not_sent");
     await account.askForCode("asha@example.com");
     expect(await refusal(account.signIn("asha@example.com", "000000"))).toBe("bad_code");
     expect(await account.record()).toBeNull();

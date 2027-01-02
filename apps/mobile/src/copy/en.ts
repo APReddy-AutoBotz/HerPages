@@ -259,7 +259,7 @@ export const en = {
     email: "Your email", emailHint: "We'll send a code. There is no password.", sendCode: "Send me a code", badEmail: "Enter an email address, for example name@example.com.",
     sent: (email: string) => `If ${email} is right, a code is on its way.`, code: "Code from the email", signIn: "Sign in", otherEmail: "Use another email", needCode: "Type the code from the email.",
     signedInAs: (email: string) => `Signed in as ${email}`,
-    signIns: { bad_code: "That code is not right or is too old. Check it, or ask for a new one.", too_many: "Too many tries. Wait a few minutes, then ask for a new code.", offline: "HerPages can't be reached. Check your connection and try again. Your Pages are not affected." },
+    signIns: { bad_code: "That code is not right or is too old. Check it, or ask for a new one.", not_sent: "A code could not be sent to that address. Check the address and try again.", too_many: "Too many tries. Wait a few minutes, then ask for a new code.", offline: "HerPages can't be reached. Check your connection and try again. Your Pages are not affected." },
     problems: {
       OFFLINE: "HerPages can't be reached. Check your connection and try again. Your Pages are not affected.", UNAUTHENTICATED: "Your sign-in has ended or is too old for this. Sign in again.",
       ASSURANCE_REQUIRED: "HerPages has to confirm that you're an adult first, and can't do that yet.", FEATURE_DISABLED: "Backup isn't open yet.",

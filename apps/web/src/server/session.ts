@@ -40,7 +40,8 @@ export function peek(token: string): { exp?: number; aal?: string } {
 
 export class SignInProblem extends Error {}
 
-export async function askProvider<T>(path: string, options: { method?: string; body?: object; token?: string } = {}): Promise<T> {
+/** `refused` says what a refusal means where no code has been typed yet. */
+export async function askProvider<T>(path: string, options: { method?: string; body?: object; token?: string; refused?: string } = {}): Promise<T> {
   const provider = signInProvider();
   if (!provider) throw new SignInProblem("Signing in is not open yet.");
   let response: Response;
@@ -61,7 +62,7 @@ export async function askProvider<T>(path: string, options: { method?: string; b
   }
   if (response.status === 429) throw new SignInProblem("Too many tries. Wait a few minutes, then ask for a new code.");
   if (response.status >= 500) throw new SignInProblem("Signing in is not possible right now. Try again in a few minutes.");
-  if (!response.ok) throw new SignInProblem("That code is not right or is too old. Check it, or ask for a new one.");
+  if (!response.ok) throw new SignInProblem(options.refused ?? "That code is not right or is too old. Check it, or ask for a new one.");
   return (response.status === 204 ? undefined : await response.json().catch(() => undefined)) as T;
 }
 

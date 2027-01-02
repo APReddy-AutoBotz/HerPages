@@ -1,23 +1,25 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 
 /** Answers like the parts of a Supabase project that the commands use. What is wrong with it can be set. */
 export async function startProjectStandIn() {
   const state = {
-    emailSignIn: true, signUpClosed: false, sharedSecret: false, tablesOpen: false, publicFiles: false,
+    emailSignIn: true, signUpClosed: false, sharedSecret: false, tablesOpen: false, publicFiles: false, codesAskedOfTheProject: 0,
+    /** What an authenticator shows for a secret. The test gives the real sum, so that the stand-in does not mark its own homework. */
+    authenticatorCode: (_secret: string): string => "",
     bucket: null as null | { id: string; name: string; public: boolean; file_size_limit: number },
   };
-  const users = new Map<string, { id: string; code?: string | undefined }>();
+  const users = new Map<string, { id: string; code?: string | undefined; factor?: { id: string; secret: string; challenge?: string } }>();
   const files = new Map<string, Buffer>();
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "one", alg: "ES256", use: "sig" };
   let origin = "";
 
-  async function token(id: string) {
-    const amr = [{ method: "otp", timestamp: Math.floor(Date.now() / 1000) }];
-    const jwt = new SignJWT({ role: "authenticated", is_anonymous: false, aal: "aal1", amr })
+  async function token(id: string, secondStep = false) {
+    const amr = [...(secondStep ? [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) }] : []), { method: "otp", timestamp: Math.floor(Date.now() / 1000) }];
+    const jwt = new SignJWT({ role: "authenticated", is_anonymous: false, aal: secondStep ? "aal2" : "aal1", amr })
       .setSubject(id).setIssuer(`${origin}/auth/v1`).setAudience("authenticated").setIssuedAt().setExpirationTime("1h");
     return state.sharedSecret
       ? jwt.setProtectedHeader({ alg: "HS256" }).sign(Buffer.alloc(32, 1))
@@ -63,7 +65,32 @@ export async function startProjectStandIn() {
       delete user.code;
       return answer(200, { access_token: await token(user.id), token_type: "bearer" });
     }
+    // The second step, as the sign-in service does it: an authenticator is added, asked for and its code checked.
+    if (path.startsWith("/auth/v1/factors")) {
+      const signedIn = decodeJwt(String(request.headers.authorization).slice("Bearer ".length)).sub;
+      const user = [...users.values()].find((one) => one.id === signedIn);
+      if (!user) return answer(401, { message: "Invalid JWT" });
+      const [, , , , factor, action] = path.split("/");
+      if (!factor) {
+        user.factor = { id: randomUUID(), secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" };
+        return answer(200, { id: user.factor.id, type: "totp", totp: { secret: user.factor.secret, qr_code: "", uri: "" } });
+      }
+      if (factor !== user.factor?.id) return answer(404, { error_code: "mfa_factor_not_found" });
+      if (action === "challenge") return answer(200, { id: (user.factor.challenge = randomUUID()) });
+      if (action === "verify" && body.challenge_id === user.factor.challenge && body.code === state.authenticatorCode(user.factor.secret)) {
+        return answer(200, { access_token: await token(user.id, true), token_type: "bearer" });
+      }
+      return answer(422, { error_code: "mfa_verification_failed" });
+    }
+    // The project's own email: it refuses an address nobody can own, as the real one was seen to do.
+    if (path === "/auth/v1/otp") {
+      state.codesAskedOfTheProject += 1;
+      return answer(400, { code: 400, error_code: "email_address_invalid", msg: `Email address "${body.email}" is invalid` });
+    }
     if (!admin) return answer(403);
+    if (path.startsWith("/auth/v1/admin/users/") && request.method === "GET") {
+      return [...users.values()].some((user) => path.endsWith(user.id)) ? answer(200, {}) : answer(404, {});
+    }
     if (path === "/auth/v1/admin/generate_link") {
       const user = users.get(body.email) ?? { id: randomUUID() };
       user.code = String(randomInt(1_000_000)).padStart(6, "0");

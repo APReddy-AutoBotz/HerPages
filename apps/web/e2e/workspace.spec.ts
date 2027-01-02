@@ -82,6 +82,15 @@ test("a form sent from another website is refused, even with her sign-in on it",
   await expect(page.getByRole("heading", { name: "Honest Trust" })).toBeVisible();
 });
 
+test("an address the sign-in service will not send to is named as that, not as a wrong code", async ({ page }) => {
+  await page.goto("/work/sign-in");
+  await page.getByLabel("Work email").fill("somebody@refused.example");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "A code could not be sent to that address" })).toBeVisible();
+  await expect(page.getByLabel("Work email")).toBeVisible();
+  await expect(page.getByLabel("Code from the email")).toHaveCount(0);
+});
+
 test("one visitor asking for codes again and again does not stop the others", async ({ browser }) => {
   const from = async (address: string) => (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": address } })).newPage();
   const ask = async (page: Page) => {

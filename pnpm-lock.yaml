@@ -571,6 +571,18 @@ importers:
       '@herpages/service-db':
         specifier: workspace:*
         version: link:../../packages/service-db
+      '@herpages/vault-archive':
+        specifier: workspace:*
+        version: link:../../packages/vault-archive
+      '@herpages/vault-backup':
+        specifier: workspace:*
+        version: link:../../packages/vault-backup
+      '@herpages/vault-core':
+        specifier: workspace:*
+        version: link:../../packages/vault-core
+      '@herpages/vault-native':
+        specifier: workspace:*
+        version: link:../../packages/vault-native
       '@herpages/worker':
         specifier: workspace:*
         version: link:../worker

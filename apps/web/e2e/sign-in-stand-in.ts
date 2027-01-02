@@ -54,6 +54,8 @@ export async function startSignInStandIn(port: number, onCode: (email: string, c
     if (request.headers.apikey !== "local-publishable-key") return answer(401, { msg: "no key" });
 
     if (path === "/otp") {
+      // As the real one does for an address it will not send to.
+      if (String(body.email).endsWith("@refused.example")) return answer(400, { error_code: "email_address_invalid" });
       const user = userFor(body.email);
       user.code = String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");
       onCode(user.email, user.code);

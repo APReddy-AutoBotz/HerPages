@@ -2,15 +2,19 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startLocalPostgres, type LocalPostgres } from "@herpages/service-db/testing";
+import { Account, type AccountRecord } from "@herpages/vault-backup";
+import { NodeAeadProvider } from "@herpages/vault-native/testing";
 import pg from "pg";
 import { beforeEach, describe, expect, it } from "vitest";
 import { check } from "../check.js";
 import { loginUrl, migrate, migrations, scramVerifier } from "../database.js";
 import { person } from "../person.js";
-import { findAdb } from "../phone.js";
+import { goBetween } from "../go-between.js";
+import { findAdb, phoneSettings } from "../phone.js";
 import { BUCKET, othersWhoCanRead, ownerSettings, privateFolder, readValues, type Computer } from "../settings.js";
 import { setUp } from "../setup.js";
 import { tryOut } from "../try.js";
+import { authenticatorCode, walk } from "../walk.js";
 import { startProjectStandIn } from "./project-stand-in.js";
 
 const quiet = () => undefined;
@@ -197,7 +201,7 @@ describe("a project from empty to ready", () => {
     await setUp(quiet, folder);
     await expect(tryOut(quiet, folder)).rejects.toThrow(/expert reviews/);
     fillIn({ DATABASE_ADDRESS: db.ownerUrl, DATABASE_PASSWORD: "x", SUPABASE_URL: project.origin, STORAGE_REGION: "ap-south-1", MADE_UP_PEOPLE_ONLY: "yes" });
-    const running = await tryOut(quiet, folder, undefined, { api: 4391, web: 4390 });
+    const running = await tryOut(quiet, folder, undefined, { api: 4391, web: 4390, signIn: 4389 });
     try {
       const { items } = await (await fetch("http://127.0.0.1:4391/v1/notices")).json() as { items: { purpose: string }[] };
       expect(items.map((n) => n.purpose)).toContain("encrypted_backup");
@@ -206,6 +210,97 @@ describe("a project from empty to ready", () => {
     }
     fillIn({ DATABASE_ADDRESS: db.ownerUrl, DATABASE_PASSWORD: "x", SUPABASE_URL: project.origin, STORAGE_REGION: "ap-south-1" });
     expect((await problems()).join()).toMatch(/Use a new project for real ones/);
+  });
+
+  it("lets a made-up person sign in from the app, though the project itself will not send her a code", async () => {
+    await setUp(quiet, folder);
+    await expect(goBetween(quiet, ownerSettings(folder), 4388)).rejects.toThrow(/only for a project of made-up people/);
+    fillIn({ DATABASE_ADDRESS: db.ownerUrl, DATABASE_PASSWORD: "x", SUPABASE_URL: project.origin, STORAGE_REGION: "ap-south-1", MADE_UP_PEOPLE_ONLY: "yes" });
+    const said: string[] = [];
+    const running = await tryOut((line) => said.push(line), folder, undefined, { api: 4387, web: 4386, signIn: 4388 });
+    try {
+      // The phone app's own sign-in code, with the two addresses "pnpm project:phone" gives it.
+      let kept: AccountRecord | null = null;
+      const phoneAt = (signInUrl: string) => new Account({
+        settings: { apiUrl: "http://127.0.0.1:4387", signInUrl, publishableKey: "sb_publishable_made_up" },
+        keeper: { read: async () => kept, write: async (record) => { kept = record; } },
+        aead: new NodeAeadProvider(), now: () => new Date(), wait: async () => undefined,
+      });
+      const refusal = (work: Promise<unknown>) => work.then(() => "none", (error: { code?: string }) => error.code ?? String(error));
+      // Straight to the project: refused, and she is told it is about the address.
+      expect(await refusal(phoneAt(`${project.origin}/auth/v1`).askForCode("asha@example.com"))).toBe("not_sent");
+      expect(project.users.size).toBe(0);
+
+      const app = phoneAt("http://127.0.0.1:4388/auth/v1");
+      await app.askForCode("asha@example.com");
+      const code = said.find((line) => line.startsWith("Code for asha@example.com: "))?.slice(-6);
+      expect(code).toMatch(/^\d{6}$/);
+      // The code is checked by the project, not by the go-between.
+      expect(await refusal(app.signIn("asha@example.com", code === "000000" ? "000001" : "000000"))).toBe("bad_code");
+      await app.signIn("asha@example.com", code!);
+      expect((await app.overview()).vaults).toEqual([]);
+      expect(project.state.codesAskedOfTheProject).toBe(1);
+
+      // Nobody but a made-up person gets a code here, nobody without the app's key, and nothing but signing in passes.
+      const ask = (path: string, body: object, apikey = "sb_publishable_made_up") =>
+        fetch(`http://127.0.0.1:4388${path}`, { method: "POST", headers: { apikey, "content-type": "application/json" }, body: JSON.stringify(body) });
+      expect(await refusal(app.askForCode("somebody@gmail.com"))).toBe("not_sent");
+      expect((await ask("/auth/v1/otp", { email: "bina@example.com" }, "another-key")).status).toBe(401);
+      expect((await ask("/auth/v1/admin/generate_link", { type: "magiclink", email: "bina@example.com" })).status).toBe(403);
+      expect((await ask("/storage/v1/bucket", {})).status).toBe(404);
+      expect([...project.users.keys()]).toEqual(["asha@example.com"]);
+      expect(said.filter((line) => line.startsWith("Code for "))).toHaveLength(1);
+    } finally {
+      await running.stop();
+    }
+    await expect(fetch("http://127.0.0.1:4388/auth/v1/settings")).rejects.toThrow();
+  }, 60_000);
+
+  it("builds the app to sign in through this computer only for a project of made-up people", () => {
+    const written = { EXPO_PUBLIC_HERPAGES_API: "http://127.0.0.1:3001", EXPO_PUBLIC_SIGN_IN_URL: "https://made-up.supabase.co/auth/v1", EXPO_PUBLIC_SIGN_IN_KEY: "sb_publishable_made_up" };
+    expect(phoneSettings(written, false)).toEqual({ values: written, ports: ["3001"] });
+    expect(phoneSettings(written, true)).toEqual({ values: { ...written, EXPO_PUBLIC_SIGN_IN_URL: "http://127.0.0.1:3002/auth/v1" }, ports: ["3001", "3002"] });
+    expect(phoneSettings({ ...written, EXPO_PUBLIC_HERPAGES_API: "https://api.example.org" }, false).ports).toEqual([]);
+    expect(() => phoneSettings({}, true)).toThrow(/project:setup/);
+  });
+
+  it("walks through every part with made-up people, who leave again", async () => {
+    await setUp(quiet, folder);
+    fillIn({ DATABASE_ADDRESS: db.ownerUrl, DATABASE_PASSWORD: "x", SUPABASE_URL: project.origin, STORAGE_REGION: "ap-south-1", MADE_UP_PEOPLE_ONLY: "yes" });
+    project.state.authenticatorCode = authenticatorCode;
+    const said: string[] = [];
+    const { steps, faults } = await walk((line) => said.push(line), folder, undefined, { api: 4393, web: 4392, signIn: 4396 });
+    expect(steps.filter((step) => step.fault)).toEqual([]);
+    expect([steps.length, faults]).toEqual([13, 0]);
+    expect(said.at(-1)).toContain("All 13 parts work");
+    // Nobody stays behind: no sign-in, no active account, and her encrypted copies are gone from the storage.
+    expect(project.users.size).toBe(0);
+    expect((await db.admin.query("select count(*)::int as n from hp.principals where account_status = 'active'")).rows[0].n).toBe(0);
+    expect(project.files.size).toBe(0);
+    // No name, address or typed word of a person is in what the walk says.
+    expect(said.join("\n")).not.toMatch(/@example\.com|made-up weather station|Unkind/);
+  }, 240_000);
+
+  it("says which part did not work, goes on with the others and still leaves nobody behind", async () => {
+    await setUp(quiet, folder);
+    fillIn({ DATABASE_ADDRESS: db.ownerUrl, DATABASE_PASSWORD: "x", SUPABASE_URL: project.origin, STORAGE_REGION: "ap-south-1", MADE_UP_PEOPLE_ONLY: "yes" });
+    // An authenticator that shows the wrong digits: nobody gets a second step, so no work for other people is possible.
+    project.state.authenticatorCode = () => "000000";
+    const said: string[] = [];
+    const { steps, faults } = await walk((line) => said.push(line), folder, undefined, { api: 4395, web: 4394, signIn: 4397 });
+    expect(said.find((line) => line.startsWith("FAULT"))).toMatch(/second sign-in step.*the authenticator's code was refused \(422\)/);
+    expect(faults).toBeGreaterThan(3);
+    // What needs no staff still worked, and everybody left.
+    expect(steps.find((step) => step.about.startsWith("Her Pages are saved encrypted"))?.fault).toBeUndefined();
+    expect(steps.at(-1)?.fault).toBeUndefined();
+    expect(project.users.size).toBe(0);
+    expect(said.at(-1)).toMatch(/of 13 parts did not work/);
+  }, 240_000);
+
+  it("knows the six digits of an authenticator (RFC 6238, appendix B)", () => {
+    // The published example: the secret is the ASCII text 12345678901234567890, at 59 seconds the code ends 287082.
+    expect(authenticatorCode("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", 59_000)).toBe("287082");
+    expect(authenticatorCode("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", 1_111_111_109_000)).toBe("081804");
   });
 });
 
