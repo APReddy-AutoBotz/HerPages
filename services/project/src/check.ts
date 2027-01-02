@@ -5,7 +5,7 @@ import { s3Store } from "@herpages/api/object-store";
 import { connection, ServiceDatabase } from "@herpages/service-db";
 import pg from "pg";
 import { appliedMigrations, changedSince, migrations, openAsOwner } from "./database.js";
-import { BUCKET, FOLDER, ownerSettings, PleaseFix, readValues, type OwnerSettings } from "./settings.js";
+import { BUCKET, FOLDER, othersWhoCanRead, ownerSettings, PleaseFix, readValues, type OwnerSettings } from "./settings.js";
 import { LARGEST_FILE, supabase } from "./supabase.js";
 
 export type State = "ok" | "look" | "problem";
@@ -35,6 +35,13 @@ export async function check(folder = FOLDER, owner: OwnerSettings = ownerSetting
     if (Object.values(api).includes(owner.secretKey)) throw new PleaseFix("The API's settings hold the project's secret key. Take it out: only the worker may have it.");
     if (api.SUPABASE_URL !== owner.supabaseUrl) throw new PleaseFix("The settings files belong to another project. Run \"pnpm project:setup\" again.");
     note("ok", "Settings", "Complete, and the API does not hold the secret key.");
+  });
+
+  await part("Keys on this computer", async () => {
+    const others = othersWhoCanRead(folder);
+    if (others === undefined) note("look", "Keys on this computer", `I cannot tell who else on this computer can read ${folder}. Keep it on a drive that can limit a folder to one account, or be sure that nobody else uses this computer.`);
+    else if (others.length > 0) note("look", "Keys on this computer", `Other accounts on this computer can read ${folder}, and I could not close it: ${others.join(", ")}. Close it by hand, or be sure that nobody else uses this computer.`);
+    else note("ok", "Keys on this computer", "Only your own account can read the folder with the keys.");
   });
 
   await part("Database", async () => {

@@ -552,7 +552,21 @@ The owner made a Supabase project and filled in `.herpages/owner.env` on a Windo
 
 **The email with the code cannot be set yet.** The project is on Supabase's Free plan and was made after 3 June 2026. Supabase lets such a project change its emails only once its own email service is connected (SOURCES S37); the dashboard says "Set up custom SMTP to edit templates". Until then the built-in email holds a link and no code, which the app cannot use. Made-up people are not held up: `pnpm project:person` prints their code. The owner decided on 2 January 2027 to leave it until real people come (D-09); an email service has to be chosen before anybody gets a code by email. The setup steps and the check's words say so now.
 
-NOT RUN: `pnpm project:phone` and a phone against the project (the Android tools are on the laptop, no phone was on a cable); Supabase's own security check (Advisors in its dashboard); the email with the code (the template is not put in yet, the code was read by the owner's key); anything hosted.
+**Supabase's own check (Advisors), read in the dashboard on 2027-01-02.** Security: no errors, no warnings, 29 notes, all "row security on, no rule" for tables that are closed on purpose and reached only through functions. Speed: no errors; 3 warnings for two reading rules on one table (applications, policy_subjects, snapshots), which PostgreSQL joins with "or" exactly as one rule would, so nothing is gained by merging them; 48 notes for references without an index, whose parents are never deleted, and for indexes not used yet in a database one hour old. The same questions asked of a local database made from the repository's steps give the same 29 tables and the same 3, so the project is what the repository says. Nothing was changed.
+
+NOT RUN: `pnpm project:phone` and a phone against the project (the Android tools are on the laptop, no phone was on a cable); the email with the code (the template is not put in yet, the code was read by the owner's key); anything hosted.
+
+## The repository's own checks on Windows, 2027-01-02
+
+**Requirements:** NFR-09, NFR-10. **Tasks:** HP-026.
+
+Run for the first time on the owner's Windows laptop (Windows in English, Node 24.22.1, Python 3.12.9, main at 7fb6d6f). Type checks passed in all 18 packages. 329 tests passed. What did not:
+
+- **The folder with the keys was open to every account of the computer.** The commands write it with a mode that only its owner may read, and Windows takes no notice of a mode: the folder had the rights of the drive it is on, which on a second drive let every signed-in account read and change it. Every `pnpm project:...` command now closes the folder to the account that runs it (`icacls`, inheritance off, one right), and `pnpm project:check` says under "Keys on this computer" whether anybody else can get in. Tried by hand on a scratch folder on that laptop: afterwards the folder, a file that was in it and a file written later all had that one account and no other.
+- **The document check could not run**: it kept file names as Windows writes them and looked them up as Linux does. Repaired; it also reads every file as UTF-8 now.
+- **Three notebook tests failed while tidying up**: Windows does not delete a file that is still open. The tests close their notebooks first.
+- **Two tests of the setup commands** expected a Linux file mode and a Linux path. They now ask the question that holds on both systems.
+- **NOT RUN on Windows:** every test that needs a local PostgreSQL server (all of service-db, api and worker, seven of the project tests: 246 tests). They run on GitHub on Linux.
 
 ## Security round, 2026-12-26
 
@@ -647,7 +661,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-1. **On the Supabase project for made-up people** (set up 2027-01-02, see above): put the email template in, run Supabase's own security check on it, and try an Android phone against it with invented people.
+1. **On the Supabase project for made-up people** (set up 2027-01-02, see above): choose an email service and put the email template in (D-09), and try an Android phone against it with invented people.
 2. **Then the phone against that project:** build it with the three addresses above and repeat the account and backup journeys on a real phone, then applications. Circles, check-ins and the AI helper only as their reviews approach. Check-ins also need a push service first.
 3. **On a real Android phone:** the emulator journey by hand, with fingerprint, on-screen keyboard, screen reader and battery.
 4. **With people:** the independent security review (G2), the legal and child-safety reviews (G3, G5), Telugu wording, editors for real listings.

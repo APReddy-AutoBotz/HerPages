@@ -14,7 +14,7 @@ Plain PostgreSQL migrations that a Supabase project can apply unchanged. No proj
 This needs the owner's go-ahead and a region decision first ([release gates](../docs/06-delivery/RELEASE_GATES.md)). Two commands do the work and can be repeated at any time. They run on Windows, macOS and Linux with Node 22 or newer.
 
 1. Make a new, empty project in Supabase. For trying things out with made-up people, make one of its own and never use it for real ones.
-2. Run `pnpm install`, then `pnpm project:setup`. The first time it only makes `.herpages/owner.env`, a file with seven empty values and a note beside each that says where in Supabase to find it. Fill it in and save it. Git ignores that folder.
+2. Run `pnpm install`, then `pnpm project:setup`. The first time it only makes `.herpages/owner.env`, a file with seven empty values and a note beside each that says where in Supabase to find it. Fill it in and save it. Git ignores that folder, and the commands keep it to your own account on the computer, on Windows too; `pnpm project:check` says so under "Keys on this computer".
 3. Run `pnpm project:setup` again. It applies the database steps, gives the two logins new passwords, makes the private storage and writes one settings file each for the API, the worker, the website and the phone app. Then it tries everything out.
 4. Do what the `LOOK` and `PROBLEM` lines say, and run `pnpm project:check` until there is no `PROBLEM` left. The likely ones on a new project:
    - **Signing keys.** The API refuses sign-ins signed with a shared secret. If the project still uses one: Project Settings, JWT Keys, "Migrate JWT secret", then "Rotate keys" ([Supabase's description](https://supabase.com/docs/guides/auth/signing-keys)).

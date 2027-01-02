@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startLocalPostgres, type LocalPostgres } from "@herpages/service-db/testing";
@@ -8,7 +8,7 @@ import { check } from "../check.js";
 import { loginUrl, migrate, migrations, scramVerifier } from "../database.js";
 import { person } from "../person.js";
 import { findAdb } from "../phone.js";
-import { BUCKET, ownerSettings, readValues } from "../settings.js";
+import { BUCKET, othersWhoCanRead, ownerSettings, privateFolder, readValues, type Computer } from "../settings.js";
 import { setUp } from "../setup.js";
 import { tryOut } from "../try.js";
 import { startProjectStandIn } from "./project-stand-in.js";
@@ -33,8 +33,54 @@ beforeEach(() => {
 describe("what the owner fills in", () => {
   it("makes the file to fill in, readable by its owner only, and names what is still empty", () => {
     expect(() => ownerSettings(folder)).toThrow(/Fill it in/);
-    expect(statSync(join(folder, "owner.env")).mode & 0o777).toBe(0o600);
+    // Windows has no such mode. There the folder is closed instead, which the next line asks about on every system.
+    if (process.platform !== "win32") expect(statSync(join(folder, "owner.env")).mode & 0o777).toBe(0o600);
+    expect(othersWhoCanRead(folder)).toEqual([]);
     expect(() => ownerSettings(folder)).toThrow(/Still empty.*DATABASE_ADDRESS, DATABASE_PASSWORD/);
+  });
+
+  it("closes a folder that others could read, the next time any command runs", () => {
+    if (process.platform === "win32") return; // The Windows way is the next test.
+    chmodSync(folder, 0o755);
+    expect(othersWhoCanRead(folder)).toEqual(["other accounts"]);
+    expect(() => ownerSettings(folder)).toThrow(/Fill it in/);
+    expect(statSync(folder).mode & 0o777).toBe(0o700);
+  });
+
+  it("on Windows, takes the folder with the keys away from every other account of the computer", () => {
+    // What a Windows laptop answered on 2027-01-02 for a folder on its second drive, before and after.
+    const inherited = [
+      "F:\\made-up\\.herpages BUILTIN\\Administrators:(I)(F)",
+      "                        BUILTIN\\Administrators:(I)(OI)(CI)(IO)(F)",
+      "                        NT AUTHORITY\\SYSTEM:(I)(F)",
+      "                        NT AUTHORITY\\Authenticated Users:(I)(M)",
+      "                        NT AUTHORITY\\Authenticated Users:(I)(OI)(CI)(IO)(M)",
+      "                        BUILTIN\\Users:(I)(RX)",
+      "                        BUILTIN\\Users:(I)(OI)(CI)(IO)(GR,GE)",
+      "",
+      "Successfully processed 1 files; Failed processing 0 files",
+    ].join("\r\n");
+    const closed = "F:\\made-up\\.herpages LAPTOP\\her:(OI)(CI)(F)\r\n\r\nSuccessfully processed 1 files; Failed processing 0 files\r\n";
+    const asked: string[][] = [];
+    let answer = inherited;
+    const windows: Computer = {
+      platform: "win32",
+      env: { USERDOMAIN: "LAPTOP", USERNAME: "her" },
+      run(command, args) {
+        asked.push([command, ...args]);
+        if (args.length > 1) answer = closed;
+        return answer;
+      },
+    };
+    const there = "F:\\made-up\\.herpages";
+    expect(othersWhoCanRead(there, windows)).toEqual(["BUILTIN\\Administrators", "NT AUTHORITY\\SYSTEM", "NT AUTHORITY\\Authenticated Users", "BUILTIN\\Users"]);
+    privateFolder(join(folder, "keys"), windows);
+    expect(asked.at(-1)).toEqual(["icacls", join(folder, "keys"), "/inheritance:r", "/grant:r", "LAPTOP\\her:(OI)(CI)F"]);
+    expect(othersWhoCanRead(there, windows)).toEqual([]);
+    // A drive that keeps no rights: nothing fails, and the check can say that it does not know.
+    const stick: Computer = { ...windows, run: () => { throw new Error("not supported"); } };
+    expect(() => privateFolder(join(folder, "keys"), stick)).not.toThrow();
+    expect(othersWhoCanRead(there, stick)).toBeUndefined();
   });
 
   it("puts the password into the copied address, whatever characters it has", () => {
@@ -165,8 +211,12 @@ describe("a project from empty to ready", () => {
 
 it("finds the Android tools where Android Studio puts them", () => {
   const place = join("/made-up/home", "Android/Sdk", "platform-tools", "adb");
-  expect(findAdb({ ANDROID_HOME: "", HOME: "/made-up/home" }, (path) => path === place)).toBe(place);
-  expect(findAdb({}, () => false)).toBe("adb");
+  expect(findAdb({ ANDROID_HOME: "", HOME: "/made-up/home" }, (path) => path === place, "linux")).toBe(place);
+  expect(findAdb({}, () => false, "linux")).toBe("adb");
+  // On Windows the file has another name and Android Studio another place.
+  const onWindows = join("/made-up/AppData/Local", "Android/Sdk", "platform-tools", "adb.exe");
+  expect(findAdb({ LOCALAPPDATA: "/made-up/AppData/Local" }, (path) => path === onWindows, "win32")).toBe(onWindows);
+  expect(findAdb({}, () => false, "win32")).toBe("adb.exe");
 });
 
 it("applies the same steps the repository has", () => {
