@@ -153,7 +153,7 @@ export async function check(folder = FOLDER, owner: OwnerSettings = ownerSetting
     note("ok", "Encrypted copies", "A file was stored, read, refused to strangers and deleted.");
   });
 
-  note("look", "Email", "This cannot be checked from here: put the words of supabase/email-template.html into both \"Magic link\" and \"Confirm signup\" (Authentication, Emails), so that people get a code and not a link.");
+  note("look", "Email", "This cannot be checked from here: put the words of supabase/email-template.html into both \"Magic link or OTP\" and \"Confirm sign up\" (Authentication, Emails), so that people get a code and not a link. On Supabase's Free plan that works only after your own email service is connected (SMTP Settings, on the same page).");
   if (!owner.madeUpOnly) note("look", "Email", "Before anybody else than your own team signs in, connect your own email service (Authentication, Emails, SMTP). Supabase's own sends only to your team and only a few an hour.");
   return found;
 }

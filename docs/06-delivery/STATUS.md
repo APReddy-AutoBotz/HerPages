@@ -550,6 +550,8 @@ The owner made a Supabase project and filled in `.herpages/owner.env` on a Windo
 
 **A fault the try-out found.** `pnpm project:try` could not start: it records the words the phone app shows, and plain Node had been taught to read only ES-module TypeScript, which the app's files are not (`ERR_REQUIRE_CYCLE_MODULE`; the same on Node 22.24 and 24.22). The tests had not noticed, because they load those files through the test runner. `services/project/typescript.mjs` now teaches Node both kinds, and a test starts plain Node and reads the words. Without the repair that test fails with the error above. The try-out itself ran through the repaired way of starting, before the repair was in the repository.
 
+**The email with the code cannot be set yet.** The project is on Supabase's Free plan and was made after 3 June 2026. Supabase lets such a project change its emails only once its own email service is connected (SOURCES S37); the dashboard says "Set up custom SMTP to edit templates". Until then the built-in email holds a link and no code, which the app cannot use. Made-up people are not held up: `pnpm project:person` prints their code. The owner has to choose an email service before anybody gets a code by email. The setup steps and the check's words say so now.
+
 NOT RUN: `pnpm project:try` itself on the laptop after the repair; `pnpm project:phone` and a phone against the project; Supabase's own security check (Advisors in its dashboard); the email with the code (the template is not put in yet, the code was read by the owner's key); anything hosted.
 
 ## Security round, 2026-12-26
