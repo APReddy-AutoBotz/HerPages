@@ -22,7 +22,7 @@ All switches in [feature-flags.json](../../contracts/feature-flags.json) are off
 
 | Integration | State | Needed from the owner |
 |---|---|---|
-| Hosting, database, sign-in, file storage | None. Commands to set up and check a Supabase project and three server images are ready and tried against a stand-in | A Supabase project, its region and a domain, then the steps in [supabase/README.md](../../supabase/README.md) |
+| Hosting, database, sign-in, file storage | One Supabase project for made-up people, set up and tried from the owner's laptop on 2027-01-02; nothing is hosted. Three server images are ready and tried against a stand-in | For this project: the email template, put in by hand. For real people, after the reviews: a project of its own, its region and a domain, then the steps in [supabase/README.md](../../supabase/README.md) |
 | Age and guardian checks | None, so nobody can become a confirmed adult or guardian | A provider and legal review |
 | Push messages | None. The worker marks them as not sent | An approved provider |
 | AI model | None. Tests use a stand-in | A provider, prices, retention terms |
@@ -62,7 +62,7 @@ There are 64. "Built" means code and automated tests exist; it does not mean rev
 | Fresh copy | A new clone with an empty package store installed, type-checked, tested and built, on 2026-12-25 |
 | Many people at once | 26 questions, 40 requests at once, 20,000 invented people: 95 of 100 answers within 0.6 seconds on one computer |
 | Known holes in libraries | None without a decision, [checked every week](../04-trust/DEPENDENCIES.md) |
-| Setting up a project | An empty database and a stand-in for Supabase, twice in a row; three server images started on them |
+| Setting up a project | An empty database and a stand-in for Supabase, twice in a row; three server images started on them. Once on a real Supabase project, with a made-up person who signed in and deleted her account |
 | Restore | A real backup restored to a second, empty PostgreSQL server; deleted accounts stayed deleted |
 
 **Not run:** any physical phone; any real iPhone (the simulator has no Secure Enclave, no camera, and its Face ID is pretended by the test); a screen reader with a person; a hosted database; real storage, push, payment or AI providers; load tests on hosted servers; an outside security test; an incident exercise.

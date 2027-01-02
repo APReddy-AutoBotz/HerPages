@@ -536,6 +536,22 @@ Every picture of the film from the moment the app is asked for is compared with 
 - Not covered by the repair: she is away for more than five minutes at something the app asked the phone for, such as the photo picker. No cover comes for that, so that the cover does not blink after every photo she picks, and when the app is back the notebook closes as it did before, with her screen drawn once. Whoever holds the phone then has had her photo picker in front of them all that time.
 - Not examined: what the phone's keyboard shows by itself, such as words it suggests from what she typed.
 
+## A Supabase project for made-up people, 2027-01-02
+
+**Requirements:** FR-064, NFR-09. **Tasks:** HP-007, HP-026. **Decision:** ADR-028.
+
+The owner made a Supabase project and filled in `.herpages/owner.env` on a Windows laptop (Node 24.22.1). The project is marked for made-up people only. Its keys are on that laptop and nowhere else.
+
+**Looked first.** The project was empty: PostgreSQL 17.12, no tables outside Supabase's own schemas, no `hp` schema or logins, no people, no storage places.
+
+**Set up.** `pnpm project:setup` applied the 21 database steps, set the passwords of the two logins, made the private place for encrypted copies and wrote the four settings files. Its check, run then and again after the try-out: 8 lines OK (settings, database, row security, both logins, tables not served from outside, signing in with a code under ES256, encrypted copies stored, read, refused to strangers and deleted), 2 lines LOOK (made-up people only; the email template has to be put in by hand), no PROBLEM.
+
+**Tried like a user, on that laptop.** The website was built, then the API, the worker and the website ran against the project, listening on that computer only. The API answered `/health` and `/ready` and refused `/v1/me` without a sign-in. The website's first page came. A made-up adult with an `@example.com` address signed in with a code; the API gave her account, her seven capabilities and her export. She asked to delete her account (202); the API then refused her sign-in, and the worker removed it at Supabase after about 10 seconds. Left in the project by the try-out: the app's notices as an unreviewed trial version, 30 days of moderation cover, and what a deleted account keeps.
+
+**A fault the try-out found.** `pnpm project:try` could not start: it records the words the phone app shows, and plain Node had been taught to read only ES-module TypeScript, which the app's files are not (`ERR_REQUIRE_CYCLE_MODULE`; the same on Node 22.24 and 24.22). The tests had not noticed, because they load those files through the test runner. `services/project/typescript.mjs` now teaches Node both kinds, and a test starts plain Node and reads the words. Without the repair that test fails with the error above. The try-out itself ran through the repaired way of starting, before the repair was in the repository.
+
+NOT RUN: `pnpm project:try` itself on the laptop after the repair; `pnpm project:phone` and a phone against the project; Supabase's own security check (Advisors in its dashboard); the email with the code (the template is not put in yet, the code was read by the owner's key); anything hosted.
+
 ## Security round, 2026-12-26
 
 **Requirements:** FR-055, NFR-09, NFR-18. **Task:** HP-023. Everything here ran against this repository and a service started on the same computer with invented people. Nothing was pointed at anybody else's computer.
@@ -629,7 +645,7 @@ No real private records or child data may be used on the basis of this spike. G2
 
 ## Next implementation work
 
-1. **When there is a Supabase project:** `pnpm project:setup` as in [supabase/README.md](../../supabase/README.md), run Supabase's own security check on it, and try the website and an Android phone against it with invented people.
+1. **On the Supabase project for made-up people** (set up 2027-01-02, see above): put the email template in, run Supabase's own security check on it, and try an Android phone against it with invented people.
 2. **Then the phone against that project:** build it with the three addresses above and repeat the account and backup journeys on a real phone, then applications. Circles, check-ins and the AI helper only as their reviews approach. Check-ins also need a push service first.
 3. **On a real Android phone:** the emulator journey by hand, with fingerprint, on-screen keyboard, screen reader and battery.
 4. **With people:** the independent security review (G2), the legal and child-safety reviews (G3, G5), Telugu wording, editors for real listings.
