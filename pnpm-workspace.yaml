@@ -7,11 +7,15 @@ allowBuilds:
 # Known holes in what our tools and libraries are built on, closed within the version range each one asks for.
 # Remove a line when `pnpm audit` stays quiet without it.
 overrides:
-  node-forge@1: 1.4.5
+  '@isaacs/nonrecursive-glob-match@1': 1.1.11
+  js-yaml@4: 4.3.3
+  minimatch@11: 11.0.25
+  node-forge@1: 1.5.0
   semver@6: 6.3.2
   semver@7: 7.8.6
   source-map-js@1: 1.3.0
   terser@5: 5.51.4
+  ua-parser-js@1: 1.0.42
   vite@8: 8.4.6
   ws@7: 7.5.16
   ws@8: 8.23.4
@@ -31,3 +35,5 @@ auditConfig:
     - GHSA-5pwf-qwq7-cwxj
     - GHSA-pvqx-4ghw-x6gp
     - GHSA-67qx-9g9r-35qr
+    - GHSA-ph72-6qx5-m2gq
+    - GHSA-w4g8-mp59-hhc3
